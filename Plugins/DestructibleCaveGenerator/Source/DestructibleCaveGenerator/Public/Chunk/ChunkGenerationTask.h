@@ -35,17 +35,17 @@ public:
 	// 태스크 실제 실행 코드
 	void DoWork()
 	{
-		if (ChunkData && NoiseGenerator)
-		{
-			NoiseGenerator->GenerateChunkData(ChunkData, ChunkCoord, NoiseSettings);
-			Result.ChunkData = ChunkData;
-			Result.bSuccess = true;
-		}
-		else
-		{
-			Result.ChunkData = nullptr;
-			Result.bSuccess = false;
-		}
+		// if (ChunkData && NoiseGenerator)
+		// {
+		// 	NoiseGenerator->GenerateChunkData(ChunkData, ChunkCoord, NoiseSettings);
+		// 	Result.ChunkData = ChunkData;
+		// 	Result.bSuccess = true;
+		// }
+		// else
+		// {
+		// 	Result.ChunkData = nullptr;
+		// 	Result.bSuccess = false;
+		// }
 	}
 
 	FORCEINLINE TStatId GetStatId() const

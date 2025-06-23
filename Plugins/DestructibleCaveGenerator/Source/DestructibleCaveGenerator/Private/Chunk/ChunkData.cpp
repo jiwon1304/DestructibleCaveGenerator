@@ -37,3 +37,11 @@ void UChunkData::SerializeToBytes(TArray<uint8>& OutBytes) const
 void UChunkData::DeserializeFromBytes(const TArray<uint8>& InBytes)
 {
 }
+
+FVector UChunkData::GetWorldPosition(int32 X, int32 Y, int32 Z, FIntVector ChunkCoord)
+{
+	// 청크의 원점(월드 기준)
+	FVector ChunkOrigin = FVector(ChunkCoord) * ChunkSize * VoxelSize;
+	// 복셀의 월드 위치
+	return ChunkOrigin + FVector(X, Y, Z) * VoxelSize;
+}

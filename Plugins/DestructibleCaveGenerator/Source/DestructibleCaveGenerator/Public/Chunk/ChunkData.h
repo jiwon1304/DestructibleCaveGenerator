@@ -39,10 +39,12 @@ public:
 	UPROPERTY()
 	TArray<FVoxelData> VoxelArray;
 
-	// 청크 크기
 	UPROPERTY(BlueprintReadOnly)
 	int32 ChunkSize = 32;
-
+	
+	UPROPERTY(BlueprintReadOnly)
+	float VoxelSize = 100.0f;
+	
 	// 복셀 접근
 	UFUNCTION(BlueprintPure)
 	FVoxelData GetVoxel(int32 X, int32 Y, int32 Z) const;
@@ -54,6 +56,9 @@ public:
 	UFUNCTION(BlueprintPure)
 	int32 CoordToIndex(int32 X, int32 Y, int32 Z) const;
     
+	// 청크 내 위치에서 월드 위치로 변환
+	FVector GetWorldPosition(int32 X, int32 Y, int32 Z, FIntVector ChunkCoord);
+
 	UFUNCTION(BlueprintPure)
 	FIntVector IndexToCoord(int32 Index) const;
 
@@ -64,4 +69,5 @@ public:
 	// 직렬화 (디스크 저장용)
 	void SerializeToBytes(TArray<uint8>& OutBytes) const;
 	void DeserializeFromBytes(const TArray<uint8>& InBytes);
+
 };

@@ -50,7 +50,10 @@ void UNoiseGenerator::GenerateChunkData(class UChunkData* ChunkData, const FIntV
 					NoiseValue += Generate3DNoise(WorldPos, NoiseSettings[i], i % NoiseTypeObjects.Num());
 				}
 				// 청크 데이터에 값 기록 (예시)
-				ChunkData->SetValue(x, y, z, NoiseValue);
+				FVoxelData VoxelData;
+				VoxelData.Density = NoiseValue;
+				
+				ChunkData->SetVoxel(x, y, z, VoxelData);
 			}
 		}
 	}

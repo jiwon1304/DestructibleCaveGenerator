@@ -16,7 +16,7 @@ ATerrainManager::ATerrainManager()
 	// 컴포넌트 생성 및 초기화
 	ChunkManager = CreateDefaultSubobject<UChunkManager>(TEXT("ChunkManager"));
 	NoiseGenerator = CreateDefaultSubobject<UNoiseGenerator>(TEXT("NoiseGenerator"));
-	LODCalculator = CreateDefaultSubobject<ULODCalculator>(TEXT("LODCalculator"));'
+	LODCalculator = CreateDefaultSubobject<ULODCalculator>(TEXT("LODCalculator"));
 }
 
 // Called when the game starts or when spawned

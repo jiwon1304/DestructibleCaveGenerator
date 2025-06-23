@@ -1,7 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
-#include "Mesh/MarchingCubes.h"
 #include "Mesh/MeshGenerator.h"
+#include "Mesh/MarchingCubes.h"
 
 
 // Add default functionality here for any IMeshGenerator functions that are not pure virtual.
