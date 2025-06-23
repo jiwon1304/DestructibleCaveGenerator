@@ -20,6 +20,7 @@ Saved/
 
 # IDE별 임시/설정 폴더
 .vs/
+.vsconfig
 .vscode/
 .idea/
 .ionide/
@@ -42,5 +43,6 @@ Thumbs.db
 # Content/FMOD/Cache/
 
 .p4config
-*.log
+p4config.txt
 .gitignore
+*.log
