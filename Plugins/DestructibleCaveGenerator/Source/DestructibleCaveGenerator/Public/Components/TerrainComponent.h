@@ -20,8 +20,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	class ATerrainManager* TerrainManager;
 	// 노이즈 설정
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	TArray<FNoiseSettings> NoiseSettings;
+	// UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	// TArray<FNoiseSettings> NoiseSettings;
 	// 지형 수정 함수
 	UFUNCTION(BlueprintCallable)
 	void DigTerrain(const FVector& Location, float Radius);

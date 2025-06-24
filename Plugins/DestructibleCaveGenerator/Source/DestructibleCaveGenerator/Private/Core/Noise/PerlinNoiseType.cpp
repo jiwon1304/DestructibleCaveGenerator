@@ -11,7 +11,7 @@ UPerlinNoiseType::UPerlinNoiseType()
 float UPerlinNoiseType::GetNoise(const FVector& WorldPosition, const FNoiseSettings& Settings) const
 {
 	float Amplitude = Settings.Amplitude;
-	float Frequency = Settings.Scale;
+	float Frequency = Settings.Frequency;
 	float NoiseValue = 0.0f;
 	float MaxValue = 0.0f;
 	float Persistence = Settings.Persistence;
@@ -22,7 +22,7 @@ float UPerlinNoiseType::GetNoise(const FVector& WorldPosition, const FNoiseSetti
 	for (int32 Octave = 0; Octave < Settings.Octaves; ++Octave)
 	{
 		// FMath::PerlinNoise3D는 [-1,1] 반환
-		float Sample = FMath::PerlinNoise3D(Pos * Frequency + FVector(SeedStream.FRand(), SeedStream.FRand(), SeedStream.FRand()));
+		float Sample = FMath::PerlinNoise3D(Pos * Frequency);
 		NoiseValue += Sample * Amplitude;
 
 		MaxValue += Amplitude;

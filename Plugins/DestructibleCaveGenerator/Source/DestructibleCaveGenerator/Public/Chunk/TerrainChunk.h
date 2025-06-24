@@ -8,6 +8,10 @@
 #include "Mesh/MarchingCubes.h"
 #include "TerrainChunk.generated.h"
 
+/**
+ * 실제 월드에 배치되는 청크 액터
+ * 메시는 ProceduralMesh, 데이터는 ChunkData에 들어 있습니다.
+ */
 UCLASS(BlueprintType)
 class DESTRUCTIBLECAVEGENERATOR_API ATerrainChunk : public AActor
 {
@@ -16,7 +20,7 @@ class DESTRUCTIBLECAVEGENERATOR_API ATerrainChunk : public AActor
 public:
 	ATerrainChunk();
 
-	// 프로시저럴 메시 컴포넌트
+	// 메시
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	class UProceduralMeshComponent* ProceduralMesh;
 
@@ -38,15 +42,16 @@ public:
 
 	// 청크 초기화
 	UFUNCTION(BlueprintCallable)
-	void InitializeChunk(const FIntVector& InChunkCoord, class UChunkData* InChunkData);
+	void InitializeChunk(const FIntVector& InChunkCoord, class UChunkData* InChunkData,
+		class UMarchingCubes* InMarchingCubesGenerator);
 
 	// 메시 생성
 	UFUNCTION(BlueprintCallable)
 	void GenerateMesh(int32 LODLevel = 0);
 
 	// 지형 수정
-	UFUNCTION(BlueprintCallable)
-	void ModifyVoxels(const FVector& LocalPosition, float Radius, bool bAdditive);
+	// UFUNCTION(BlueprintCallable)
+	// void ModifyVoxels(const FVector& LocalPosition, float Radius, bool bAdditive);
 
 	// 청크 활성화/비활성화
 	UFUNCTION(BlueprintCallable)
@@ -66,11 +71,14 @@ private:
 	class UMarchingCubes* MarchingCubesGenerator;
 
 	// LOD별 메시 데이터 캐시
-	UPROPERTY()
+	UPROPERTY(VisibleAnywhere)
 	TMap<int32, FMeshData> LODMeshCache;
 
 	// Lazy 정점 제거 타이머
 	FTimerHandle VertexCleanupTimer;
     
 	void CleanupUnusedVertices();
+
+public:
+	void DrawDebugData();
 };

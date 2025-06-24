@@ -25,7 +25,15 @@ struct DESTRUCTIBLECAVEGENERATOR_API FVoxelData
 };
 
 /**
- * 
+ * 청크 내부의 정보
+ * ***갖고 있음***
+ * 1. 청크의 크기(= 갖고 있는 복셀의 수)
+ * 2. 복셀의 값(Density, Material, Biome)
+ *
+ * *** 갖고 있지 않음***
+ * 1. 복셀의 월드상 위치
+ * 2. 청크의 위치
+ * 3. 청크 외부의 정보들
  */
 UCLASS(BlueprintType)
 class DESTRUCTIBLECAVEGENERATOR_API UChunkData : public UObject
@@ -42,23 +50,20 @@ public:
 	UPROPERTY(BlueprintReadOnly)
 	int32 ChunkSize = 32;
 	
-	UPROPERTY(BlueprintReadOnly)
-	float VoxelSize = 100.0f;
-	
 	// 복셀 접근
 	UFUNCTION(BlueprintPure)
-	FVoxelData GetVoxel(int32 X, int32 Y, int32 Z) const;
-    
+	FVoxelData GetVoxel(const FIntVector& Coord) const;
+	
 	UFUNCTION(BlueprintCallable)
-	void SetVoxel(int32 X, int32 Y, int32 Z, const FVoxelData& VoxelData);
+	void SetVoxel(const FIntVector& Coord, const FVoxelData& VoxelData);
+	
+	UFUNCTION(BlueprintCallable)
+	void SetDensity(const FIntVector& Coord, const float InDensity);
 
 	// 3D 인덱스 변환
 	UFUNCTION(BlueprintPure)
-	int32 CoordToIndex(int32 X, int32 Y, int32 Z) const;
-    
-	// 청크 내 위치에서 월드 위치로 변환
-	FVector GetWorldPosition(int32 X, int32 Y, int32 Z, FIntVector ChunkCoord);
-
+	int32 CoordToIndex(const FIntVector& Coord) const;
+	
 	UFUNCTION(BlueprintPure)
 	FIntVector IndexToCoord(int32 Index) const;
 
@@ -66,6 +71,10 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void InitializeData(int32 InChunkSize);
 
+	// 데이터 수정
+	void ModifyVoxelsSphere(const FVector& SphereCenter, float SphereRadius, bool bAdditive);
+	void ModifyVoxelsCube(const FVector& CubeCenter, const FVector& CubeExtent, bool bAdditive);
+	
 	// 직렬화 (디스크 저장용)
 	void SerializeToBytes(TArray<uint8>& OutBytes) const;
 	void DeserializeFromBytes(const TArray<uint8>& InBytes);

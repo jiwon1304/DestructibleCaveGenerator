@@ -3,6 +3,8 @@
 
 #include "Core/TerrainManager.h"
 
+#include "MeshPaintVisualize.h"
+#include "Chunk/ChunkPool.h"
 #include "Core/ChunkManager.h"
 #include "Mesh/LODCalculator.h"
 
@@ -26,7 +28,8 @@ void ATerrainManager::BeginPlay()
 
 	if (ChunkManager)
 	{
-		// ex: ChunkManager->Initialize(...);
+		ChunkManager->Initialize();
+		ChunkManager->LoadInitialChunks(this->GetActorLocation(), NoiseGenerator);
 	}
 }
 
@@ -35,11 +38,31 @@ void ATerrainManager::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	
+	// 플레이어 위치 업데이트
+	if (APlayerController* PlayerController = GetWorld()->GetFirstPlayerController())
+	{
+		if (APawn* PlayerPawn = PlayerController->GetPawn())
+		{
+			ReferenceLocation = PlayerPawn->GetActorLocation();
+		}
+	}
+
 	// 매 프레임 청크 로드/언로드 체크
 	CheckChunkLoadUnload();
 
 	// 거리 기반 LOD 업데이트
 	UpdateLOD();
+
+	DrawDebugBounds();
+
+	if (bDrawDebugPoint)
+	{
+		for (auto& Pair : ChunkManager->ActiveChunks)
+		{
+			Pair.Value->DrawDebugData();
+		}
+	}
+	
 }
 
 void ATerrainManager::ModifyTerrain(const FVector& Location, float Radius, bool bAdditive)
@@ -55,6 +78,15 @@ void ATerrainManager::UpdateLOD()
 {
 	if (ChunkManager && LODCalculator)
 	{
+		for (ATerrainChunk* Chunk : ChunkManager->ChunkPool->InUseChunks)
+		{
+			// 메시를 새로 생성 필요
+			if (Chunk->ChunkState == EChunkState::Modified)
+			{
+				Chunk->GenerateMesh(Chunk->CurrentLOD);
+				Chunk->ChunkState = EChunkState::Active;
+			}
+		}
 		// 거리 기반으로 LOD 계산 및 적용
 		// 예시: ChunkManager->UpdateChunksLOD(ReferenceLocation, RenderDistance, LODCalculator);
 	}
@@ -65,7 +97,7 @@ void ATerrainManager::CheckChunkLoadUnload()
 	if (ChunkManager)
 	{
 		// ReferenceLocation을 기준으로 렌더 거리 내/외 청크 로드/언로드
-		// 예시: ChunkManager->UpdateChunkStreaming(ReferenceLocation, RenderDistance);
+		ChunkManager->UpdateChunkStreaming(ReferenceLocation, NoiseGenerator);
 	}
 }
 
@@ -84,5 +116,13 @@ void ATerrainManager::LoadChunkFromDisk(const FIntVector& ChunkCoord)
 	{
 		// 디스크에서 청크 데이터 로드
 		// 예시: ChunkManager->LoadChunkData(ChunkCoord);
+	}
+}
+
+void ATerrainManager::DrawDebugBounds()
+{
+	if (ChunkManager)
+	{
+		ChunkManager->DrawDebugBounds(GetWorld(), FColor::Green, 10.f, 2.f);
 	}
 }

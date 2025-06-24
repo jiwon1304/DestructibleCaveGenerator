@@ -1,0 +1,73 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "ProfileTimerSubsystem.generated.h"
+#define PROFILE_BEGIN(Label) \
+if (UWorld* World = GEngine->GetWorldFromContextObjectChecked(this)) \
+	if (UGameInstance* GI = World->GetGameInstance()) \
+		if (UProfileTimerSubsystem* Subsystem = GI->GetSubsystem<UProfileTimerSubsystem>()) \
+			Subsystem->_BeginProfile(Label);
+
+#define PROFILE_END(Label) \
+if (UWorld* World = GEngine->GetWorldFromContextObjectChecked(this)) \
+	if (UGameInstance* GI = World->GetGameInstance()) \
+		if (UProfileTimerSubsystem* Subsystem = GI->GetSubsystem<UProfileTimerSubsystem>()) \
+			Subsystem->_EndProfile(Label);
+
+USTRUCT()
+struct FProfileTimerData
+{
+	GENERATED_BODY()
+
+	double StartTime = 0.0;
+	float LastResult = 0.0f;
+	float MinTime = -1.0f;
+	float MaxTime = -1.0f;
+	double AccumulatedTime = 0.0;
+	int32 SampleCount = 0;
+	float AverageTime_1Sec = 0.0f;
+
+	void Update(float NewResult)
+	{
+		LastResult = NewResult;
+		if (MinTime < 0.0f)
+		{
+			MinTime = MaxTime = NewResult;
+		}
+		else
+		{
+			MinTime = FMath::Min(MinTime, NewResult);
+			MaxTime = FMath::Max(MaxTime, NewResult);
+		}
+	}
+};
+
+UCLASS()
+class SAMPLEPROJECT_API UProfileTimerSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	// 타이머 시작
+	void _BeginProfile(const FString& Label);
+
+	// 타이머 종료 및 결과 반환 (ms)
+	float _EndProfile(const FString& Label);
+
+protected:
+	// 초기화 시 자동 호출
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+
+	// 매 프레임 호출할 Tick (FTicker 기반)
+	bool Tick(float DeltaTime);
+
+	// 평균 계산 및 Draw 호출
+	void UpdateAndDraw();
+
+private:
+	TMap<FString, FProfileTimerData> Timers;
+	double TimeSinceLastAverage = 0.0;
+	const float AverageInterval = 1.0f; // 1초 간격
+};

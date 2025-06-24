@@ -7,27 +7,50 @@ UChunkData::UChunkData()
 {
 }
 
-FVoxelData UChunkData::GetVoxel(int32 X, int32 Y, int32 Z) const
+FVoxelData UChunkData::GetVoxel(const FIntVector& Coord) const
 {
-	return FVoxelData();
+	int32 Index = CoordToIndex(Coord);
+	return VoxelArray.IsValidIndex(Index) ? VoxelArray[Index] : FVoxelData();
 }
 
-void UChunkData::SetVoxel(int32 X, int32 Y, int32 Z, const FVoxelData& VoxelData)
+void UChunkData::SetVoxel(const FIntVector& Coord, const FVoxelData& VoxelData)
 {
+	int32 Index = CoordToIndex(Coord);
+	if (VoxelArray.IsValidIndex(Index))
+	{
+		VoxelArray[Index] = VoxelData;
+	}
 }
 
-int32 UChunkData::CoordToIndex(int32 X, int32 Y, int32 Z) const
+void UChunkData::SetDensity(const FIntVector& Coord, const float InDensity)
 {
-	return 0;
+	int32 Index = CoordToIndex(Coord);
+	if (VoxelArray.IsValidIndex(Index))
+	{
+		VoxelArray[Index].Density = InDensity;
+	}
+}
+
+int32 UChunkData::CoordToIndex(const FIntVector& Coord) const
+{
+	const int Stride = ChunkSize + 1;
+	return Coord.Z * Stride * Stride + Coord.Y * Stride + Coord.X;
 }
 
 FIntVector UChunkData::IndexToCoord(int32 Index) const
 {
-	return FIntVector();
+	const int Stride = ChunkSize + 1;
+	int32 Z = Index / (Stride * Stride);
+	int32 Y = (Index / Stride) % Stride;
+	int32 X = Index % Stride;
+	return FIntVector(X, Y, Z);
 }
 
 void UChunkData::InitializeData(int32 InChunkSize)
 {
+	ChunkSize = InChunkSize;
+	const int Stride = ChunkSize + 1;
+	VoxelArray.SetNum(Stride * Stride * Stride);
 }
 
 void UChunkData::SerializeToBytes(TArray<uint8>& OutBytes) const
@@ -36,12 +59,4 @@ void UChunkData::SerializeToBytes(TArray<uint8>& OutBytes) const
 
 void UChunkData::DeserializeFromBytes(const TArray<uint8>& InBytes)
 {
-}
-
-FVector UChunkData::GetWorldPosition(int32 X, int32 Y, int32 Z, FIntVector ChunkCoord)
-{
-	// 청크의 원점(월드 기준)
-	FVector ChunkOrigin = FVector(ChunkCoord) * ChunkSize * VoxelSize;
-	// 복셀의 월드 위치
-	return ChunkOrigin + FVector(X, Y, Z) * VoxelSize;
 }

@@ -10,10 +10,10 @@ UENUM(BlueprintType)
 enum class EChunkState : uint8
 {
 	Inactive,
-	Active,
+	Active, // 메시가 정상적으로 생성됨
 	Loading,
-	Unloading,
-	Modified
+	Unloading, 
+	Modified // 메시(LOD) 재생성 필요
 };
 
 USTRUCT(BlueprintType)

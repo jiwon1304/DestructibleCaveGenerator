@@ -11,7 +11,7 @@
  * 
  */
 UCLASS(BlueprintType)
-class DESTRUCTIBLECAVEGENERATOR_API USimplexNoiseType : public UObject, public INoiseType
+class DESTRUCTIBLECAVEGENERATOR_API USimplexNoiseType : public UNoiseTypeBase
 {
 	GENERATED_BODY()
 

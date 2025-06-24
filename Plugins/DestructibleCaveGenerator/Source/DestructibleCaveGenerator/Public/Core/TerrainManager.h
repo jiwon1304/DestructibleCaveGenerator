@@ -6,6 +6,8 @@
 #include "GameFramework/Actor.h"
 #include "TerrainManager.generated.h"
 
+class ATerrainChunk;
+
 UCLASS(BlueprintType, Blueprintable)
 class DESTRUCTIBLECAVEGENERATOR_API ATerrainManager : public AActor
 {
@@ -27,21 +29,20 @@ public:
 	class ULODCalculator* LODCalculator;
 
 	// 참조 위치 (플레이어 위치)
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	FVector ReferenceLocation;
-
-	// 청크 렌더 거리
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (ClampMin = 1))
-	int32 RenderDistance = 8;
 
 	// 지형 수정
 	UFUNCTION(BlueprintCallable)
 	void ModifyTerrain(const FVector& Location, float Radius, bool bAdditive = false);
-
+	
 	// 거리 기반 LOD 업데이트
+	// 메시 생성 및 로드
 	UFUNCTION(BlueprintCallable)
 	void UpdateLOD();
 
+	UPROPERTY(EditAnywhere)
+	bool bDrawDebugPoint = false;
+	
 protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
@@ -53,4 +54,7 @@ private:
 	// 디스크 저장/로드
 	void SaveChunkToDisk(const FIntVector& ChunkCoord);
 	void LoadChunkFromDisk(const FIntVector& ChunkCoord);
+
+private:
+	void DrawDebugBounds();
 };

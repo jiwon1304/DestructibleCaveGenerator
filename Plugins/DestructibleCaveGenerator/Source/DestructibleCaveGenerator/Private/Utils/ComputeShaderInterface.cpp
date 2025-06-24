@@ -6,7 +6,7 @@ UComputeShaderInterface::UComputeShaderInterface()
 {
 }
 
-FMeshData UComputeShaderInterface::ComputeMarchingCubes(const TArray<float>& DensityData, int32 ChunkSize,
+FMeshData UComputeShaderInterface::GenerateMarchingCubesMesh(const TArray<float>& DensityData, int32 ChunkSize,
 	int32 LODLevel)
 {
 	return FMeshData();

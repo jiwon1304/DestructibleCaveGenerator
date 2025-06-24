@@ -5,58 +5,69 @@
 
 #include "Chunk/ChunkData.h"
 #include "Core/Noise/NoiseType.h"
+#include "Core/Noise/PerlinNoiseType.h"
 
 UNoiseGenerator::UNoiseGenerator()
 {
+	// 기본 Perlin Noise
+	FNoiseLayer DefaultNoiseLayer;
+	DefaultNoiseLayer.NoiseType = CreateDefaultSubobject<UPerlinNoiseType>(TEXT("DefaultPerlinNoise"));
 }
 
-float UNoiseGenerator::Generate3DNoise(const FVector& Position, const FNoiseSettings& Settings,
-	int32 NoiseTypeIndex) const
+void UNoiseGenerator::GenerateChunkData(class UChunkData* ChunkData, const FIntVector& ChunkCoord)
 {
-	if (NoiseTypeObjects.IsValidIndex(NoiseTypeIndex))
+	if (!ChunkData) return;
+
+	const int ChunkSize = ChunkData->ChunkSize;
+	const int Stride = ChunkSize + 1;
+	for (int32 x = 0; x < Stride; ++x)
 	{
-		if (INoiseType* NoiseType = Cast<INoiseType>(NoiseTypeObjects[NoiseTypeIndex]))
+		for (int32 y = 0; y < Stride; ++y)
 		{
-			return NoiseType->GetNoise(Position, Settings);
+			for (int32 z = 0; z < Stride; ++z)
+			{
+				// 청크의 원점(복셀 그리드 기준)
+				FIntVector ChunkOrigin = ChunkCoord * ChunkSize;
+				// 청크 내에서의 위치
+				FIntVector LocalPosition = FIntVector(x,y,z);
+				// 복셀의 복셀 그리드 기준 위치
+				FIntVector GridPos = ChunkOrigin + LocalPosition;
+				
+				float NoiseValue = 0.f;
+
+				// 여러 NoiseSettings를 합성할 수도 있음
+ 				for (const FNoiseLayer& Layer : NoiseLayers)
+				{
+					NoiseValue += Generate3DNoise(FVector(GridPos), Layer);
+				}
+				// 청크 데이터에 값 기록 (예시)
+				ChunkData->SetDensity(LocalPosition, NoiseValue);
+
+				// if (z < Stride / 2)
+				// {
+				// 	ChunkData->SetDensity(FIntVector(x,y,z), 1);
+				// }
+				// else
+				// {
+				// 	ChunkData->SetDensity(FIntVector(x,y,z), 0);
+				// }
+			}
 		}
+	}
+}
+
+float UNoiseGenerator::Generate3DNoise(const FVector& Position, const FNoiseLayer& Layer) const
+{
+	if (INoiseType* NoiseType = Cast<INoiseType>(Layer.NoiseType))
+	{
+		return NoiseType->GetNoise(Position, Layer.Settings);
 	}
 	return 0.f;
 }
 
-float UNoiseGenerator::Generate2DNoise(const FVector2D& Position, const FNoiseSettings& Settings,
-	int32 NoiseTypeIndex) const
+float UNoiseGenerator::Generate2DNoise(const FVector2D& Position, const FNoiseLayer& Layer) const
 {
-	return this->Generate3DNoise(FVector(Position, 0.f), Settings, NoiseTypeIndex);
-}
-
-void UNoiseGenerator::GenerateChunkData(class UChunkData* ChunkData, const FIntVector& ChunkCoord,
-	const TArray<struct FNoiseSettings>& NoiseSettings)
-{
-	if (!ChunkData) return;
-
-	// 예시: 모든 좌표에 대해 노이즈를 적용하여 데이터 생성
-	for (int32 x = 0; x < ChunkData->ChunkSize; ++x)
-	{
-		for (int32 y = 0; y < ChunkData->ChunkSize; ++y)
-		{
-			for (int32 z = 0; z < ChunkData->ChunkSize; ++z)
-			{
-				FVector WorldPos = ChunkData->GetWorldPosition(x, y, z, ChunkCoord);
-				float NoiseValue = 0.f;
-
-				// 여러 NoiseSettings를 합성할 수도 있음
-				for (int32 i = 0; i < NoiseSettings.Num(); ++i)
-				{
-					NoiseValue += Generate3DNoise(WorldPos, NoiseSettings[i], i % NoiseTypeObjects.Num());
-				}
-				// 청크 데이터에 값 기록 (예시)
-				FVoxelData VoxelData;
-				VoxelData.Density = NoiseValue;
-				
-				ChunkData->SetVoxel(x, y, z, VoxelData);
-			}
-		}
-	}
+	return Generate3DNoise(FVector(Position, 0.f), Layer);
 }
 
 // float UNoiseGenerator::PerlinNoise(const FVector& Position, const FNoiseSettings& Settings) const

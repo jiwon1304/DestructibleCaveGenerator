@@ -18,7 +18,7 @@ public:
 	UComputeShaderInterface();
 	// 마칭 큐브 GPU 계산
 	UFUNCTION(BlueprintCallable)
-	struct FMeshData ComputeMarchingCubes(const TArray<float>& DensityData, int32 ChunkSize, int32 LODLevel);
+	struct FMeshData GenerateMarchingCubesMesh(const TArray<float>& DensityData, int32 ChunkSize, int32 LODLevel);
 	// 노이즈 GPU 생성
 	UFUNCTION(BlueprintCallable)
 	TArray<float> ComputeNoise(const FVector& StartPosition, int32 ChunkSize, const struct FNoiseSettings& Settings);

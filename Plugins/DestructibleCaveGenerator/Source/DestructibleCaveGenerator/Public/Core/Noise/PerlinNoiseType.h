@@ -12,7 +12,7 @@
  */
 
 UCLASS(BlueprintType)
-class DESTRUCTIBLECAVEGENERATOR_API UPerlinNoiseType : public UObject, public INoiseType
+class DESTRUCTIBLECAVEGENERATOR_API UPerlinNoiseType : public UNoiseTypeBase
 {
 	GENERATED_BODY()
 public:

@@ -24,3 +24,12 @@ class DESTRUCTIBLECAVEGENERATOR_API INoiseType
 public:
 	virtual float GetNoise(const FVector& WorldPosition, const FNoiseSettings& Settings) const = 0;
 };
+
+UCLASS(Abstract, BlueprintType, EditInlineNew)
+class DESTRUCTIBLECAVEGENERATOR_API UNoiseTypeBase : public UObject, public INoiseType
+{
+	GENERATED_BODY()
+public:
+	// 인터페이스 함수 구현 (가상함수 오버라이드)
+	virtual float GetNoise(const FVector& WorldPosition, const FNoiseSettings& Settings) const override { return 0.f; }
+};

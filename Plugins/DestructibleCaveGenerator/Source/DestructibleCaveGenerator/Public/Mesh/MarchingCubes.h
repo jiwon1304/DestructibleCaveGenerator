@@ -3,9 +3,15 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ProceduralMeshComponent.h"
 #include "UObject/Object.h"
 #include "MarchingCubes.generated.h"
 
+class UChunkData;
+
+/**
+ * UProceduralMeshComponent를 위한 정보를 담고 있는 구조체
+ */
 USTRUCT(BlueprintType)
 struct DESTRUCTIBLECAVEGENERATOR_API FMeshData
 {
@@ -24,7 +30,10 @@ struct DESTRUCTIBLECAVEGENERATOR_API FMeshData
 	TArray<FVector2D> UVs;
 
 	UPROPERTY(BlueprintReadWrite)
-	TArray<FColor> VertexColors;
+	TArray<FLinearColor> Colors;
+
+	UPROPERTY(BlueprintReadWrite)
+	TArray<FProcMeshTangent> Tangents;
 };
 
 /**
@@ -37,28 +46,36 @@ class DESTRUCTIBLECAVEGENERATOR_API UMarchingCubes : public UObject
 
 public:
 	UMarchingCubes();
-
-	// 메시 생성
+	
+	/**
+	 * ProceduralMeshComponent를 위한 데이터를 생성하는 CPU 코드
+	 */
 	UFUNCTION(BlueprintCallable)
-	FMeshData GenerateMesh(const class UChunkData* ChunkData, int32 LODLevel = 0);
+	void GenerateMesh(const UChunkData* ChunkData, FIntVector ChunkCoord,
+		int32 LODLevel, FMeshData& MeshData);
 
-	// GPU 가속 지원
+	/**
+	 * ProceduralMeshComponent를 위한 데이터를 생성하는 ComputeShader를 호출
+	 */
 	UFUNCTION(BlueprintCallable)
-	FMeshData GenerateMeshGPU(const class UChunkData* ChunkData, int32 LODLevel = 0);
+	FMeshData GenerateMeshGPU(const UChunkData* ChunkData, int32 LODLevel = 0);
 
 	// 임계값
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float IsoLevel = 0.5f;
+	float IsoLevel = 0.3f;
 
 private:
 	// 마칭 큐브 테이블
 	static const int32 EdgeTable[256];
 	static const int32 TriTable[256][16];
-
-	// 정점 보간
-	FVector InterpolateVertex(const FVector& P1, const FVector& P2, float V1, float V2) const;
-
+	
 	// 컴퓨트 셰이더 인터페이스
 	UPROPERTY()
 	class UComputeShaderInterface* ComputeShader;
+
+private:
+	// CPU 계산을 위한 함수들
+	// 정점 보간
+	FVector InterpolateVertex(const FIntVector& P1, const FIntVector& P2, const float V1, const float V2) const;
+	
 };
