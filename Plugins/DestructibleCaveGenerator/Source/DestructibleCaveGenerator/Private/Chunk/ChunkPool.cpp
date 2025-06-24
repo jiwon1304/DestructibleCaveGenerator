@@ -3,6 +3,8 @@
 
 #include "Chunk/ChunkPool.h"
 
+#include "Core/ChunkManager.h"
+
 // 생성자
 UChunkPool::UChunkPool()
 {
@@ -20,6 +22,14 @@ void UChunkPool::InitializePool(int32 InitialSize, TSubclassOf<ATerrainChunk> In
     if (!World || !*ChunkClass)
         return;
 
+    /**
+     * TODO : 현재는 Pool의 사이즈가 고정인데, 나중에 가변으로 바꾼다면 MaxPoolSize와 InitialPoolSize를 지정할 수 있게
+     * 변경해야함
+     * 
+     */
+    MaxPoolSize = InitialSize;
+    
+    
     for (int32 i = 0; i < FMath::Min(InitialSize, MaxPoolSize); ++i)
     {
         if (ATerrainChunk* NewChunk = CreateNewChunk())
@@ -81,6 +91,8 @@ ATerrainChunk* UChunkPool::RentChunk()
         Chunk->SetActorHiddenInGame(false);
         Chunk->SetActorEnableCollision(true);
 
+        UE_LOG(LogChunk, Display, TEXT("Chunk Rented."));
+
         return Chunk;
     }
     // 새로 생성(풀 크기 제한)
@@ -91,10 +103,12 @@ ATerrainChunk* UChunkPool::RentChunk()
             InUseChunks.Add(NewChunk);
             NewChunk->SetActorHiddenInGame(false);
             NewChunk->SetActorEnableCollision(true);
+            UE_LOG(LogChunk, Display, TEXT("Chunk Rented."));
             return NewChunk;
         }
     }
     // 풀 초과 시 nullptr 반환
+    UE_LOG(LogChunk, Warning, TEXT("Failed to rent chunk."));
     return nullptr;
 }
 
@@ -118,4 +132,6 @@ void UChunkPool::ReturnChunk(ATerrainChunk* Chunk)
             AvailableChunks.Add(Chunk);
         }
     }
+
+    UE_LOG(LogChunk, Display, TEXT("Chunk Returned."));
 }
