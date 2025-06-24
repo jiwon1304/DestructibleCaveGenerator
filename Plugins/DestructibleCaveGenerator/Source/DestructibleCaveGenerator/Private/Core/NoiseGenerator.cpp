@@ -12,6 +12,8 @@ UNoiseGenerator::UNoiseGenerator()
 	// 기본 Perlin Noise
 	FNoiseLayer DefaultNoiseLayer;
 	DefaultNoiseLayer.NoiseType = CreateDefaultSubobject<UPerlinNoiseType>(TEXT("DefaultPerlinNoise"));
+
+	NoiseLayers.Add(DefaultNoiseLayer);
 }
 
 void UNoiseGenerator::GenerateChunkData(class UChunkData* ChunkData, const FIntVector& ChunkCoord)
