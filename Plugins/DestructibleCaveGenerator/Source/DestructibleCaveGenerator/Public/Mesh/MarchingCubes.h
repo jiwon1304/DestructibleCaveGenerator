@@ -7,6 +7,12 @@
 #include "UObject/Object.h"
 #include "MarchingCubes.generated.h"
 
+
+namespace UE::Geometry
+{
+	class FMarchingCubes;
+}
+
 class UChunkData;
 
 /**
@@ -46,7 +52,9 @@ class DESTRUCTIBLECAVEGENERATOR_API UMarchingCubes : public UObject
 
 public:
 	UMarchingCubes();
-	
+	~UMarchingCubes();
+	//TUniquePtr<UE::Geometry::FMarchingCubes> Marcher;
+	//UE::Geometry::FMarchingCubes* Marcher=nullptr;
 	/**
 	 * ProceduralMeshComponent를 위한 데이터를 생성하는 CPU 코드
 	 */
@@ -59,15 +67,20 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable)
 	FMeshData GenerateMeshGPU(const UChunkData* ChunkData, int32 LODLevel = 0);
-
+	
 	// 임계값
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float IsoLevel = 0.3f;
-
+	
+	static void GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
+		const UChunkData* ChunkData,
+		int32 LODLevel,
+		FMeshData& OutMeshData);
 private:
 	// 마칭 큐브 테이블
-	static const int32 EdgeTable[256];
-	static const int32 TriTable[256][16];
+	//MarchingTable.h에 선언되어있음
+	//static const int32 EdgeTable[256];
+	//static const int32 TriTable[256][16];
 	
 	// 컴퓨트 셰이더 인터페이스
 	UPROPERTY()
@@ -76,6 +89,6 @@ private:
 private:
 	// CPU 계산을 위한 함수들
 	// 정점 보간
-	FVector InterpolateVertex(const FIntVector& P1, const FIntVector& P2, const float V1, const float V2) const;
+	//FVector InterpolateVertex(const FIntVector& P1, const FIntVector& P2, const float V1, const float V2) const;
 	
 };

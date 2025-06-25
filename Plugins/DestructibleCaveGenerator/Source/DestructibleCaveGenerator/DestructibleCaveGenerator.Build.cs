@@ -43,7 +43,8 @@ public class DestructibleCaveGenerator : ModuleRules
 				"CoreUObject",
 				"Engine",
 				"Slate",
-				"SlateCore",
+				"SlateCore", 
+				"SubPlugin",
 				// ... add private dependencies that you statically link with here ...
 			}
 			);

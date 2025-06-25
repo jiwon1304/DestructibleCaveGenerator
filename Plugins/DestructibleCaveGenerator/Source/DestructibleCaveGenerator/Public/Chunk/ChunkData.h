@@ -66,6 +66,9 @@ public:
 	
 	UFUNCTION(BlueprintPure)
 	FIntVector IndexToCoord(int32 Index) const;
+	
+	UFUNCTION(BlueprintPure)
+	bool IsValidCoord(const FIntVector& Coord) const;
 
 	// 데이터 초기화
 	UFUNCTION(BlueprintCallable)

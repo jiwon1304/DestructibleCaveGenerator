@@ -3,6 +3,7 @@
 
 #include "Core/ChunkManager.h"
 
+#include "ProfileTimerSubsystem.h"
 #include "Chunk/ChunkPool.h"
 
 DEFINE_LOG_CATEGORY(LogChunk)
@@ -149,7 +150,6 @@ void UChunkManager::DestroyChunk(const FIntVector& ChunkCoord)
 void UChunkManager::LoadInitialChunks(const FVector& InitialLocation, class UNoiseGenerator* NoiseGenerator)
 {
     if (!bInitialChunkLoad) return;
-
     UpdateChunks(InitialLocation, NoiseGenerator);
 
     // // 1. 현재 기준 좌표
@@ -247,6 +247,7 @@ void UChunkManager::GenerateChunkAsync(const FIntVector& ChunkCoord)
 
 void UChunkManager::UpdateChunks(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
 {
+    PROFILE_BEGIN("UpdateChunks")
     switch (ChunkLoadMode)
     {
     case EChunkLoadMode::BlockingSerial:
@@ -281,6 +282,7 @@ void UChunkManager::UpdateChunks(const FVector& ReferenceLocation, UNoiseGenerat
         UE_LOG(LogTemp, Error, TEXT("Invalid EChunkLoadMode specified."));
         break;
     }
+    PROFILE_END("UpdateChunks")
 }
 
 void UChunkManager::UpdateChunksBlockingSerial(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)

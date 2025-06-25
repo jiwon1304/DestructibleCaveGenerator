@@ -82,7 +82,7 @@ void UNoiseGenerator::GenerateChunkData(class UChunkData* ChunkData, const FIntV
 				FIntVector LocalPosition = FIntVector(x,y,z);
 				// 복셀의 복셀 그리드 기준 위치
 				FIntVector GridPos = ChunkOrigin + LocalPosition;
-				
+
 				float NoiseValue = 0.f;
 
 				// TODO: Noise 합성에 관해 RnD 필요

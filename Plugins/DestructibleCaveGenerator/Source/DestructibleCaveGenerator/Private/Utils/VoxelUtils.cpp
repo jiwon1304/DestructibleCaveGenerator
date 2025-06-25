@@ -146,6 +146,7 @@ void MCUtils::GenerateVerticesFromScalarField(const TArray<FVoxelData>& Data, TA
 {
 	OutVertices.Reset();
 	const FVector ChunkOrigin =/* FVector(ChunkCoord) * Size * VoxelSize*/FVector::Zero();
+	int Stride = Size + 1;
 
 	for (int32 z = 0; z < Size; ++z)
 		for (int32 y = 0; y < Size; ++y)
@@ -160,7 +161,7 @@ void MCUtils::GenerateVerticesFromScalarField(const TArray<FVoxelData>& Data, TA
 					int vy = y + VertexOffset[i].Y;
 					int vz = z + VertexOffset[i].Z;
 
-					int Index = vx + vy * (Size + 1) + vz * (Size + 1) * (Size + 1);
+					int Index = vz * Stride * Stride + vy * Stride + vx;
 					CornerValues[i] = Data[Index].Density;
 					CornerPositions[i] = ChunkOrigin + FVector(vx, vy, vz);
 				}

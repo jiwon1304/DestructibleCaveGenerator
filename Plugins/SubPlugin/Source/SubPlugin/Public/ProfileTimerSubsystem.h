@@ -5,6 +5,15 @@
 #include "CoreMinimal.h"
 #include "ProfileTimerSubsystem.generated.h"
 #define PROFILE_BEGIN(Label) \
+	if (UProfileTimerSubsystem* Timer = UProfileTimerSubsystem::Get()) \
+		Timer->_BeginProfile(Label);
+
+#define PROFILE_END(Label) \
+	if (UProfileTimerSubsystem* Timer = UProfileTimerSubsystem::Get()) \
+		Timer->_EndProfile(Label);
+
+/*
+#define PROFILE_BEGIN(Label) \
 if (UWorld* World = GEngine->GetWorldFromContextObjectChecked(this)) \
 	if (UGameInstance* GI = World->GetGameInstance()) \
 		if (UProfileTimerSubsystem* Subsystem = GI->GetSubsystem<UProfileTimerSubsystem>()) \
@@ -15,6 +24,7 @@ if (UWorld* World = GEngine->GetWorldFromContextObjectChecked(this)) \
 	if (UGameInstance* GI = World->GetGameInstance()) \
 		if (UProfileTimerSubsystem* Subsystem = GI->GetSubsystem<UProfileTimerSubsystem>()) \
 			Subsystem->_EndProfile(Label);
+			*/
 
 USTRUCT()
 struct FProfileTimerData
@@ -45,7 +55,7 @@ struct FProfileTimerData
 };
 
 UCLASS()
-class SAMPLEPROJECT_API UProfileTimerSubsystem : public UGameInstanceSubsystem
+class SUBPLUGIN_API UProfileTimerSubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
 
@@ -55,7 +65,11 @@ public:
 
 	// 타이머 종료 및 결과 반환 (ms)
 	float _EndProfile(const FString& Label);
-
+	static UProfileTimerSubsystem* Get();
+	virtual void Deinitialize() override
+	{
+		CachedSubsystem = nullptr;
+	}
 protected:
 	// 초기화 시 자동 호출
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
@@ -70,4 +84,6 @@ private:
 	TMap<FString, FProfileTimerData> Timers;
 	double TimeSinceLastAverage = 0.0;
 	const float AverageInterval = 1.0f; // 1초 간격
+private:
+	static inline UProfileTimerSubsystem* CachedSubsystem = nullptr;
 };

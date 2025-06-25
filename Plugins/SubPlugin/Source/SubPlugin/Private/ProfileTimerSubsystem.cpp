@@ -5,7 +5,28 @@
 #include "Engine/Engine.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/OutputDeviceDebug.h"
-
+// ProfileTimerSubsystem.h
+UProfileTimerSubsystem* UProfileTimerSubsystem::Get()
+{
+	if (CachedSubsystem)
+		return CachedSubsystem;
+ 
+	if (GEngine)
+	{
+		for (const FWorldContext& Context : GEngine->GetWorldContexts())
+		{
+			if (UWorld* World = Context.World())
+			{
+				if (UGameInstance* GI = World->GetGameInstance())
+				{
+					CachedSubsystem = GI->GetSubsystem<UProfileTimerSubsystem>();
+					return CachedSubsystem;
+				}
+			}
+		}
+	}
+	return nullptr;
+}
 void UProfileTimerSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
@@ -78,7 +99,7 @@ void UProfileTimerSubsystem::UpdateAndDraw()
 				Data.MinTime,
 				Data.MaxTime);
 
-			GEngine->AddOnScreenDebugMessage(Key, 1.1f, FColor::Green, Msg);
+			GEngine->AddOnScreenDebugMessage(Key, 500.f, FColor::Green, Msg);
 		}
 	}
 }

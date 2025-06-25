@@ -4,7 +4,7 @@
 #include "TestPlayer.h"
 
 
-#include "ProfileTimerSubsystem.h"
+//#include "ProfileTimerSubsystem.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -63,7 +63,7 @@ void ATestPlayer::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	// 이동 누적 처리
 	FVector MoveDir = FVector::ZeroVector;
-	PROFILE_BEGIN("T")
+	//PROFILE_BEGIN("T")
 	/*{
 		int n=1000;
 		TArray<float> Points;
@@ -103,7 +103,7 @@ void ATestPlayer::Tick(float DeltaTime)
 	FRotator CamRot = Controller->GetControlRotation();
 	SpotLight->SetWorldRotation(CamRot);
 	
-	PROFILE_END("T")
+	//PROFILE_END("T")
 }
 
 // Called to bind functionality to input

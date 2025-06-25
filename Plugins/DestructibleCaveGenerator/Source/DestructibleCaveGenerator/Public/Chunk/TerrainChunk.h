@@ -43,20 +43,23 @@ public:
 	// 청크 초기화
 	UFUNCTION(BlueprintCallable)
 	void InitializeChunk(const FIntVector& InChunkCoord, class UChunkData* InChunkData,
-		class UMarchingCubes* InMarchingCubesGenerator);
-
+	                     class UMarchingCubes* InMarchingCubesGenerator);
 	/**
 	 * 메시에 이용될 데이터 (버텍스, 인덱스 등)을 생성합니다.
 	 * @param LODLevel 
 	 */
 	void PrepareMesh(int32 LODLevel);
-
+	// 메시 생성
+	//TUniquePtr<UE::Geometry::FMarchingCubes> Marcher;
+	UE::Geometry::FMarchingCubes* Marcher;
 	/**
-	 * Procedural Mesh에서 사용되는 메시를 생성합니다. Game Thread에서만 실행해야 합니다.
-	 * 현재 LOD를 기준으로 생성합니다.
-	 */
+	* Procedural Mesh에서 사용되는 메시를 생성합니다. Game Thread에서만 실행해야 합니다.
+	* 현재 LOD를 기준으로 생성합니다.
+	*/
 	UFUNCTION(BlueprintCallable)
 	void GenerateMesh();
+	//void GenerateMesh(int32 LODLevel = 0);
+	//void GenerateMesh(int32 LODLevel = 0, bool bUseGPU = false);
 
 	// 지형 수정
 	// UFUNCTION(BlueprintCallable)
@@ -85,7 +88,7 @@ private:
 
 	// Lazy 정점 제거 타이머
 	FTimerHandle VertexCleanupTimer;
-    
+
 	void CleanupUnusedVertices();
 
 	UPROPERTY(EditAnywhere)

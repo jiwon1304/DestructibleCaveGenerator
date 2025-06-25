@@ -45,6 +45,13 @@ FIntVector UChunkData::IndexToCoord(int32 Index) const
 	int32 X = Index % Stride;
 	return FIntVector(X, Y, Z);
 }
+bool UChunkData::IsValidCoord(const FIntVector& Coord) const
+{
+	return Coord.X >= 0 && Coord.X <= ChunkSize &&
+		   Coord.Y >= 0 && Coord.Y <= ChunkSize &&
+		   Coord.Z >= 0 && Coord.Z <= ChunkSize;
+}
+
 
 void UChunkData::InitializeData(int32 InChunkSize)
 {
