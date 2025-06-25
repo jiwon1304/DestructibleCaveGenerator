@@ -15,7 +15,6 @@ void UMarchingCubes::GenerateMesh(const UChunkData* ChunkData, FIntVector ChunkC
                                   int32 LODLevel, FMeshData& MeshData)
 {
     if (!ChunkData) return;
-    UE_LOG(LogTemp, Display, TEXT("Generating mesh"));
     const TArray<FVoxelData>& Voxels = ChunkData->VoxelArray;
     TArray<FVector>& Vertices = MeshData.Vertices;
     TArray<int32>& Indices = MeshData.Triangles;

@@ -4,6 +4,7 @@
 #include "Chunk/TerrainChunk.h"
 #include "ProceduralMeshComponent.h"
 #include "Chunk/ChunkData.h"
+#include "Core/ChunkManager.h"
 
 
 // Sets default values
@@ -31,33 +32,42 @@ void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord, class UChunk
 {
 	ChunkCoordinate = InChunkCoord;
 	ChunkData = InChunkData;
-	ChunkState = EChunkState::Modified;
+	ChunkState = EChunkState::Unloaded;
 	MarchingCubesGenerator = InMarchingCubesGenerator;
 }
 
-void ATerrainChunk::GenerateMesh(int32 LODLevel)
+void ATerrainChunk::PrepareMesh(int32 LODLevel)
 {
 	if (!ChunkData || !MarchingCubesGenerator) return;
 
 	CurrentLOD = LODLevel;
 
-	// 이미 캐시된 메시가 있으면 재사용
+	// 이미 캐시된 메시가 있으면 따로 생성하지 않음.
 	if (LODMeshCache.Contains(LODLevel))
 	{
-		const FMeshData& MeshData = LODMeshCache[LODLevel];
-		ProceduralMesh->CreateMeshSection_LinearColor(0, MeshData.Vertices, MeshData.Triangles, MeshData.Normals, MeshData.UVs, MeshData.Colors, TArray<FProcMeshTangent>(), true);
 		return;
 	}
 
-	// 메시 생성 (마칭 큐브 사용)
+	// 마칭 큐브를 사용해서 메시를 생성
 	FMeshData MeshData;
 	MarchingCubesGenerator->GenerateMesh(ChunkData, ChunkCoordinate, LODLevel, MeshData);
 
-	// 메시 적용
-	ProceduralMesh->CreateMeshSection_LinearColor(0, MeshData.Vertices, MeshData.Triangles, MeshData.Normals, MeshData.UVs, MeshData.Colors, TArray<FProcMeshTangent>(), true);
-
-	// 캐시 저장
 	LODMeshCache.Add(LODLevel, MeshData);
+}
+
+void ATerrainChunk::GenerateMesh()
+{
+	if (!ChunkData || !MarchingCubesGenerator) return;
+
+	if (!LODMeshCache.Contains(CurrentLOD))
+	{
+		UE_LOG(LogChunk, Error, TEXT("Chunk mesh data is not prepared before generating mesh."));
+		return;
+	}
+
+	const FMeshData& MeshData = LODMeshCache[CurrentLOD];
+	ProceduralMesh->CreateMeshSection_LinearColor(0, MeshData.Vertices, MeshData.Triangles, MeshData.Normals,
+		MeshData.UVs, MeshData.Colors, TArray<FProcMeshTangent>(), true);
 }
 
 // void ATerrainChunk::ModifyVoxels(const FVector& LocalPosition, float Radius, bool bAdditive)
@@ -73,21 +83,22 @@ void ATerrainChunk::GenerateMesh(int32 LODLevel)
 
 void ATerrainChunk::SetActive(bool bActive)
 {
-	ChunkState = bActive ? EChunkState::Active : EChunkState::Inactive;
+	bActiveInGame = bActive;
 	SetActorHiddenInGame(!bActive);
 	SetActorEnableCollision(bActive);
 	SetActorTickEnabled(bActive);
 }
 
+/**
+ * 청크와 메시 데이터를 빼고 액터를 비활성화 시킵니다.
+ */
 void ATerrainChunk::ResetChunk()
 {
 	ChunkData = nullptr;
-	ChunkState = EChunkState::Inactive;
+	ChunkState = EChunkState::Unloaded;
 	LODMeshCache.Empty();
 	ProceduralMesh->ClearAllMeshSections();
-	SetActorHiddenInGame(true);
-	SetActorEnableCollision(false);
-	SetActorTickEnabled(false);
+	SetActive(false);
 }
 
 void ATerrainChunk::CleanupUnusedVertices()

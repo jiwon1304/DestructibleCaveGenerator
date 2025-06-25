@@ -25,47 +25,49 @@ void UChunkPool::InitializePool(int32 InitialSize, TSubclassOf<ATerrainChunk> In
     /**
      * TODO : 현재는 Pool의 사이즈가 고정인데, 나중에 가변으로 바꾼다면 MaxPoolSize와 InitialPoolSize를 지정할 수 있게
      * 변경해야함
-     * 
      */
     MaxPoolSize = InitialSize;
-    
-    
+
+    PoolLock.Lock();
     for (int32 i = 0; i < FMath::Min(InitialSize, MaxPoolSize); ++i)
     {
         if (ATerrainChunk* NewChunk = CreateNewChunk())
         {
             NewChunk->SetActorHiddenInGame(true);
             NewChunk->SetActorEnableCollision(false);
-            AvailableChunks.Add(NewChunk);
+            ReturnedChunks.Add(NewChunk);
         }
     }
+    PoolLock.Unlock();
 }
 
 // 아직 미구현
 void UChunkPool::CleanupPool()
 {
+    PoolLock.Lock();
     // 모든 청크 삭제
-    for (ATerrainChunk* Chunk : AvailableChunks)
+    for (ATerrainChunk* Chunk : ReturnedChunks)
     {
         if (Chunk && !Chunk->IsPendingKillPending())
         {
             Chunk->Destroy();
         }
     }
-    AvailableChunks.Empty();
+    ReturnedChunks.Empty();
     
-    for (ATerrainChunk* Chunk : InUseChunks)
+    for (ATerrainChunk* Chunk : RentedChunks)
     {
         if (Chunk && !Chunk->IsPendingKillPending())
         {
             Chunk->Destroy();
         }
     }
-    InUseChunks.Empty();
+    RentedChunks.Empty();
+    PoolLock.Unlock();
     ChunkClass = nullptr;
 }
 
-ATerrainChunk* UChunkPool::CreateNewChunk()
+ATerrainChunk* UChunkPool::CreateNewChunk() const
 {
     UWorld* World = GEngine ? GEngine->GetWorldFromContextObjectChecked(this) : nullptr;
     if (!World || !*ChunkClass)
@@ -79,35 +81,39 @@ ATerrainChunk* UChunkPool::CreateNewChunk()
     return NewChunk;
 }
 
+/**
+ * 청크를 Pool에서 가져오거나 생성합니다.
+ * @return Reset된 ATerrainChunk*입니다. Initialize되지 않은 값입니다.
+ */
 ATerrainChunk* UChunkPool::RentChunk()
 {
     // 먼저 AvailableChunks에서 가져옴
-    if (AvailableChunks.Num() > 0)
+    PoolLock.Lock();
+    if (ReturnedChunks.Num() > 0)
     {
-        ATerrainChunk* Chunk = AvailableChunks.Pop();
-        InUseChunks.Add(Chunk);
-
+        ATerrainChunk* Chunk = ReturnedChunks.Pop();
+        RentedChunks.Add(Chunk);
+        PoolLock.Unlock();
+        
         Chunk->ResetChunk();
-        Chunk->SetActorHiddenInGame(false);
-        Chunk->SetActorEnableCollision(true);
-
-        UE_LOG(LogChunk, Display, TEXT("Chunk Rented."));
-
+        //UE_LOG(LogChunk, Display, TEXT("Chunk Rented."));
         return Chunk;
     }
     // 새로 생성(풀 크기 제한)
-    if (InUseChunks.Num() + AvailableChunks.Num() < MaxPoolSize)
+    if (RentedChunks.Num() + ReturnedChunks.Num() < MaxPoolSize)
     {
         if (ATerrainChunk* NewChunk = CreateNewChunk())
         {
-            InUseChunks.Add(NewChunk);
-            NewChunk->SetActorHiddenInGame(false);
-            NewChunk->SetActorEnableCollision(true);
-            UE_LOG(LogChunk, Display, TEXT("Chunk Rented."));
+            RentedChunks.Add(NewChunk);
+            PoolLock.Unlock();
+            
+            NewChunk->ResetChunk();
+            //UE_LOG(LogChunk, Display, TEXT("Chunk Rented."));
             return NewChunk;
         }
     }
     // 풀 초과 시 nullptr 반환
+    PoolLock.Unlock();
     UE_LOG(LogChunk, Warning, TEXT("Failed to rent chunk."));
     return nullptr;
 }
@@ -117,21 +123,21 @@ void UChunkPool::ReturnChunk(ATerrainChunk* Chunk)
     if (!Chunk)
         return;
 
+    PoolLock.Lock();
     // 사용 중 목록에서 제거
-    if (InUseChunks.Remove(Chunk) > 0)
+    if (RentedChunks.Remove(Chunk) > 0)
     {
         // 풀 크기 초과 시 파괴
-        if (AvailableChunks.Num() >= MaxPoolSize)
+        if (ReturnedChunks.Num() >= MaxPoolSize)
         {
             Chunk->Destroy();
         }
         else
         {
-            Chunk->SetActorHiddenInGame(true);
-            Chunk->SetActorEnableCollision(false);
-            AvailableChunks.Add(Chunk);
+            Chunk->ResetChunk();
+            ReturnedChunks.Add(Chunk);
         }
     }
-
+    PoolLock.Unlock();
     UE_LOG(LogChunk, Display, TEXT("Chunk Returned."));
 }

@@ -76,20 +76,21 @@ void ATerrainManager::ModifyTerrain(const FVector& Location, float Radius, bool 
 
 void ATerrainManager::UpdateLOD()
 {
-	if (ChunkManager && LODCalculator)
-	{
-		for (ATerrainChunk* Chunk : ChunkManager->ChunkPool->InUseChunks)
-		{
-			// 메시를 새로 생성 필요
-			if (Chunk->ChunkState == EChunkState::Modified)
-			{
-				Chunk->GenerateMesh(Chunk->CurrentLOD);
-				Chunk->ChunkState = EChunkState::Active;
-			}
-		}
-		// 거리 기반으로 LOD 계산 및 적용
-		// 예시: ChunkManager->UpdateChunksLOD(ReferenceLocation, RenderDistance, LODCalculator);
-	}
+	// if (ChunkManager && LODCalculator)
+	// {
+	// 	for (ATerrainChunk* Chunk : ChunkManager->ChunkPool->RentedChunks)
+	// 	{
+	// 		// 메시를 새로 생성 필요
+	// 		if (Chunk->ChunkState == EChunkState::LoadingMesh)
+	// 		{
+	// 			Chunk->PrepareMesh(Chunk->CurrentLOD);
+	// 			Chunk->GenerateMesh();
+	// 			Chunk->ChunkState = EChunkState::Loaded;
+	// 		}
+	// 	}
+	// 	// 거리 기반으로 LOD 계산 및 적용
+	// 	// 예시: ChunkManager->UpdateChunksLOD(ReferenceLocation, RenderDistance, LODCalculator);
+	// }
 }
 
 void ATerrainManager::CheckChunkLoadUnload()

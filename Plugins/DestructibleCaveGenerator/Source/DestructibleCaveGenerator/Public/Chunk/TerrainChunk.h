@@ -38,16 +38,25 @@ public:
 
 	// 청크 상태
 	UPROPERTY(BlueprintReadOnly)
-	EChunkState ChunkState = EChunkState::Inactive;
+	EChunkState ChunkState = EChunkState::Unloaded;
 
 	// 청크 초기화
 	UFUNCTION(BlueprintCallable)
 	void InitializeChunk(const FIntVector& InChunkCoord, class UChunkData* InChunkData,
 		class UMarchingCubes* InMarchingCubesGenerator);
 
-	// 메시 생성
+	/**
+	 * 메시에 이용될 데이터 (버텍스, 인덱스 등)을 생성합니다.
+	 * @param LODLevel 
+	 */
+	void PrepareMesh(int32 LODLevel);
+
+	/**
+	 * Procedural Mesh에서 사용되는 메시를 생성합니다. Game Thread에서만 실행해야 합니다.
+	 * 현재 LOD를 기준으로 생성합니다.
+	 */
 	UFUNCTION(BlueprintCallable)
-	void GenerateMesh(int32 LODLevel = 0);
+	void GenerateMesh();
 
 	// 지형 수정
 	// UFUNCTION(BlueprintCallable)
@@ -78,6 +87,9 @@ private:
 	FTimerHandle VertexCleanupTimer;
     
 	void CleanupUnusedVertices();
+
+	UPROPERTY(EditAnywhere)
+	bool bActiveInGame = false;
 
 public:
 	void DrawDebugData();
