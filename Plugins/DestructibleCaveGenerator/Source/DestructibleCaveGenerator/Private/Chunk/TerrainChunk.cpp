@@ -34,6 +34,10 @@ void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord, class UChunk
 	ChunkData = InChunkData;
 	ChunkState = EChunkState::Unloaded;
 	MarchingCubesGenerator = InMarchingCubesGenerator;
+
+	ProceduralMesh->SetCastShadow(false);
+	ProceduralMesh->bUseComplexAsSimpleCollision = true;
+	ProceduralMesh->bUseAsyncCooking = true;
 }
 
 void ATerrainChunk::PrepareMesh(int32 LODLevel)
