@@ -45,4 +45,5 @@ Thumbs.db
 .p4config
 p4config.txt
 .gitignore
+.git/
 *.log

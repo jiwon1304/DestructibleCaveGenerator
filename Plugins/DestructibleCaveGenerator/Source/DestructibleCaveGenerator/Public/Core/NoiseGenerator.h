@@ -1,114 +1,149 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UObject/ObjectMacros.h"
 #include "UObject/Object.h"
+#include "FastNoiseLite.h"
 #include "NoiseGenerator.generated.h"
 
-class UNoiseTypeBase;
-
-
-/**
- * 노이즈를 생성하기 위한 정보를 담은 구조체로, 특정 구간만 반환하는
- * UNoiseType(Perlin, Simplex, ...)에 변형을 줍니다.
- */
-USTRUCT(BlueprintType)
-struct DESTRUCTIBLECAVEGENERATOR_API FNoiseSettings
+UENUM(BlueprintType)
+enum class ENoiseType : uint8
 {
-	GENERATED_BODY()
+    OpenSimplex2,
+    OpenSimplex2S,
+    Perlin,
+    Cellular,
+    ValueCubic,
+    Value
+};
 
-	/**
-	 * Noise 함수에서 위치를 기반으로 Sampling할 때 파라미터에 곱해줄 크기로, VoxelSize나 ChunkSize에 무관합니다.
-	 * VoxelSize가 작아질수록 Frequency도 작아져야지 노이즈가 정상적으로 생성됩니다.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Frequency = 0.05f;
-	
-	/**
-	 * Noise를 몇 겹으로 생성할지 결정합니다. 동일한 NoiseType에 대해서만 Octave가 됩니다.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Octaves = 1;
+UENUM(BlueprintType)
+enum class EFractalType : uint8
+{
+    None,
+    FBm,
+    Ridged,
+    PingPong
+};
 
-	/**
-	 * 한 Octave가 올라갈 때 Amplitude에 곱해지는 수치입니다.
-	 * 1보다 작을 경우 Octave가 올라갈 때 노이즈의 영향은 줄어듭니다.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Persistence = 0.05f;
+UENUM(BlueprintType)
+enum class ECellularDistanceFunc : uint8
+{
+    Euclidean,
+    EuclideanSq,
+    Manhattan,
+    Hybrid
+};
 
-	/**
-	 * 한 Octave가 올라갈 때 Frequency에 곱해지는 수치입니다.
-	 * 1보다 클 경우 Octave가 올라갈 때 노이즈는 Dense해집니다.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Lacunarity = 2.0f;
-	
-	/**
-	 * Noise를 샘플링할 때 현재 복셀 위치에 더해질 offset 값입니다.
-	 * 전체적인 노이즈의 형태를 이동합니다.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FVector Offset = FVector::ZeroVector;
+UENUM(BlueprintType)
+enum class ECellularReturnType : uint8
+{
+    CellValue,
+    Distance,
+    Distance2,
+    Distance2Add,
+    Distance2Sub,
+    Distance2Mul,
+    Distance2Div
+};
 
-	/**
-	 * 첫 번째 Octave에서 생성되는 Noise의 범위는 [-Amplitude, Amplitude]입니다.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Amplitude = 1.0f;
+UENUM(BlueprintType)
+enum class EDomainWarpType : uint8
+{
+    None,
+    OpenSimplex2,
+    OpenSimplex2Reduced,
+    BasicGrid
 };
 
 USTRUCT(BlueprintType)
-struct FNoiseLayer
+struct FDomainWarpSettings
 {
-	GENERATED_BODY()
+    GENERATED_BODY()
 
-	/**
-	 * 이 레이어를 생성할 때 사용하는 파라미터입니다.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
-	FNoiseSettings Settings;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DomainWarp")
+    bool bEnableDomainWarp = false;
 
-	/**
-	 * 노이즈 생성 알고리즘
-	 */
-	UPROPERTY(EditAnywhere, Instanced, BlueprintReadWrite, Category="Noise")
-	TObjectPtr<UNoiseTypeBase> NoiseType = nullptr;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DomainWarp")
+    EDomainWarpType DomainWarpType = EDomainWarpType::None;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DomainWarp")
+    int32 DomainWarpSeed = 1337;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DomainWarp")
+    float DomainWarpFrequency = 0.01f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DomainWarp")
+    float DomainWarpAmplitude = 1.0f;
 };
 
-/**
- * 노이즈를 생성하는 클래스로, NoiseLayer에 따라서 ChunkData에 값을 채워넣습니다.
- * 현재는 Density만 채우고 있지만, 추후 필요한 데이터가 있으면 수정할 수 있습니다.
- */
+USTRUCT(BlueprintType)
+struct FNoiseSettings
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
+    ENoiseType NoiseType = ENoiseType::OpenSimplex2;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
+    int32 Seed = 1337;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
+    float Frequency = 0.1f;
+
+    // Fractal
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fractal")
+    EFractalType FractalType = EFractalType::None;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fractal", meta=(EditCondition="FractalType!=EFractalType::None"))
+    int32 FractalOctaves = 3;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fractal", meta=(EditCondition="FractalType!=EFractalType::None"))
+    float FractalLacunarity = 2.0f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fractal", meta=(EditCondition="FractalType!=EFractalType::None"))
+    float FractalGain = 0.5f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fractal", meta=(EditCondition="FractalType==EFractalType::PingPong"))
+    float FractalPingPongStrength = 2.0f;
+
+    // Cellular
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cellular", meta=(EditCondition="NoiseType==ENoiseType::Cellular"))
+    ECellularDistanceFunc CellularDistanceFunc = ECellularDistanceFunc::EuclideanSq;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cellular", meta=(EditCondition="NoiseType==ENoiseType::Cellular"))
+    ECellularReturnType CellularReturnType = ECellularReturnType::Distance;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cellular", meta=(EditCondition="NoiseType==ENoiseType::Cellular"))
+    float CellularJitter = 1.0f;
+
+    // Domain Warp (별도 구조체)
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DomainWarp")
+    FDomainWarpSettings DomainWarp;
+};
+
 UCLASS(BlueprintType)
-class DESTRUCTIBLECAVEGENERATOR_API UNoiseGenerator : public UObject
+class UNoiseGenerator : public UObject
 {
-	GENERATED_BODY()
+    GENERATED_BODY()
 
 public:
-	UNoiseGenerator();
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
+    FNoiseSettings Settings;
 
-	/**
-	 * 노이즈 생성에 사용되는 파라미터
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
-	TArray<FNoiseLayer> NoiseLayers;
+    UFUNCTION(BlueprintCallable, Category="Noise")
+    void GenerateChunkData(class UChunkData* ChunkData, const FIntVector& ChunkCoord);
 
-	// 청크 데이터에서 노이즈를 통해서 Density를 채웁니다.
-	UFUNCTION(BlueprintCallable)
-	void GenerateChunkData(class UChunkData* ChunkData, const FIntVector& ChunkCoord);
+    UFUNCTION(BlueprintCallable, Category="Noise")
+    float Generate3DNoise(const FVector& Position) const;
 
-private:	
-	// 3D 노이즈 (동굴, 지형용)
-	UFUNCTION(BlueprintPure, Category="Noise")
-	float Generate3DNoise(const FVector& Position, const FNoiseLayer& Layer) const;
+    UFUNCTION(BlueprintCallable, Category="Noise")
+    float Generate2DNoise(const FVector2D& Position) const;
 
-	// 2D 노이즈 (하이트맵용)
-	UFUNCTION(BlueprintPure, Category="Noise")
-	float Generate2DNoise(const FVector2D& Position, const FNoiseLayer& Layer) const;// private:
-// 	// 다양한 노이즈 타입
-// 	float PerlinNoise(const FVector& Position, const FNoiseSettings& Settings) const;
-// 	float SimplexNoise(const FVector& Position, const FNoiseSettings& Settings) const;
-// 	float RidgedNoise(const FVector& Position, const FNoiseSettings& Settings) const;
+private:
+    // 내부 FastNoiseLite 인스턴스 (DomainWarp/Noise용 각각 별도)
+    mutable FastNoiseLite FNLNoise;
+    mutable FastNoiseLite FNLDomainWarp;
+
+    void SetupFNL(FastNoiseLite& FNL, const FNoiseSettings& InSettings, bool bWarp = false) const;
 };

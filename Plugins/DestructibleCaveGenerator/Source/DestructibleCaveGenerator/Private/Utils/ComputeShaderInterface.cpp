@@ -13,7 +13,7 @@ FMeshData UComputeShaderInterface::GenerateMarchingCubesMesh(const TArray<float>
 }
 
 TArray<float> UComputeShaderInterface::ComputeNoise(const FVector& StartPosition, int32 ChunkSize,
-	const struct FNoiseSettings& Settings)
+	const FNoiseSettings& Settings)
 {
 	return TArray<float>();	
 }

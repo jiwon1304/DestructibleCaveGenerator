@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 using UnrealBuildTool;
+using System.IO;
 
 public class DestructibleCaveGenerator : ModuleRules
 {
@@ -10,7 +11,8 @@ public class DestructibleCaveGenerator : ModuleRules
 		
 		PublicIncludePaths.AddRange(
 			new string[] {
-				// ... add public include paths required here ...
+				// FastNoiseLite ThirdParty 라이브러리 경로 추가
+				Path.Combine(ModuleDirectory, "../ThirdParty")
 			}
 			);
 				
@@ -30,6 +32,9 @@ public class DestructibleCaveGenerator : ModuleRules
 				// ... add other public dependencies that you statically link with here ...
 			}
 			);
+
+		// FastNoiseLite 구현을 위한 매크로 정의
+		PublicDefinitions.Add("FNL_IMPL=1");
 			
 		
 		PrivateDependencyModuleNames.AddRange(
@@ -39,7 +44,7 @@ public class DestructibleCaveGenerator : ModuleRules
 				"Engine",
 				"Slate",
 				"SlateCore",
-				// ... add private dependencies that you statically link with here ...	
+				// ... add private dependencies that you statically link with here ...
 			}
 			);
 		

@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
 #include "Mesh/MarchingCubes.h"
+#include "Core/NoiseGenerator.h"
 #include "ComputeShaderInterface.generated.h"
 
 /**
