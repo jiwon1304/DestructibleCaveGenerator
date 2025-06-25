@@ -37,9 +37,16 @@ void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord, class UChunk
 	ChunkState = EChunkState::Unloaded;
 	MarchingCubesGenerator = InMarchingCubesGenerator;
 
+	// 최적화 옵션 (선택)
 	ProceduralMesh->SetCastShadow(false);
+
+	// 최적화 옵션
 	ProceduralMesh->bUseComplexAsSimpleCollision = true;
 	ProceduralMesh->bUseAsyncCooking = true;
+	ProceduralMesh->SetMobility(EComponentMobility::Static); // 이건 나중에 액터 위치 변경할때 풀어야함.
+
+	PrimaryActorTick.bCanEverTick = false;
+	SetActorTickEnabled(false);
 }
 void ATerrainChunk::PrepareMesh(int32 LODLevel)
 {
@@ -182,6 +189,7 @@ void ATerrainChunk::ResetChunk()
 	ChunkState = EChunkState::Unloaded;
 	LODMeshCache.Empty();
 	ProceduralMesh->ClearAllMeshSections();
+	ProceduralMesh->SetMobility(EComponentMobility::Movable);
 	SetActive(false);
 }
 

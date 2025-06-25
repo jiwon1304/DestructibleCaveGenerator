@@ -95,7 +95,6 @@ ATerrainChunk* UChunkPool::RentChunk()
         RentedChunks.Add(Chunk);
         PoolLock.Unlock();
         
-        Chunk->ResetChunk();
         //UE_LOG(LogChunk, Display, TEXT("Chunk Rented."));
         return Chunk;
     }
