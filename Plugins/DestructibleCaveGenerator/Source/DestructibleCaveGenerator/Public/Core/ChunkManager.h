@@ -14,6 +14,28 @@ class UMarchingCubes;
 class ATerrainChunk;
 
 /**
+ * Chunk load 방식에 대한 Type
+ */
+UENUM()
+enum class EChunkLoadMode : uint8
+{
+	// 청크 로드까지 대기. 싱글쓰레드 이용
+	BlockingSerial,		
+	// 청크 로드까지 대기. 멀티쓰레딩 이용
+	BlockingParallel,   
+	// 비동기로 로드. FTask 이용 
+	Task,				
+	// 비동기로 로드. FRunnable 이용
+	Runnable,			
+	// 청크 로드까지 대기. GPU 이용
+	GPUBlocking,		
+	// 비동기로 로드. FTask를 이용해서 GPU에 command를 전송
+	GPUTask,			
+	// 비동기로 로드. FRunnable을 이용해서 GPU에 command를 전송
+	GPURunnable,		
+};
+
+/**
  * 
  */
 UCLASS(BlueprintType)
@@ -34,10 +56,10 @@ public:
 	class UChunkPool* ChunkPool = nullptr;
 	
 	/**
-	 * 활성 청크 맵 (좌표 -> 청크)
+	 * 모두 로드가 된 청크
 	 */
 	TMap<FIntVector, ATerrainChunk*> ActiveChunks;
-
+	
 	/**
 	 * 	로딩 대기 청크들
 	 */
@@ -50,26 +72,56 @@ public:
 	int32 InitialPoolSize = 128;
 	
 	/**
-	 * 청크 렌더 거리 
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (ClampMin = 1))
-	int32 RenderDistance = 1;
-
-	/**
 	 * 청크 업데이트를 실시간으로 할 것인지의 여부
 	 */
 	UPROPERTY(EditAnywhere)
 	bool bUpdateStreaming = true;
 
 	/**
-	 * 청크 생성 초기값으로, BeginPlay()호출 시 x,y,z방향으로 2*InitialChunkLoadNum개의 청크가 로드됩니다.
+	 * 실시간으로 청크 업데이트를 할 때의 범위 
 	 */
-	UPROPERTY(EditAnywhere)
-	uint32 InitialChunkLoadNum = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (EditCondition = "bUpdateStreaming", ClampMin = 1))
+	int32 RenderDistance = 1;
 
+	// /**
+	//  * 청크 업데이트를 비동기로 할 것인지의 여부. Update Streaming이 활성화되어있어야 합니다.
+	//  */
+	// UPROPERTY(EditAnywhere, meta = (EditCondition = "bUpdateStreaming"))
+	// bool bUpdateStreamingAsync = false;
+
+	/**
+	 * BeginPlay에서 청크를 생성할 지의 여부
+	 */
 	UPROPERTY(EditAnywhere)
 	bool bInitialChunkLoad = false;
 
+	/**
+	 * 청크 생성 초기값으로, BeginPlay()호출 시 x,y,z방향으로 2*InitialChunkLoadNum개의 청크가 로드됩니다.
+	 */
+	UPROPERTY(EditAnywhere, meta = (EditCondition = "bInitialChunkLoad"))
+	uint32 InitialChunkLoadNum = 0;
+
+	/**
+	 * 청크 생성 모드. 동기/비동기/GPU를 지원합니다.
+	 */
+	UPROPERTY(EditAnywhere)
+	EChunkLoadMode ChunkLoadMode = EChunkLoadMode::BlockingSerial;
+
+	/**
+	 * 멀티쓰레딩에 사용할 쓰레드 수. 0일 경우 청크 당 쓰레드 한 개가 할당됩니다.
+	 */
+	UPROPERTY(EditAnywhere, meta = (EditCondition =
+		"ChunkLoadMode != EChunkLoadMode::BlockingSerial && ChunkLoadMode != EChunkLoadMode::Task"))
+	uint32 NumThreads = 4;
+
+	/**
+	 * 한 프레임에 메시 생성을 할 Chunk 수. 0일 경우 모든 Chunk를 처리합니다.
+	 * Chunk Load Mode가 Task일때의 옵션입니다.
+	 */
+	UPROPERTY(EditAnywhere, meta = (EditCondition =
+		"ChunkLoadMode == EChunkLoadMode::Task"))
+	uint32 NumMeshGeneratePerTick = 4;
+	
 	/**
 	 * TerrainManager가 BeginPlay()시 처음 청크를 로드
 	 */
@@ -81,15 +133,19 @@ public:
 	void UpdateChunkStreaming(const FVector& ReferenceLocation, class UNoiseGenerator* NoiseGenerator);
 	
 	/**
-	 * 청크와 관련된 옵션
-	 */
-	// 청크의 크기는 32의 배수입니다. (ChunkSize = 32 * ChunkSizeLevel)
+	 * 청크의 크기. 실제 크기는 32를 곱한 값입니다. (ChunkSize = 32 * ChunkSizeLevel)
+	*/
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 ChunkSizeLevel = 1;
-	
+
+	/**
+	 * 실제 사용하는 값으로, Chunk의 한 모서리에 있는 Cube의 개수입니다. 
+	 */
 	int32 ChunkSize = 32;
 	
-	// 복셀과 복셀 사이의 거리
+	/**
+	 * 복셀과 복셀 사이의 거리
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float VoxelSize = 100.0f;
 
@@ -102,7 +158,6 @@ private:
 	/**
 	 * 청크 데이터(복셀 데이터) 저장
 	 */
-	// 청크 데이터 저장
 	UPROPERTY()
 	TMap<FIntVector, UChunkData*> ChunkDataMap;
 	
@@ -111,7 +166,7 @@ private:
 	 */
 
 	/**
-	 * 청크를 풀에서 가져옵니다. 만약 가능한 청크가 없으면 PendingChunks로 넣습니다.
+	 * 청크를 풀에서 가져옵니다. 만약 가능한 청크가 없으면 nullptr를 반환합니다.
 	 */
 	UFUNCTION(BlueprintCallable)
 	ATerrainChunk* CreateChunk(const FIntVector& ChunkCoord, UNoiseGenerator* NoiseGenerator);
@@ -143,25 +198,42 @@ private:
 private:
 	// Octree for spatial partitioning
 	class FOctree* ChunkOctree = nullptr;
-    
-	// 비동기 태스크 관리
-	TArray<class FAsyncTask<FChunkGenerationTask>*> GenerationTasks;
 
+	/**
+	 * UChunkData -> FMeshData 변환에 사용
+	 */
 	UPROPERTY()
 	UMarchingCubes* MarchingCubes = nullptr;
 
-private:
-// #if WITH_EDITOR
-// 	// ChunkSizeLevel에 따라서 ChunkSize가 변경되도록 
-// 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override
-// 	{
-// 		Super::PostEditChangeProperty(PropertyChangedEvent);
-//
-// 		if(ChunkSizeLevel < 1)
-// 		{
-// 			ChunkSizeLevel = 1;
-// 		}
-// 		ChunkSize = 32 * ChunkSizeLevel;
-// 	}
-// #endif
+
+	/**
+	 * 비동기 관련 함수/변수
+	 */
+    
+	// 비동기 태스크 관리
+	/**
+	 * ATerrainChunk::PrepareMesh()를 호출하는 Queue
+	 */
+	TQueue<UE::Tasks::TTask<ATerrainChunk*>> PrepareMeshTasks; // TTask<void> = FTask
+
+	/**
+	 * ATerrainChunk::PrepareMesh()를 호출하기 위한 Queue
+	 * FRunnable에서 사용됩니다.
+	 */
+	TQueue<ATerrainChunk*> PrepareMeshQueue;
+
+	//
+	
+	/**
+	 * 실제 청크 생성 구현부
+	 */
+	void UpdateChunks(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
+	void UpdateChunksBlockingSerial(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
+	void UpdateChunksBlockingParallel(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
+	void UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
+	// void UpdateChunksBlockingRunnable(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
+	// void UpdateChunksBlockingGPUBlocking(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
+	// void UpdateChunksBlockingGPUTask(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
+	// void UpdateChunksBlockingGPURunnable(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
+
 };
