@@ -23,7 +23,7 @@ void UChunkManager::Initialize()
     }
     ChunkOctree = nullptr; // 필요시 Octree 구현 및 초기화
 
-    ChunkSize = 32 * ChunkSizeLevel;
+    // ChunkSize = 32 * ChunkSizeLevel;
 }
 
 ATerrainChunk* UChunkManager::CreateChunk(const FIntVector& ChunkCoord, UNoiseGenerator* NoiseGenerator)

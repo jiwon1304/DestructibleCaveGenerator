@@ -132,15 +132,16 @@ public:
 	 */
 	void UpdateChunkStreaming(const FVector& ReferenceLocation, class UNoiseGenerator* NoiseGenerator);
 	
-	/**
-	 * 청크의 크기. 실제 크기는 32를 곱한 값입니다. (ChunkSize = 32 * ChunkSizeLevel)
-	*/
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 ChunkSizeLevel = 1;
+	// /**
+	//  * 청크의 크기. 실제 크기는 32를 곱한 값입니다. (ChunkSize = 32 * ChunkSizeLevel)
+	// */
+	// UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	// int32 ChunkSizeLevel = 1;
 
 	/**
-	 * 실제 사용하는 값으로, Chunk의 한 모서리에 있는 Cube의 개수입니다. 
+	 * Chunk의 한 모서리에 있는 Cube의 개수입니다. 
 	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 ChunkSize = 32;
 	
 	/**
