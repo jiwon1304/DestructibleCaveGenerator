@@ -73,7 +73,11 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel)
 
 	//Marcher->Clear(); // 이전 결과가 있을 수 있으니 초기화
 	//PROFILE_BEGIN("GenMesh")
+	//1. 직진만 하는데 한 오브젝트에서 2번 호출될 수 있는지 확인
+	//2. 공유데이터 여부 확인
+	Marcher->Reset();
 	UMarchingCubes::GenerateMeshCPU(*Marcher,ChunkData,LODLevel,MeshData);
+	Marcher->Reset();
 	//MarchingCubesGenerator->GenerateMesh(ChunkData,ChunkCoordinate, LODLevel, MeshData);
 	LODMeshCache.Add(LODLevel, MeshData);
 	//PROFILE_END("GenMesh")
@@ -88,10 +92,11 @@ void ATerrainChunk::GenerateMesh()
 		UE_LOG(LogChunk, Error, TEXT("Chunk mesh data is not prepared before generating mesh."));
 		return;
 	}
-
+	PROFILE_BEGIN("GenMesh")
 	const FMeshData& MeshData = LODMeshCache[CurrentLOD];
 	ProceduralMesh->CreateMeshSection_LinearColor(0, MeshData.Vertices, MeshData.Triangles, MeshData.Normals,
 		MeshData.UVs, MeshData.Colors, TArray<FProcMeshTangent>(), true);
+	PROFILE_END("GenMesh")
 }
 /*void ATerrainChunk::GenerateMesh(int32 LODLevel, bool bUseGPU)
 {
@@ -190,6 +195,7 @@ void ATerrainChunk::ResetChunk()
 	LODMeshCache.Empty();
 	ProceduralMesh->ClearAllMeshSections();
 	ProceduralMesh->SetMobility(EComponentMobility::Movable);
+	Marcher->Reset();
 	SetActive(false);
 }
 
