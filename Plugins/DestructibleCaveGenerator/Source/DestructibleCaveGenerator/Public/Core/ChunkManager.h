@@ -188,11 +188,14 @@ private:
     
 	UFUNCTION(BlueprintPure)
 	FVector ChunkToWorldLocation(const FIntVector& ChunkCoord) const;
-
+public:
 	// 청크 검색 (Octree 기반)
 	UFUNCTION(BlueprintCallable)
 	TArray<ATerrainChunk*> GetChunksInRadius(const FVector& Center, float Radius);
+	UFUNCTION(BlueprintCallable)
+	TArray<ATerrainChunk*> GetChunksInBox(const FBox& Box);
 
+private:
 	// 비동기 생성(미구현)
 	void GenerateChunkAsync(const FIntVector& ChunkCoord);
 

@@ -92,82 +92,13 @@ void ATerrainChunk::GenerateMesh()
 		UE_LOG(LogChunk, Error, TEXT("Chunk mesh data is not prepared before generating mesh."));
 		return;
 	}
-	PROFILE_BEGIN("GenMesh")
+	//PROFILE_BEGIN("GenMesh")
 	const FMeshData& MeshData = LODMeshCache[CurrentLOD];
 	ProceduralMesh->CreateMeshSection_LinearColor(0, MeshData.Vertices, MeshData.Triangles, MeshData.Normals,
 		MeshData.UVs, MeshData.Colors, TArray<FProcMeshTangent>(), true);
-	PROFILE_END("GenMesh")
+	//PROFILE_END("GenMesh")
 }
-/*void ATerrainChunk::GenerateMesh(int32 LODLevel, bool bUseGPU)
-{
-	if (!ChunkData) return;
-	CurrentLOD = LODLevel;
 
-	// 캐시가 있으면 바로 사용
-	if (LODMeshCache.Contains(LODLevel))
-	{
-		const FMeshData& Cached = LODMeshCache[LODLevel];
-		ProceduralMesh->CreateMeshSection_LinearColor(0, Cached.Vertices, Cached.Triangles, Cached.Normals, Cached.UVs, Cached.Colors, TArray<FProcMeshTangent>(), true);
-		return;
-	}
-
-	// 메시 생성
-	FMeshData MeshData;
-
-	if (bUseGPU)
-	{
-		// 전역 GPU Generator 사용 (싱글톤 또는 GameInstance에서 관리)
-		MeshData = MarchingCubesGenerator->GenerateMeshGPU(ChunkData, LODLevel);
-	}
-	else
-	{
-		// 개별 보유 Marcher 사용 (생성자는 생성 시점에 초기화되어야 함)
-		//if (!Marcher.IsValid())
-		if (!Marcher)
-		{
-			Marcher = new UE::Geometry::FMarchingCubes();
-			//Marcher = MakeUnique<UE::Geometry::FMarchingCubes>();
-		}
-
-		//Marcher->Clear(); // 이전 결과가 있을 수 있으니 초기화
-		UMarchingCubes::GenerateMeshCPU(*Marcher,ChunkData,LODLevel,MeshData);
-		//MarchingCubesGenerator->GenerateMesh(ChunkData,ChunkCoordinate, LODLevel, MeshData);
-		//MarchingCubesUtils::GenerateMeshCPU(*Marcher, ChunkData, ChunkCoordinate, LODLevel, MeshData); // 또는 멤버 함수
-	}
-	/*UE_LOG(LogTemp, Warning, TEXT("[LOD %d] Generated Mesh: Vertices=%d, Triangles=%d, Normals=%d"),
-	LODLevel, MeshData.Vertices.Num(), MeshData.Triangles.Num(), MeshData.Normals.Num());#1#
-	// 메시 적용
-	ProceduralMesh->CreateMeshSection_LinearColor(0, MeshData.Vertices, MeshData.Triangles, MeshData.Normals, MeshData.UVs, MeshData.Colors, TArray<FProcMeshTangent>(), true);
-	// 캐시 저장
-	LODMeshCache.Add(LODLevel, MeshData);
-}*/
-
-/*
-void ATerrainChunk::GenerateMesh(int32 LODLevel)
-{
-	if (!ChunkData || !MarchingCubesGenerator) return;
-
-	CurrentLOD = LODLevel;
-
-	// 이미 캐시된 메시가 있으면 재사용
-	if (LODMeshCache.Contains(LODLevel))
-	{
-		const FMeshData& MeshData = LODMeshCache[LODLevel];
-		ProceduralMesh->CreateMeshSection_LinearColor(0, MeshData.Vertices, MeshData.Triangles, MeshData.Normals, MeshData.UVs, MeshData.Colors, TArray<FProcMeshTangent>(), true);
-		return;
-	}
-
-	// 메시 생성 (마칭 큐브 사용)
-	FMeshData MeshData;
-	MarchingCubesGenerator->GenerateMesh(ChunkData, ChunkCoordinate, LODLevel, MeshData);
-
-	// 메시 적용
-	ProceduralMesh->CreateMeshSection_LinearColor(0, MeshData.Vertices, MeshData.Triangles, MeshData.Normals, MeshData.UVs, MeshData.Colors, TArray<FProcMeshTangent>(), true);
-
-	// 캐시 저장
-	LODMeshCache.Add(LODLevel, MeshData);
-}
-*/
 
 // void ATerrainChunk::ModifyVoxels(const FVector& LocalPosition, float Radius, bool bAdditive)
 // {
@@ -198,7 +129,17 @@ void ATerrainChunk::ResetChunk()
 	Marcher->Reset();
 	SetActive(false);
 }
-
+void ATerrainChunk::RebuildLOD(int32 LODLevel)
+{
+	LODMeshCache.Remove(LODLevel);
+	PrepareMesh(LODLevel);
+	GenerateMesh();
+}
+void ATerrainChunk::MarkRebuildNeeded()
+{
+	bNeedsRebuild = true;
+	LODMeshCache.Empty();
+}
 void ATerrainChunk::CleanupUnusedVertices()
 {
 }

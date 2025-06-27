@@ -6,8 +6,8 @@
 #include "MeshPaintVisualize.h"
 #include "Chunk/ChunkPool.h"
 #include "Core/ChunkManager.h"
+#include "Core/ModifierManager.h"
 #include "Mesh/LODCalculator.h"
-
 
 // Sets default values
 ATerrainManager::ATerrainManager()
@@ -19,6 +19,7 @@ ATerrainManager::ATerrainManager()
 	ChunkManager = CreateDefaultSubobject<UChunkManager>(TEXT("ChunkManager"));
 	NoiseGenerator = CreateDefaultSubobject<UNoiseGenerator>(TEXT("NoiseGenerator"));
 	LODCalculator = CreateDefaultSubobject<ULODCalculator>(TEXT("LODCalculator"));
+	ModifierManager = CreateDefaultSubobject<UModifierManager>(TEXT("ModifierManager"));
 }
 
 // Called when the game starts or when spawned
@@ -30,6 +31,10 @@ void ATerrainManager::BeginPlay()
 	{
 		ChunkManager->Initialize();
 		ChunkManager->LoadInitialChunks(this->GetActorLocation(), NoiseGenerator);
+	}
+	if (ModifierManager)
+	{
+		ModifierManager->Initialize(this);
 	}
 }
 
@@ -65,17 +70,17 @@ void ATerrainManager::Tick(float DeltaTime)
 			Pair.Value->DrawDebugData();
 		}
 	}
-	
+	//ModifierManager->DigSphere(ReferenceLocation,300.0f,-1.0f);
 }
 
-void ATerrainManager::ModifyTerrain(const FVector& Location, float Radius, bool bAdditive)
+/*void ATerrainManager::ModifyTerrain(const FVector& Location, float Radius, bool bAdditive)
 {
 	if (ChunkManager)
 	{
 		// 청크 내 지형 데이터 수정
 		// 예시: ChunkManager->ModifyChunkTerrain(Location, Radius, bAdditive);
 	}
-}
+}*/
 
 void ATerrainManager::UpdateLOD()
 {

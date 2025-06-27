@@ -72,7 +72,12 @@ public:
 	// 청크 리셋 (풀링용)
 	UFUNCTION(BlueprintCallable)
 	void ResetChunk();
-
+	//청크 재생성(수정 시 사용)
+	void RebuildLOD(int32 LODLevel);
+	//청크 변경 체크(ChunkManager에서 한 번에 처리)
+	UPROPERTY()
+	bool bNeedsRebuild = false;
+	void MarkRebuildNeeded();
 protected:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;

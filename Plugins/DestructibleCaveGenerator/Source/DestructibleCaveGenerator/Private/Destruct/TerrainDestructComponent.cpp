@@ -1,0 +1,86 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+
+#include "Destruct/TerrainDestructComponent.h"
+
+#include "EngineUtils.h"
+#include "Components/SphereComponent.h"
+#include "Core/ModifierManager.h"
+#include "Core/TerrainManager.h"
+#include "Core/TerrainSubsystem.h"
+
+
+UTerrainDestructComponent::UTerrainDestructComponent()
+{
+	if (bAutoApplyOnBeginPlay)
+	{
+		ApplyDestruction();
+	}
+	PrimaryComponentTick.bCanEverTick = true; // Tick 활성화
+	PrimaryComponentTick.bStartWithTickEnabled = true;
+
+	bTickApplyEnabled = true;
+	// 기본 컴포넌트를 SphereComponent로 생성 (에디터에서 변경 가능)
+	ShapeComponent = CreateDefaultSubobject<USphereComponent>(TEXT("ShapeComponent"));
+	ShapeComponent->SetupAttachment(this); // 부모는 SceneComponent
+	
+}
+
+void UTerrainDestructComponent::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (bAutoApplyOnBeginPlay)
+	{
+		ApplyDestruction();
+	}
+}
+
+void UTerrainDestructComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	if (bTickApplyEnabled)
+	{
+		ApplyDestruction();
+	}
+}
+
+void UTerrainDestructComponent::ApplyDestruction()
+{
+	if (!ShapeComponent)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("ATerrainDestructActor: ShapeComponent is missing"));
+		return;
+	}
+
+
+	if (!ModifierManager)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			UTerrainSubsystem* TerrainSubsystem = World->GetSubsystem<UTerrainSubsystem>();
+			if (TerrainSubsystem && TerrainSubsystem->GetTerrainManager())
+			{
+				ModifierManager = TerrainSubsystem->GetTerrainManager()->ModifierManager;
+			}
+		}
+	}
+	if (ModifierManager)
+	{
+		ModifierManager->DigWithShape(ShapeComponent, Strength);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("ATerrainDestructActor: Failed to find ModifierManager"));
+	}
+}
+void UTerrainDestructComponent::OnRegister()
+{
+	Super::OnRegister();
+
+	if (ShapeComponent && ShapeComponent->GetAttachParent() != this)
+	{
+		ShapeComponent->SetupAttachment(this);
+	}
+}

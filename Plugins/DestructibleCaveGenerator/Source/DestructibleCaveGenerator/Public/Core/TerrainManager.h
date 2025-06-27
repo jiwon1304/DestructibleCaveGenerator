@@ -28,12 +28,15 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	class ULODCalculator* LODCalculator;
 
+	//지형 런타임 변형
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	class UModifierManager* ModifierManager;
 	// 참조 위치 (플레이어 위치)
 	FVector ReferenceLocation;
 
-	// 지형 수정
-	UFUNCTION(BlueprintCallable)
-	void ModifyTerrain(const FVector& Location, float Radius, bool bAdditive = false);
+	// 지형 수정-ModifierManager 사용으로 제거
+	//UFUNCTION(BlueprintCallable)
+	//void ModifyTerrain(const FVector& Location, float Radius, bool bAdditive = false);
 	
 	// 거리 기반 LOD 업데이트
 	// 메시 생성 및 로드

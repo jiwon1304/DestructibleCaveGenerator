@@ -39,7 +39,7 @@ ATerrainChunk* UChunkManager::CreateChunk(const FIntVector& ChunkCoord, UNoiseGe
         // 청크 위치 설정 (월드 좌표 변환)
         FVector WorldLocation = ChunkToWorldLocation(ChunkCoord);
         ChunkActor->SetActorLocation(WorldLocation);
-        ChunkActor->ChunkCoordinate = ChunkCoord;
+        //ChunkActor->ChunkCoordinate = ChunkCoord;
 
         UChunkData* ChunkData = nullptr;
         if (UChunkData** NewChunkDataPtr = ChunkDataMap.Find(ChunkCoord))
@@ -218,6 +218,7 @@ FVector UChunkManager::ChunkToWorldLocation(const FIntVector& ChunkCoord) const
 TArray<ATerrainChunk*> UChunkManager::GetChunksInRadius(const FVector& Center, float Radius)
 {
     TArray<ATerrainChunk*> Result;
+    FSphere Sphere(Center, Radius);
 
     // Octree 사용 시 Octree로 조회
     // if (ChunkOctree) { ChunkOctree->Query(Center, Radius, Result); return Result; }
@@ -227,13 +228,44 @@ TArray<ATerrainChunk*> UChunkManager::GetChunksInRadius(const FVector& Center, f
     {
         ATerrainChunk* Chunk = Pair.Value;
         if (!Chunk) continue;
+        FVector Origin, Extent;
+        Chunk->GetActorBounds(false, Origin, Extent);
 
-        FVector ChunkLocation = Chunk->GetActorLocation();
+        FBox ChunkBox(Origin - Extent, Origin + Extent);
+        //일단 AABB끼리 검사. 나중에 Sphere-Box 비교 찾으면 바꾸면 될듯
+        if (FBoxSphereBounds::SpheresIntersect(FBoxSphereBounds(ChunkBox),FBoxSphereBounds(Sphere)))
+        {
+            Result.Add(Chunk);
+        }
+        /*FVector ChunkLocation = Chunk->GetActorLocation();
         if (FVector::Dist(ChunkLocation, Center) <= Radius)
+        {
+            Result.Add(Chunk);
+        }*/
+    }
+    return Result;
+}
+TArray<ATerrainChunk*> UChunkManager::GetChunksInBox(const FBox& Box)
+{
+    TArray<ATerrainChunk*> Result;
+
+    for (const TPair<FIntVector, ATerrainChunk*>& Pair : ActiveChunks)
+    {
+        ATerrainChunk* Chunk = Pair.Value;
+        if (!Chunk) continue;
+
+        FVector Origin, Extent;
+        Chunk->GetActorBounds(false, Origin, Extent);
+
+        FBox ChunkBox(Origin - Extent, Origin + Extent);
+
+        // 두 AABB가 겹치는지 검사
+        if (Box.Intersect(ChunkBox))
         {
             Result.Add(Chunk);
         }
     }
+
     return Result;
 }
 
@@ -328,6 +360,15 @@ void UChunkManager::UpdateChunksBlockingSerial(const FVector& ReferenceLocation,
                 break;
             }
         }
+        else
+        {
+            ATerrainChunk* Chunk = ActiveChunks[Coord];
+            if (Chunk->bNeedsRebuild)
+            {
+                Chunk->RebuildLOD(0); // 동기
+                Chunk->bNeedsRebuild = false;
+            }
+        }
     }
 }
 
@@ -376,6 +417,15 @@ void UChunkManager::UpdateChunksBlockingParallel(const FVector& ReferenceLocatio
                 break;
             }
         }
+        else
+        {
+            ATerrainChunk* Chunk = ActiveChunks[Coord];
+            if (Chunk->bNeedsRebuild)
+            {
+                ChunksToGenerateMesh.Add(Chunk); // 기존 청크도 포함
+                Chunk->bNeedsRebuild = false;
+            }
+        }
     }
 
     const uint32 NumChunksToGenerateMesh = ChunksToGenerateMesh.Num();
@@ -408,8 +458,37 @@ void UChunkManager::UpdateChunksBlockingParallel(const FVector& ReferenceLocatio
 
 void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
 {
+    PROFILE_BEGIN("UpdateChunksTask")
     // 완료된 Task 처리
+    // 0. 완료된 Task 처리
     uint32 NumTaskDone = 0;
+    TArray<UE::Tasks::TTask<ATerrainChunk*>> CompletedTasks;
+
+    // 분리된 처리 루프: IsCompleted 된 것만 추출
+    while (!PrepareMeshTasks.IsEmpty())
+    {
+        UE::Tasks::TTask<ATerrainChunk*> TaskDone;
+        if (!PrepareMeshTasks.Peek(TaskDone))
+            break;
+
+        if (!TaskDone.IsCompleted())
+            break;
+
+        PrepareMeshTasks.Pop();
+        CompletedTasks.Add(MoveTemp(TaskDone));
+        if (NumMeshGeneratePerTick > 0 && ++NumTaskDone >= NumMeshGeneratePerTick)
+            break;
+    }
+
+    // 안전하게 GetResult (확실히 Completed된 상태)
+    for (UE::Tasks::TTask<ATerrainChunk*>& Task : CompletedTasks)
+    {
+        ATerrainChunk* ChunkDone = Task.GetResult();
+        ChunkDone->GenerateMesh();
+        ChunkDone->ChunkState = EChunkState::Loaded;
+        ChunkDone->SetActorRelativeScale3D(FVector(VoxelSize, VoxelSize, VoxelSize));
+    }
+    /*uint32 NumTaskDone = 0;
     while (!PrepareMeshTasks.IsEmpty() && (NumMeshGeneratePerTick == 0 || NumTaskDone < NumMeshGeneratePerTick))
     {
         UE::Tasks::TTask<ATerrainChunk*> TaskDone;
@@ -426,7 +505,7 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
         {
             break;
         }
-    }
+    }*/
     
     // 1. 기준 좌표
     FIntVector CenterChunk = WorldToChunkCoord(ReferenceLocation);
@@ -478,11 +557,24 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
             else // Pool이 부족
                 break;
         }
+        else
+        {
+            ATerrainChunk* Chunk = ActiveChunks[Coord];
+            if (Chunk->bNeedsRebuild)
+            {
+                Chunk->ChunkState = EChunkState::LoadingData;
+                ChunksToGenerateMesh.Add(Chunk);
+                Chunk->bNeedsRebuild = false;
+            }
+        }
     }
 
     const uint32 NumChunksToGenerateMesh = ChunksToGenerateMesh.Num();
     if (NumChunksToGenerateMesh == 0)
+    {
+        PROFILE_END("UpdateChunksTask")
         return;
+    }
 
     // TTask 기반 비동기 메시 준비
     TArray<TUniquePtr<UE::Tasks::TTask<void>>> Tasks;
@@ -500,6 +592,7 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
                 });
         PrepareMeshTasks.Enqueue(MoveTemp(Task));
     }
+    PROFILE_END("UpdateChunksTask")
 }
 
 
