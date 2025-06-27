@@ -53,7 +53,10 @@ void ATerrainManager::Tick(float DeltaTime)
 	// 거리 기반 LOD 업데이트
 	UpdateLOD();
 
-	DrawDebugBounds();
+	if (bDrawBounds)
+	{
+		DrawDebugBounds();
+	}
 
 	if (bDrawDebugPoint)
 	{

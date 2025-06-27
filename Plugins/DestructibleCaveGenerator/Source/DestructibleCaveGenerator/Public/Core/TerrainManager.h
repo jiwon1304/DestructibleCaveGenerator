@@ -43,6 +43,9 @@ public:
 	UPROPERTY(EditAnywhere)
 	bool bDrawDebugPoint = false;
 	
+	UPROPERTY(EditAnywhere)
+	bool bDrawBounds = false;
+	
 protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
