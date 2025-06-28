@@ -560,7 +560,7 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
         else
         {
             ATerrainChunk* Chunk = ActiveChunks[Coord];
-            if (Chunk->bNeedsRebuild)
+            if (Chunk->bNeedsRebuild&&!Chunk->bMeshPreparing)
             {
                 Chunk->ChunkState = EChunkState::LoadingData;
                 ChunksToGenerateMesh.Add(Chunk);

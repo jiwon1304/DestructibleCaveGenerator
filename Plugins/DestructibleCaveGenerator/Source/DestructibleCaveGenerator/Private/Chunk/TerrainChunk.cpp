@@ -51,7 +51,7 @@ void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord, class UChunk
 void ATerrainChunk::PrepareMesh(int32 LODLevel)
 {
 	if (!ChunkData || !MarchingCubesGenerator) return;
-
+	
 	CurrentLOD = LODLevel;
 
 	// 이미 캐시된 메시가 있으면 따로 생성하지 않음.
@@ -59,7 +59,7 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel)
 	{
 		return;
 	}
-
+	bMeshPreparing = true;
 	// 마칭 큐브를 사용해서 메시를 생성
 	FMeshData MeshData;
 	//MarchingCubesGenerator->GenerateMesh(ChunkData, ChunkCoordinate, LODLevel, MeshData);
@@ -80,6 +80,7 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel)
 	Marcher->Reset();
 	//MarchingCubesGenerator->GenerateMesh(ChunkData,ChunkCoordinate, LODLevel, MeshData);
 	LODMeshCache.Add(LODLevel, MeshData);
+	bMeshPreparing = false;
 	//PROFILE_END("GenMesh")
 
 }
@@ -138,7 +139,9 @@ void ATerrainChunk::RebuildLOD(int32 LODLevel)
 void ATerrainChunk::MarkRebuildNeeded()
 {
 	bNeedsRebuild = true;
-	LODMeshCache.Empty();
+	for (int i = 0; i < LODMeshCache.Num(); i++)
+		if (LODMeshCache.Contains(i))
+			LODMeshCache.Remove(i);
 }
 void ATerrainChunk::CleanupUnusedVertices()
 {

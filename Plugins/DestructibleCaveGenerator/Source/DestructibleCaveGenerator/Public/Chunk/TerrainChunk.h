@@ -75,8 +75,11 @@ public:
 	//청크 재생성(수정 시 사용)
 	void RebuildLOD(int32 LODLevel);
 	//청크 변경 체크(ChunkManager에서 한 번에 처리)
+	//두개를 Enum 등으로 State 표현하게 바꿀까
 	UPROPERTY()
 	bool bNeedsRebuild = false;
+	UPROPERTY()
+	bool bMeshPreparing = false;
 	void MarkRebuildNeeded();
 protected:
 	virtual void Tick(float DeltaSeconds) override;
