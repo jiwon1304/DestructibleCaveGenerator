@@ -196,12 +196,14 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 	 * 아직 테스트중이기 때문에 매크로로 해놓았습니다.
 	 * 속도는 Parallel_SIMD > Parallel > SIMD > Serial 순입니다.
 	 */
-// #define FChunkData_Modify_Serial
+//#define FChunkData_Modify_Serial
 #define FChunkData_Modify_Parallel
-// #define FChunkData_Modify_SIMD
-// #define FChunkData_Modify_Parallel_SIMD
+//#define FChunkData_Modify_SIMD
+//#define FChunkData_Modify_Parallel_SIMD
 	
 #ifdef FChunkData_Modify_Serial
+	float RadiusSquared = FMath::Square(ShapeData.Property.SphereRadius);
+
 	for (int32 z = 0; z <= Size; ++z)
 		for (int32 y = 0; y <= Size; ++y)
 			for (int32 x = 0; x <= Size; ++x)
@@ -221,8 +223,7 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 				switch (ShapeData.Type)
 				{
 				case FShapeData::EType::Sphere:
-					float DistSq = LocalPoint.X * LocalPoint.X + LocalPoint.Y * LocalPoint.Y + LocalPoint.Z * LocalPoint.Z;
-					bInside = DistSq <= RadiusSquared;
+					bInside = LocalPoint.X * LocalPoint.X + LocalPoint.Y * LocalPoint.Y + LocalPoint.Z * LocalPoint.Z <= RadiusSquared;
 					break;
 
 				case FShapeData::EType::Box:
@@ -230,6 +231,7 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 						FMath::Abs(LocalPoint.X) <= ShapeData.Property.BoxExtent.X &&
 						FMath::Abs(LocalPoint.Y) <= ShapeData.Property.BoxExtent.Y &&
 						FMath::Abs(LocalPoint.Z) <= ShapeData.Property.BoxExtent.Z;
+					break;
 				default:
 					// TODO : CapsuleComponent
 					return false;
@@ -244,7 +246,7 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 				{
 					SetDensityByIndex(Index,NewDensity);
 					// Density[Index] = NewDensity;
-					++bModified;
+					++NumModified;
 				}
 			}
 #endif
@@ -600,4 +602,15 @@ void FChunkData::SerializeToBytes(TArray<uint8>& OutBytes) const
 
 void FChunkData::DeserializeFromBytes(const TArray<uint8>& InBytes)
 {
+}
+TSet<uint8> FChunkData::CollectUsedMaterialTypes() const
+{
+	//나중에 캐싱 고려.
+	//다만 런타임 중 Mat 추가/파괴 고려해야함
+	TSet<uint8> Result;
+	for (const FVoxelData& Voxel : VoxelData)
+	{
+		Result.Add(Voxel.MaterialType);
+	}
+	return Result;
 }

@@ -12,8 +12,8 @@ UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class DESTRUCTIBLECAVEGENERATOR_API UTerrainDestructComponent : public USceneComponent
 {
 	GENERATED_BODY()
-	
-public:	
+
+public:
 	UTerrainDestructComponent();
 
 protected:
@@ -21,16 +21,17 @@ protected:
 
 public:
 	// Called every frame
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
+	                           FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void OnRegister() override;
 
-public:	
+public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Terrain", meta=(ExposeOnSpawn=true))
 	UShapeComponent* ShapeComponent;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction")
 	float Strength = -1.0f;
-	UPROPERTY(EditAnywhere, Category = "Destruction")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction")
 	bool bTickApplyEnabled = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction")
 	bool bAutoApplyOnBeginPlay = true;

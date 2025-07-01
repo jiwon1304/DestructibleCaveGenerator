@@ -16,6 +16,15 @@
 #define PROFILE_SCOPE(Label) \
 	FScopedProfileTimer PREPROCESSOR_JOIN(ProfileTimer_, __LINE__)(Label);
 
+#define PROFILE_SCOPE_TIME(LabelStr) \
+	const double __StartTime = FPlatformTime::Seconds(); \
+	ON_SCOPE_EXIT \
+		{ \
+			const double __EndTime = FPlatformTime::Seconds(); \
+			const double __Elapsed = (__EndTime - __StartTime); \
+			const double __Ms = __Elapsed * 1000.0; \
+			UE_LOG(LogTemp, Log, TEXT("%s: %.2f ms"), LabelStr, __Ms); \
+		};
 /*
 #define PROFILE_BEGIN(Label) \
 if (UWorld* World = GEngine->GetWorldFromContextObjectChecked(this)) \
@@ -70,10 +79,12 @@ public:
 	// 타이머 종료 및 결과 반환 (ms)
 	float _EndProfile(const FString& Label);
 	static UProfileTimerSubsystem* Get();
+
 	virtual void Deinitialize() override
 	{
 		CachedSubsystem = nullptr;
 	}
+
 protected:
 	// 초기화 시 자동 호출
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;

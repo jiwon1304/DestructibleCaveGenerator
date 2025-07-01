@@ -109,5 +109,8 @@ private:
 	// 직렬화 (디스크 저장용)
 	void SerializeToBytes(TArray<uint8>& OutBytes) const;
 	void DeserializeFromBytes(const TArray<uint8>& InBytes);
+public:
+	//Mat 관련
+	TSet<uint8> CollectUsedMaterialTypes() const;
 
 };

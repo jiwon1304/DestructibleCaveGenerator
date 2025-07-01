@@ -8,6 +8,7 @@
 #include "Mesh/MarchingCubes.h"
 #include "TerrainChunk.generated.h"
 
+class ATerrainManager;
 struct FChunkData;
 class UMarchingCubes;
 /**
@@ -38,7 +39,7 @@ public:
 	int32 CurrentLOD = 0;
 
 	// 청크 초기화
-	void InitializeChunk(const FIntVector& InChunkCoord, UMarchingCubes* InMarchingCubesGenerator);
+	void InitializeChunk(const FIntVector& InChunkCoord, UMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager);
 
 	/**
 	 * 메시에 이용될 데이터 (버텍스, 인덱스 등)을 생성합니다.
@@ -73,6 +74,20 @@ public:
 	bool bNeedsRebuild = false;
 	
 	void MarkRebuildNeeded();
+
+	/**
+	 *Material
+	 */
+	// 청크 메시 생성 시 사용될 매니저 참조
+	TWeakObjectPtr<ATerrainManager> Manager;
+
+	// MaterialType 별로 Chunk 고유 머티리얼 오버라이드
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Material")
+	TMap<uint8, UMaterialInterface*> OverrideMaterialMap;
+
+	// MaterialType에 대응하는 머티리얼 반환
+	UMaterialInterface* GetMaterial(uint8 MaterialType) const;
+
 protected:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
@@ -84,7 +99,7 @@ private:
 
 	// LOD별 메시 데이터 캐시
 	UPROPERTY(VisibleAnywhere)
-	TMap<int32, FMeshData> LODMeshCache;
+	TMap<int32, FMultiMeshData> LODMeshCache;
 
 	// Lazy 정점 제거 타이머
 	FTimerHandle VertexCleanupTimer;

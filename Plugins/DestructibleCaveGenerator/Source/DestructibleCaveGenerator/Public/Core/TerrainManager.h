@@ -60,4 +60,10 @@ private:
 
 private:
 	void DrawDebugBounds();
+public:
+	//UPROPERTY(EditDefaultsOnly)
+	UPROPERTY(EditAnywhere)
+	TArray<UMaterialInterface*> MaterialList;
+
+	UMaterialInterface* GetMaterial(uint8 Type) const;
 };

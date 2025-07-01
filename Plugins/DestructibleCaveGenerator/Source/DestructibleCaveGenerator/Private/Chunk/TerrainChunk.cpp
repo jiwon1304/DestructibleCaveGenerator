@@ -6,6 +6,7 @@
 #include "ProfileTimerSubsystem.h"
 #include "Chunk/ChunkData.h"
 #include "Core/ChunkManager.h"
+#include "Core/TerrainManager.h"
 #include "Generators/MarchingCubes.h"
 
 
@@ -28,10 +29,11 @@ void ATerrainChunk::BeginPlay()
 	Super::BeginPlay();
 }
 
-void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord, UMarchingCubes* InMarchingCubesGenerator)
+void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord, UMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager)
 {
 	ChunkCoordinate = InChunkCoord;
 	MarchingCubesGenerator = InMarchingCubesGenerator;
+	Manager = InManager;
 
 	// 최적화 옵션 (선택)
 	ProceduralMesh->SetCastShadow(false);
@@ -68,7 +70,7 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
 	
 
 	// 마칭 큐브를 사용해서 메시를 생성
-	FMeshData MeshData;
+	FMultiMeshData MeshData;
 	//MarchingCubesGenerator->GenerateMesh(ChunkData, ChunkCoordinate, LODLevel, MeshData);
 	// 개별 보유 Marcher 사용 (생성자는 생성 시점에 초기화되어야 함)
 	//if (!Marcher.IsValid())
@@ -101,10 +103,28 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
 
 void ATerrainChunk::GenerateMesh()
 {
-	const FMeshData& MeshData = LODMeshCache[CurrentLOD];
-	
-	ProceduralMesh->CreateMeshSection_LinearColor(0, MeshData.Vertices, MeshData.Triangles, MeshData.Normals,
-		MeshData.UVs, MeshData.Colors, TArray<FProcMeshTangent>(), true);
+	if (!ProceduralMesh)
+		return;
+
+	ProceduralMesh->ClearAllMeshSections(); // 기존 메시 제거
+
+	const FMultiMeshData& MultiMeshData = LODMeshCache[CurrentLOD];
+
+	int32 SectionIndex = 0;
+	for (const auto& Pair : MultiMeshData.MaterialMeshMap)
+	{
+		uint8 MaterialType = Pair.Key;
+		const FMeshData& MeshData = Pair.Value;
+
+		if (MeshData.Vertices.Num() == 0 || MeshData.Triangles.Num() == 0)continue; // 빈 메시 스킵
+
+		ProceduralMesh->CreateMeshSection_LinearColor(SectionIndex,
+			MeshData.Vertices,MeshData.Triangles,MeshData.Normals,MeshData.UVs,MeshData.Colors,MeshData.Tangents,
+			true // bCreateCollision
+		);
+		ProceduralMesh->SetMaterial(SectionIndex, GetMaterial(MaterialType));
+		++SectionIndex;
+	}
 }
 
 void ATerrainChunk::SetActive(bool bActive)
@@ -139,3 +159,13 @@ void ATerrainChunk::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 }
 
+UMaterialInterface* ATerrainChunk::GetMaterial(uint8 MaterialType) const
+{
+	if (OverrideMaterialMap.Contains(MaterialType))
+		return OverrideMaterialMap[MaterialType];
+
+	if (Manager.IsValid())
+		return Manager->GetMaterial(MaterialType);
+	UE_LOG(LogChunk,Error,TEXT("TerrainChunk::Tick : Material type %d not found"),MaterialType);
+	return nullptr;
+}

@@ -14,7 +14,6 @@ namespace UE::Geometry
 }
 
 struct FChunkData;
-
 /**
  * UProceduralMeshComponent를 위한 정보를 담고 있는 구조체
  */
@@ -41,7 +40,15 @@ struct DESTRUCTIBLECAVEGENERATOR_API FMeshData
 	UPROPERTY(BlueprintReadWrite)
 	TArray<FProcMeshTangent> Tangents;
 };
+USTRUCT(BlueprintType)
+struct DESTRUCTIBLECAVEGENERATOR_API FMultiMeshData
+{
+	GENERATED_BODY()
 
+	// MaterialType → MeshData
+	UPROPERTY(BlueprintReadWrite)
+	TMap<uint8, FMeshData> MaterialMeshMap;
+};
 /**
  * 
  */
@@ -73,7 +80,7 @@ public:
 	static void GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
 		const FChunkData& ChunkData,
 		int32 LODLevel,
-		FMeshData& OutMeshData);
+		FMultiMeshData& OutMultiMesh);
 private:
 	// 마칭 큐브 테이블
 	//MarchingTable.h에 선언되어있음

@@ -3,6 +3,7 @@
 
 #include "Core/TerrainManager.h"
 
+#include "MaterialDomain.h"
 #include "MeshPaintVisualize.h"
 #include "Chunk/ChunkPool.h"
 #include "Core/ChunkManager.h"
@@ -26,16 +27,20 @@ ATerrainManager::ATerrainManager()
 void ATerrainManager::BeginPlay()
 {
 	Super::BeginPlay();
-
+	if (MaterialList.IsEmpty())
+	{
+		MaterialList.Add(UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface));
+	}
 	if (ChunkManager)
 	{
-		ChunkManager->Initialize();
+		ChunkManager->Initialize(this);
 		ChunkManager->LoadInitialChunks(this->GetActorLocation(), NoiseGenerator);
 	}
 	if (ModifierManager)
 	{
 		ModifierManager->Initialize(this);
 	}
+
 }
 
 // Called every frame
@@ -108,4 +113,8 @@ void ATerrainManager::DrawDebugBounds()
 	{
 		ChunkManager->DrawDebugBounds(GetWorld(), FColor::Green, 10.f, 2.f);
 	}
+}
+UMaterialInterface* ATerrainManager::GetMaterial(uint8 Type) const
+{
+	return MaterialList.IsValidIndex(Type) ? MaterialList[Type] : UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface);
 }

@@ -14,8 +14,9 @@ UChunkManager::UChunkManager()
 {
 }
 
-void UChunkManager::Initialize()
+void UChunkManager::Initialize(ATerrainManager* InManager)
 {
+    OwnerManager = InManager;
     // 멤버 초기화
     ChunkPool = NewObject<UChunkPool>(this);
     MarchingCubes = NewObject<UMarchingCubes>(this);
@@ -75,7 +76,7 @@ ATerrainChunk* UChunkManager::LoadChunk(const FIntVector& ChunkCoord, const UNoi
             ChunkDataMap.Add(ChunkCoord, OutChunkData);
         }
 
-        ChunkActor->InitializeChunk(ChunkCoord, MarchingCubes);
+        ChunkActor->InitializeChunk(ChunkCoord, MarchingCubes,OwnerManager);
         
         // LOD, 상태 등 초기화 (필요하다면)
         ChunkActor->CurrentLOD = 0;
@@ -268,6 +269,7 @@ TArray<ATerrainChunk*> UChunkManager::GetChunksInRadius(const FVector& Center, f
 }
 TArray<ATerrainChunk*> UChunkManager::GetChunksInBox(const FBox& Box)
 {
+    PROFILE_BEGIN("GetChunksInBox")
     TArray<ATerrainChunk*> Result;
 
     for (const TPair<FIntVector, ATerrainChunk*>& Pair : ActiveChunks)
@@ -286,7 +288,7 @@ TArray<ATerrainChunk*> UChunkManager::GetChunksInBox(const FBox& Box)
             Result.Add(Chunk);
         }
     }
-
+    PROFILE_END("GetChunksInBox")
     return Result;
 }
 

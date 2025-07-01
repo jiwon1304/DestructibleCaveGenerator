@@ -88,6 +88,16 @@ void UNoiseGenerator::FillChunkData(FChunkData& ChunkData, const FIntVector& Chu
 				
 				// 청크 데이터에 값 기록 (예시)
 				ChunkData.SetDensity(LocalPosition, NoiseValue);
+
+				//TODO
+				//노이즈로 생성하기
+				FVoxelData Voxel;
+				if (NoiseValue >= 0.2f)Voxel.MaterialType=0;
+				else if (NoiseValue >= 0.1f)Voxel.MaterialType=1;
+				else if (NoiseValue >= 0.0f)Voxel.MaterialType=2;
+				else Voxel.MaterialType=0;
+				// 기록
+				ChunkData.SetVoxelData(LocalPosition, Voxel);
 			}
 		}
 	}

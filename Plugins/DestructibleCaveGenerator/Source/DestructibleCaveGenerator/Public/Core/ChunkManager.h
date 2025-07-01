@@ -46,10 +46,13 @@ class DESTRUCTIBLECAVEGENERATOR_API UChunkManager : public UObject
 	GENERATED_BODY()
 
 	friend UModifierManager;
+private:
+	UPROPERTY()
+    ATerrainManager* OwnerManager = nullptr;
 public:
 	UChunkManager();
 
-	void Initialize();
+	void Initialize(ATerrainManager* InManager);
 
 	void ProcessChunks();
 
