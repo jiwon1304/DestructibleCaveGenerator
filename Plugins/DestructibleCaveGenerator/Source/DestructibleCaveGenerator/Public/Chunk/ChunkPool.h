@@ -9,9 +9,18 @@
 #include "ChunkPool.generated.h"
 
 /**
- * 
+ * 풀의 사이즈는 한번에 커지지 않습니다.
+ * 부족했으면 틱당 조금씩 채웁니다.
  */
-UCLASS(BlueprintType)
+UENUM()
+enum class EChunkPoolResizeState : uint8
+{
+	None,
+	Expanding,
+	Shrinking
+};
+
+UCLASS()
 class DESTRUCTIBLECAVEGENERATOR_API UChunkPool : public UObject
 {
 	GENERATED_BODY()
@@ -19,43 +28,32 @@ class DESTRUCTIBLECAVEGENERATOR_API UChunkPool : public UObject
 public:
 	UChunkPool();
 
-	// 풀 크기 제한
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (ClampMin = 10))
-	int32 MaxPoolSize = 100;
+	void Initialize(int32 InitialSize, int32 InMaxSize, int32 InStepSize, TSubclassOf<ATerrainChunk> InChunkClass);
+	void RequestResize(int32 NewSize);
+	void TickResize();
 
-	// 풀 초기화
-	UFUNCTION(BlueprintCallable)
-	void InitializePool(int32 InitialSize, TSubclassOf<ATerrainChunk> InChunkClass);
-
-	// 풀 정리
-	UFUNCTION(BlueprintCallable)
+	ATerrainChunk* RentChunk();
+	void ReturnChunk(ATerrainChunk* Chunk);
 	void CleanupPool();
 
-	// 청크 대여/반납
-	UFUNCTION(BlueprintCallable)
-	class ATerrainChunk* RentChunk();
-    
-	UFUNCTION(BlueprintCallable)
-	void ReturnChunk(class ATerrainChunk* Chunk);
+protected:
+	ATerrainChunk* CreateNewChunk() const;
 
 private:
-	// 청크 풀
-	UPROPERTY()
-	TArray<class ATerrainChunk*> ReturnedChunks;
-
-	// 사용 중인 청크
-	UPROPERTY()
-	TArray<class ATerrainChunk*> RentedChunks;
-	
-	// 청크 클래스
 	UPROPERTY()
 	TSubclassOf<ATerrainChunk> ChunkClass;
 
-	/**
-	 * 새 청크를 생성합니다. Pool에 넣지는 않습니다.
-	 * @return 초기화가 되지 않은 청크입니다.
-	 */
-	ATerrainChunk* CreateNewChunk() const;
+	UPROPERTY()
+	TArray<ATerrainChunk*> ReturnedChunks;
 
-	UE::FSpinLock PoolLock;
+	UPROPERTY()
+	TArray<ATerrainChunk*> RentedChunks;
+
+	int32 CurrentPoolSize;
+	int32 TargetPoolSize;
+	int32 MaxPoolSize;
+	int32 MinPoolSize;
+	int32 StepPerTick;
+
+	EChunkPoolResizeState ResizeState;
 };

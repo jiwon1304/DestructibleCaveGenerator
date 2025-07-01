@@ -1,6 +1,5 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
-
 #include "Core/ModifierManager.h"
 
 #include "ProfileTimerSubsystem.h"
@@ -29,28 +28,39 @@ void UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Stren
 	const FBoxSphereBounds Bounds = ShapeComponent->CalcBounds(ShapeComponent->GetComponentTransform());
 	FBox ShapeBox = Bounds.GetBox() + ShapeComponent->GetComponentLocation(); // FBox로 변환
 	// 2. 해당 범위에 영향을 받는 Chunk 목록 가져오기
-	PROFILE_BEGIN("GetChunksInBox");
 	TArray<ATerrainChunk*> AffectedChunks = ChunkManager->GetChunksInBox(ShapeBox);
-	PROFILE_END("GetChunksInBox");
 	if (AffectedChunks.Num() == 0)
 		return;
 
-	// 3. 각 Chunk에 대해 Shape 내부에 포함되는 Voxel을 수정
-	std::atomic<int32> TotalModifiedCount = 0;
+	int TotalModifiedCount = 0;
+	TArray<int32> ModifiedCountThd;
+	ModifiedCountThd.SetNum(AffectedChunks.Num());
+	// 3. 각 Chunk에 대해 Shape 내부에 포함되는 Voxel을 수정 (병렬화)
 	ParallelFor(AffectedChunks.Num(), [&](int32 Index)
 	{
+		int32 LocalCount = 0;
 		ATerrainChunk* Chunk = AffectedChunks[Index];
-		if (!Chunk || !Chunk->ChunkData)
+		if (!Chunk)
 			return;
-
-		const int32 ModifiedCount = Chunk->ChunkData->ModifyVoxelsByShape(ShapeComponent, ChunkManager->VoxelSize,
-		                                                             Chunk->ChunkCoordinate, Strength);
-		if (ModifiedCount > 0)
+	
+		FChunkData* ChunkDataPtr = ChunkManager->ChunkDataMap.Find(Chunk->ChunkCoordinate);
+		if (!ChunkDataPtr)
+			return;
+	
+		if (ChunkDataPtr->ModifyVoxelsByShape(ShapeComponent, ChunkManager->VoxelSize, Chunk->ChunkCoordinate, Strength))
 		{
 			Chunk->MarkRebuildNeeded();
-			TotalModifiedCount += ModifiedCount;
+			LocalCount++;
 		}
-	}, /* bForceSingleThread = */ false); // 필요시 true로 변경
+
+		ModifiedCountThd[Index] = LocalCount;
+	}); // 필요시 true로 변경
+
+	for (int32 Count : ModifiedCountThd)
+	{
+		TotalModifiedCount += Count;
+	}
+	
 	// 4. 통계 누적 등 (예: StatsManager)
 	if (TotalModifiedCount > 0)
 	{

@@ -3,6 +3,8 @@
 
 #include "Core/ChunkManager.h"
 
+#include <ThirdParty/ShaderConductor/ShaderConductor/External/DirectXShaderCompiler/include/dxc/DXIL/DxilConstants.h>
+
 #include "ProfileTimerSubsystem.h"
 #include "Chunk/ChunkPool.h"
 
@@ -19,15 +21,39 @@ void UChunkManager::Initialize()
     MarchingCubes = NewObject<UMarchingCubes>(this);
     if (ChunkPool)
     {
-        ChunkPool->InitializePool(InitialPoolSize, ATerrainChunk::StaticClass());
+        ChunkPool->Initialize(InitialPoolSize, INT_MAX, 2, ATerrainChunk::StaticClass());
     }
     ChunkOctree = nullptr; // 필요시 Octree 구현 및 초기화
 
     // ChunkSize = 32 * ChunkSizeLevel;
 }
 
-ATerrainChunk* UChunkManager::CreateChunk(const FIntVector& ChunkCoord, UNoiseGenerator* NoiseGenerator)
+void UChunkManager::ProcessChunks()
 {
+    ChunkPool->TickResize();
+}
+
+bool UChunkManager::GetChunkData(const FIntVector& ChunkCoord, FChunkData& OutChunkData)
+{
+    if (ChunkDataMap.Contains(ChunkCoord))
+    {
+        OutChunkData = ChunkDataMap[ChunkCoord];
+        return true;
+    }
+    else
+    {
+        return false;
+    }
+}
+
+void UChunkManager::MarkAsRebuildNeeded(const FIntVector& ChunkCoord)
+{
+}
+
+ATerrainChunk* UChunkManager::LoadChunk(const FIntVector& ChunkCoord, const UNoiseGenerator* NoiseGenerator,
+                                          FChunkData& OutChunkData)
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE_STR("LoadChunk")
     if (!ChunkPool) return nullptr;
 
     // 이미 활성 청크가 있다면 반환
@@ -41,23 +67,18 @@ ATerrainChunk* UChunkManager::CreateChunk(const FIntVector& ChunkCoord, UNoiseGe
         ChunkActor->SetActorLocation(WorldLocation);
         //ChunkActor->ChunkCoordinate = ChunkCoord;
 
-        UChunkData* ChunkData = nullptr;
-        if (UChunkData** NewChunkDataPtr = ChunkDataMap.Find(ChunkCoord))
+        // 만약 청크데이터가 없다면 새로 생성
+        if (!ChunkDataMap.Contains(ChunkCoord))
         {
-            ChunkData = *NewChunkDataPtr;
+            OutChunkData.InitializeData(ChunkSize);
+            NoiseGenerator->FillChunkData(OutChunkData, ChunkCoord);
+            ChunkDataMap.Add(ChunkCoord, OutChunkData);
         }
-        else
-        {
-            ChunkData = NewObject<UChunkData>(ChunkActor);
-            ChunkData->InitializeData(ChunkSize);
-            NoiseGenerator->GenerateChunkData(ChunkData, ChunkCoord);
-            ChunkDataMap.Add(ChunkCoord, ChunkData);
-        }
-        ChunkActor->InitializeChunk(ChunkCoord, ChunkData, MarchingCubes);
+
+        ChunkActor->InitializeChunk(ChunkCoord, MarchingCubes);
         
         // LOD, 상태 등 초기화 (필요하다면)
         ChunkActor->CurrentLOD = 0;
-        ChunkActor->ChunkState = EChunkState::LoadingMesh; // 메시 재생성 필요
         
         // 활성 목록에 추가
         ActiveChunks.Add(ChunkCoord, ChunkActor);
@@ -132,7 +153,7 @@ ATerrainChunk* UChunkManager::CreateChunk(const FIntVector& ChunkCoord, UNoiseGe
 //
 // }
 
-void UChunkManager::DestroyChunk(const FIntVector& ChunkCoord)
+void UChunkManager::UnloadChunk(const FIntVector& ChunkCoord)
 {
     ATerrainChunk** ChunkPtr = ActiveChunks.Find(ChunkCoord);
     if (!ChunkPtr || !ChunkPool) return;
@@ -269,14 +290,6 @@ TArray<ATerrainChunk*> UChunkManager::GetChunksInBox(const FBox& Box)
     return Result;
 }
 
-void UChunkManager::GenerateChunkAsync(const FIntVector& ChunkCoord)
-{
-    // // 비동기 태스크로 청크 생성 (예시: FChunkGenerationTask는 AsyncTask 기반이어야 함)
-    // FAsyncTask<FChunkGenerationTask>* NewTask = new FAsyncTask<FChunkGenerationTask>(this, ChunkCoord);
-    // NewTask->StartBackgroundTask();
-    // GenerationTasks.Add(NewTask);
-}
-
 void UChunkManager::UpdateChunks(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
 {
     PROFILE_BEGIN("UpdateChunks")
@@ -319,114 +332,29 @@ void UChunkManager::UpdateChunks(const FVector& ReferenceLocation, UNoiseGenerat
 
 void UChunkManager::UpdateChunksBlockingSerial(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
 {
-    // 기존 코드랑 동일
-    // 1. 현재 기준 좌표
-    FIntVector CenterChunk = WorldToChunkCoord(ReferenceLocation);
+    TArray<FIntVector> RequiredChunks = GetRequiredChunks(ReferenceLocation);
 
-    // 2. 필요 청크 집합 계산
-    TSet<FIntVector> RequiredChunks;
-    for (int32 x = -RenderDistance; x <= RenderDistance; ++x)
-        for (int32 y = -RenderDistance; y <= RenderDistance; ++y)
-            for (int32 z = -RenderDistance; z <= RenderDistance; ++z)
-            {
-                FIntVector Coord = CenterChunk + FIntVector(x, y, z);
-                RequiredChunks.Add(Coord);
-            }
+    TArray<ATerrainChunk*> ChunksToPrepareMesh;
+    LoadAndUnloadChunks(RequiredChunks, NoiseGenerator, ChunksToPrepareMesh);
 
-    // 3. 이미 존재하는 청크 중 필요 없는 것 제거
-    TArray<FIntVector> ActiveChunkCoords;
-    ActiveChunks.GetKeys(ActiveChunkCoords);
-    for (const FIntVector& Coord : ActiveChunkCoords)
+    for (ATerrainChunk* Chunk : ChunksToPrepareMesh)
     {
-        if (!RequiredChunks.Contains(Coord))
+        FChunkData ChunkData;
+        if (GetChunkData(Chunk->ChunkCoordinate, ChunkData))
         {
-            DestroyChunk(Coord);
-        }
-    }
-    
-    // 4. 필요한데 없는 청크는 생성
-    for (const FIntVector& Coord : RequiredChunks)
-    {
-        if (!ActiveChunks.Contains(Coord))
-        {
-            if (ATerrainChunk* NewChunk = CreateChunk(Coord, NoiseGenerator))
-            {
-                NewChunk->PrepareMesh(0);
-                NewChunk->GenerateMesh();
-                NewChunk->SetActorRelativeScale3D(FVector(VoxelSize,VoxelSize,VoxelSize));
-            }
-            else // Pool이 부족
-            {
-                break;
-            }
-        }
-        else
-        {
-            ATerrainChunk* Chunk = ActiveChunks[Coord];
-            if (Chunk->bNeedsRebuild)
-            {
-                Chunk->RebuildLOD(0); // 동기
-                Chunk->bNeedsRebuild = false;
-            }
+            Chunk->PrepareMesh(0, ChunkData);
+            Chunk->GenerateMesh();
+            Chunk->SetActorRelativeScale3D(FVector(VoxelSize,VoxelSize,VoxelSize));
         }
     }
 }
 
 void UChunkManager::UpdateChunksBlockingParallel(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
 {
-    // 기존 코드랑 동일
-    // 1. 현재 기준 좌표
-    FIntVector CenterChunk = WorldToChunkCoord(ReferenceLocation);
-
-    // 2. 필요 청크 집합 계산
-    TSet<FIntVector> RequiredChunks;
-    
-    for (int32 x = -RenderDistance; x <= RenderDistance; ++x)
-        for (int32 y = -RenderDistance; y <= RenderDistance; ++y)
-            for (int32 z = -RenderDistance; z <= RenderDistance; ++z)
-            {
-                FIntVector Coord = CenterChunk + FIntVector(x, y, z);
-                RequiredChunks.Add(Coord);
-            }
-
-    // 3. 이미 존재하는 청크 중 필요 없는 것 제거
-    TArray<FIntVector> ActiveChunkCoords;
-    ActiveChunks.GetKeys(ActiveChunkCoords);
-    for (const FIntVector& Coord : ActiveChunkCoords)
-    {
-        if (!RequiredChunks.Contains(Coord))
-        {
-            DestroyChunk(Coord);
-        }
-    }
+    TArray<FIntVector> RequiredChunks = GetRequiredChunks(ReferenceLocation);
 
     TArray<ATerrainChunk*> ChunksToGenerateMesh;
-    ChunksToGenerateMesh.Reserve(RequiredChunks.Num());
-    
-    // 4. 필요한데 없는 청크는 생성
-    for (const FIntVector& Coord : RequiredChunks)
-    {
-        if (!ActiveChunks.Contains(Coord))
-        {
-            if (ATerrainChunk* NewChunk = CreateChunk(Coord, NoiseGenerator))
-            {
-                ChunksToGenerateMesh.Add(NewChunk);
-            }
-            else // Pool이 부족
-            {
-                break;
-            }
-        }
-        else
-        {
-            ATerrainChunk* Chunk = ActiveChunks[Coord];
-            if (Chunk->bNeedsRebuild)
-            {
-                ChunksToGenerateMesh.Add(Chunk); // 기존 청크도 포함
-                Chunk->bNeedsRebuild = false;
-            }
-        }
-    }
+    LoadAndUnloadChunks(RequiredChunks, NoiseGenerator, ChunksToGenerateMesh);
 
     const uint32 NumChunksToGenerateMesh = ChunksToGenerateMesh.Num();
     if (NumChunksToGenerateMesh == 0)
@@ -436,19 +364,26 @@ void UChunkManager::UpdateChunksBlockingParallel(const FVector& ReferenceLocatio
     
     // NumThreads == 0 일 경우 청크 당 쓰레드 한 개 할당
     const uint32 NumFetchThreads = NumThreads != 0 ? NumThreads : NumChunksToGenerateMesh;
-    const uint32 NumChunksPerThread = NumChunksToGenerateMesh / NumFetchThreads + 1;
-    ParallelFor(NumFetchThreads, [&](int ThreadIdx)
+    const uint32 NumChunksPerThread = NumThreads != 0 ? NumChunksToGenerateMesh / NumFetchThreads + 1 : 1;
+    ParallelFor(NumFetchThreads, [&](const int ThreadIdx)
     {
         uint32 StartChunkIdx = ThreadIdx * NumChunksPerThread;
         uint32 EndChunkIdx = FMath::Min(StartChunkIdx + NumChunksPerThread, NumChunksToGenerateMesh);
 
         for (uint32 ChunkIdx = StartChunkIdx; ChunkIdx < EndChunkIdx; ++ChunkIdx)
         {
-            ATerrainChunk* Chunk = ChunksToGenerateMesh[ChunkIdx];
-            Chunk->PrepareMesh(0);
+            if (ATerrainChunk* Chunk = ChunksToGenerateMesh[ChunkIdx])
+            {
+                FChunkData ChunkData;
+                if (GetChunkData(Chunk->ChunkCoordinate, ChunkData))
+                {
+                    Chunk->PrepareMesh(0, ChunkData);
+                }
+            }
         }
     });
-    
+
+
     for (ATerrainChunk* Chunk : ChunksToGenerateMesh)
     {
         Chunk->GenerateMesh();
@@ -483,91 +418,18 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
     // 안전하게 GetResult (확실히 Completed된 상태)
     for (UE::Tasks::TTask<ATerrainChunk*>& Task : CompletedTasks)
     {
-        ATerrainChunk* ChunkDone = Task.GetResult();
-        ChunkDone->GenerateMesh();
-        ChunkDone->ChunkState = EChunkState::Loaded;
-        ChunkDone->SetActorRelativeScale3D(FVector(VoxelSize, VoxelSize, VoxelSize));
-    }
-    /*uint32 NumTaskDone = 0;
-    while (!PrepareMeshTasks.IsEmpty() && (NumMeshGeneratePerTick == 0 || NumTaskDone < NumMeshGeneratePerTick))
-    {
-        UE::Tasks::TTask<ATerrainChunk*> TaskDone;
-        if (PrepareMeshTasks.Peek(TaskDone) && TaskDone.IsCompleted())
+        if (ATerrainChunk* ChunkDone = Task.GetResult())
         {
-            PrepareMeshTasks.Pop();
-            ATerrainChunk* ChunkDone = TaskDone.GetResult();
             ChunkDone->GenerateMesh();
-            ChunkDone->ChunkState = EChunkState::Loaded;
-            ChunkDone->SetActorRelativeScale3D(FVector(VoxelSize,VoxelSize,VoxelSize));
-            NumTaskDone++;
+            ChunkDone->SetActorRelativeScale3D(FVector(VoxelSize, VoxelSize, VoxelSize));
         }
-        else
-        {
-            break;
-        }
-    }*/
+    }
     
     // 1. 기준 좌표
-    FIntVector CenterChunk = WorldToChunkCoord(ReferenceLocation);
-
-    // 2. 필요 청크 집합 계산 (중앙부터 처리)
-    TArray<FIntVector> ChunkCoords;
-
-    for (int32 x = -RenderDistance; x <= RenderDistance; ++x)
-        for (int32 y = -RenderDistance; y <= RenderDistance; ++y)
-            for (int32 z = -RenderDistance; z <= RenderDistance; ++z)
-            {
-                FIntVector Offset(x, y, z);
-                ChunkCoords.Add(Offset);
-            }
-    
-    // 중앙(0,0,0)에서 가까운 순으로 정렬
-    ChunkCoords.Sort([](const FIntVector& A, const FIntVector& B)
-    {
-        return A.X * A.X + A.Y * A.Y + A.Z * A.Z < B.X * B.X + B.Y * B.Y + B.Z * B.Z;
-    });
-
-    TArray<FIntVector> RequiredChunks;
-    for (const FIntVector& Offset : ChunkCoords)
-    {
-        FIntVector Coord = CenterChunk + Offset;
-        RequiredChunks.Add(Coord);
-    }
-
-    // 3. 불필요 청크 제거
-    TArray<FIntVector> ActiveChunkCoords;
-    ActiveChunks.GetKeys(ActiveChunkCoords);
-    for (const FIntVector& Coord : ActiveChunkCoords)
-        if (!RequiredChunks.Contains(Coord))
-            DestroyChunk(Coord);
+    TArray<FIntVector> RequiredChunks = GetRequiredChunks(ReferenceLocation, true);
 
     TArray<ATerrainChunk*> ChunksToGenerateMesh;
-    ChunksToGenerateMesh.Reserve(RequiredChunks.Num());
-    
-    // 4. 필요한데 없는 청크는 생성
-    for (const FIntVector& Coord : RequiredChunks)
-    {
-        if (!ActiveChunks.Contains(Coord))
-        {
-            if (ATerrainChunk* NewChunk = CreateChunk(Coord, NoiseGenerator))
-            {
-                NewChunk->ChunkState = EChunkState::LoadingData;
-                ChunksToGenerateMesh.Add(NewChunk);
-            }
-            else // Pool이 부족
-                break;
-        }
-        else
-        {
-            ATerrainChunk* Chunk = ActiveChunks[Coord];
-            if (Chunk->bNeedsRebuild&&!Chunk->bMeshPreparing)
-            {
-                Chunk->ChunkState = EChunkState::LoadingData;
-                ChunksToGenerateMesh.Add(Chunk);
-                Chunk->bNeedsRebuild = false;
-            }
-        }
-    }
+    LoadAndUnloadChunks(RequiredChunks, NoiseGenerator, ChunksToGenerateMesh);
 
     const uint32 NumChunksToGenerateMesh = ChunksToGenerateMesh.Num();
     if (NumChunksToGenerateMesh == 0)
@@ -582,17 +444,109 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
 
     for (ATerrainChunk* Chunk : ChunksToGenerateMesh)
     {
+        Chunk->SetActorRelativeScale3D(FVector(VoxelSize,VoxelSize,VoxelSize));
         UE::Tasks::TTask<ATerrainChunk*> Task =
             UE::Tasks::Launch(UE_SOURCE_LOCATION,
-                [Chunk]
+                [this, Chunk]
                 {
-                    Chunk->PrepareMesh(0);
-                    Chunk->ChunkState = EChunkState::LoadingMesh;
-                    return Chunk;
+                    FChunkData ChunkData;
+                    if (GetChunkData(Chunk->ChunkCoordinate, ChunkData))
+                    {
+                        Chunk->PrepareMesh(0, ChunkData);
+                        return Chunk;
+                    }
+                    return static_cast<ATerrainChunk*>(nullptr);
                 });
         PrepareMeshTasks.Enqueue(MoveTemp(Task));
     }
     PROFILE_END("UpdateChunksTask")
+}
+
+TArray<FIntVector> UChunkManager::GetRequiredChunks(const FVector& ReferenceLocation, bool SortByDistance) const
+{
+    // 1. 현재 기준 좌표
+    FIntVector CenterChunk = WorldToChunkCoord(ReferenceLocation);
+
+    if (!SortByDistance)
+    {
+        // 2. 필요 청크 집합 계산
+        TArray<FIntVector> RequiredChunks;
+        
+        for (int32 x = -RenderDistance; x <= RenderDistance; ++x)
+            for (int32 y = -RenderDistance; y <= RenderDistance; ++y)
+                for (int32 z = -RenderDistance; z <= RenderDistance; ++z)
+                {
+                    FIntVector Coord = CenterChunk + FIntVector(x, y, z);
+                    RequiredChunks.Add(Coord);
+                }
+
+        return RequiredChunks;
+    }
+    else
+    {
+        // 2. 필요 청크 집합 계산
+        TArray<FIntVector> ChunkCoords;
+        
+        for (int32 x = -RenderDistance; x <= RenderDistance; ++x)
+            for (int32 y = -RenderDistance; y <= RenderDistance; ++y)
+                for (int32 z = -RenderDistance; z <= RenderDistance; ++z)
+                {
+                    FIntVector Coord = FIntVector(x, y, z);
+                    ChunkCoords.Add(Coord);
+                }
+        
+        // 중앙(0,0,0)에서 가까운 순으로 정렬
+        ChunkCoords.Sort([](const FIntVector& A, const FIntVector& B)
+        {
+            return A.X * A.X + A.Y * A.Y + A.Z * A.Z < B.X * B.X + B.Y * B.Y + B.Z * B.Z;
+        });
+
+        TArray<FIntVector> RequiredChunks;
+        for (const FIntVector& Offset : ChunkCoords)
+        {
+            FIntVector Coord = CenterChunk + Offset;
+            RequiredChunks.Add(Coord);
+        }
+
+        return RequiredChunks;
+    }
+}
+
+void UChunkManager::LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, UNoiseGenerator* Generator,
+    TArray<ATerrainChunk*>& ChunksToPrepareMesh)
+{
+    //이미 존재하는 청크 중 필요 없는 것 제거
+    TArray<FIntVector> ActiveChunkCoords;
+    ActiveChunks.GetKeys(ActiveChunkCoords);
+    for (const FIntVector& Coord : ActiveChunkCoords)
+    {
+        if (!ChunksToLoad.Contains(Coord))
+        {
+            UnloadChunk(Coord);
+        }
+    }
+
+    ChunksToPrepareMesh.Reserve(ChunksToLoad.Num());
+    
+    // 필요한데 없는 청크는 생성
+    for (const FIntVector& Coord : ChunksToLoad)
+    {
+        if (!ActiveChunks.Contains(Coord))
+        {
+            if (ATerrainChunk* NewChunk = LoadChunk(Coord, Generator))
+            {
+                ChunksToPrepareMesh.Add(NewChunk);
+            }
+        }
+        else
+        {
+            ATerrainChunk* Chunk = ActiveChunks[Coord];
+            if (Chunk->bNeedsRebuild)
+            {
+                ChunksToPrepareMesh.Add(Chunk); // 기존 청크도 포함
+            }
+        }
+    }
 }
 
 

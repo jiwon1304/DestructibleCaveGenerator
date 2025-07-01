@@ -4,7 +4,6 @@
 
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
-#include "Chunk/ChunkData.h"
 /**
  * 
  */
@@ -53,13 +52,13 @@ namespace MCUtils
 
 	// 생성기
 	//void GenerateVertices(const TArray<FVoxelData>& VoxelArray, TArray<FVector>& OutVertices, int32 ChunkSize,float VoxelSize);
-	void GenerateVertices(const TArray<FVoxelData>& VoxelArray, TArray<FVector>& OutVertices, int32 ChunkSize, float VoxelSize, const FIntVector& ChunkCoord);
-	void GenerateIndices(const TArray<FVoxelData>& VoxelArray, TArray<int32>& OutIndices, int32 ChunkSize);
-	void GenerateNormals(const TArray<FVoxelData>& VoxelArray, TArray<FVector>& OutNormals, int32 ChunkSize);
+	void GenerateVertices(const TArray<float>& InDensityArray, TArray<FVector>& OutVertices, int32 ChunkSize, float VoxelSize, const FIntVector& ChunkCoord);
+	void GenerateIndices(const TArray<float>& InDensityArray, TArray<int32>& OutIndices, int32 ChunkSize);
+	void GenerateNormals(const TArray<float>& InDensityArray, TArray<FVector>& OutNormals, int32 ChunkSize);
 
-	void GenerateVerticesFromScalarField(const TArray<FVoxelData>& Data, TArray<FVector>& OutVertices,
+	void GenerateVerticesFromScalarField(const TArray<float>& InDensityArray, TArray<FVector>& OutVertices,
 		int32 Size, const FIntVector& ChunkCoord);
-	void GenerateIndicesFromScalarField(const TArray<FVoxelData>& Data, TArray<int32>& OutIndices, int32 Size);
+	void GenerateIndicesFromScalarField(const TArray<float>& InDensityArray, TArray<int32>& OutIndices, int32 Size);
 
 
 

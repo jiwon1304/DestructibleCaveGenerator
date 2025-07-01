@@ -3,9 +3,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ModifierManager.h"
 #include "Containers/Queue.h"
 #include "UObject/Object.h"
 #include "Chunk/ChunkGenerationTask.h"
+#include "Mesh/MarchingCubes.h"
 #include "ChunkManager.generated.h"
 
 DECLARE_LOG_CATEGORY_EXTERN(LogChunk, Warning, All);
@@ -43,11 +45,17 @@ class DESTRUCTIBLECAVEGENERATOR_API UChunkManager : public UObject
 {
 	GENERATED_BODY()
 
+	friend UModifierManager;
 public:
 	UChunkManager();
 
 	void Initialize();
 
+	void ProcessChunks();
+
+	bool GetChunkData(const FIntVector& ChunkCoord, FChunkData& OutChunkData);
+	
+	void MarkAsRebuildNeeded(const FIntVector& ChunkCoord);
 public:
 	/**
 	 * 청크 풀
@@ -60,11 +68,6 @@ public:
 	 */
 	TMap<FIntVector, ATerrainChunk*> ActiveChunks;
 	
-	/**
-	 * 	로딩 대기 청크들
-	 */
-	// TQueue<FIntVector> PendingChunks;
-
 	/**
 	 * 액터 풀 사이즈. ChunkSizeLevel의 세제곱보다 커야 합니다.
 	 */
@@ -82,13 +85,7 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (EditCondition = "bUpdateStreaming", ClampMin = 1))
 	int32 RenderDistance = 1;
-
-	// /**
-	//  * 청크 업데이트를 비동기로 할 것인지의 여부. Update Streaming이 활성화되어있어야 합니다.
-	//  */
-	// UPROPERTY(EditAnywhere, meta = (EditCondition = "bUpdateStreaming"))
-	// bool bUpdateStreamingAsync = false;
-
+	
 	/**
 	 * BeginPlay에서 청크를 생성할 지의 여부
 	 */
@@ -131,12 +128,6 @@ public:
 	 * 해당 위치 근처의 청크를 업데이트
 	 */
 	void UpdateChunkStreaming(const FVector& ReferenceLocation, class UNoiseGenerator* NoiseGenerator);
-	
-	// /**
-	//  * 청크의 크기. 실제 크기는 32를 곱한 값입니다. (ChunkSize = 32 * ChunkSizeLevel)
-	// */
-	// UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	// int32 ChunkSizeLevel = 1;
 
 	/**
 	 * Chunk의 한 모서리에 있는 Cube의 개수입니다. 
@@ -158,9 +149,9 @@ public:
 private:
 	/**
 	 * 청크 데이터(복셀 데이터) 저장
+	 * TODO : Octree
 	 */
-	UPROPERTY()
-	TMap<FIntVector, UChunkData*> ChunkDataMap;
+	TMap<FIntVector, FChunkData> ChunkDataMap;
 	
 	/**
 	 * 청크 풀링 관리를 위한 함수
@@ -170,17 +161,18 @@ private:
 	 * 청크를 풀에서 가져옵니다. 만약 가능한 청크가 없으면 nullptr를 반환합니다.
 	 */
 	UFUNCTION(BlueprintCallable)
-	ATerrainChunk* CreateChunk(const FIntVector& ChunkCoord, UNoiseGenerator* NoiseGenerator);
+	ATerrainChunk* LoadChunk(const FIntVector& ChunkCoord, UNoiseGenerator* NoiseGenerator)
+	{
+		FChunkData Temp;
+		return LoadChunk(ChunkCoord, NoiseGenerator, Temp);
+	}
 
-	/**
-	 * 지난 생성에서 실패한 청크를 다시 생성합니다.
-	 */
-	// void ResolvePendingChunk(UNoiseGenerator* NoiseGenerator);
+	ATerrainChunk* LoadChunk(const FIntVector& ChunkCoord, const UNoiseGenerator* NoiseGenerator,
+		FChunkData& OutChunkData);
 	
 	// 청크를 풀로 반납합니다.
 	UFUNCTION(BlueprintCallable)
-	void DestroyChunk(const FIntVector& ChunkCoord);
-
+	void UnloadChunk(const FIntVector& ChunkCoord);
 	
 	// 청크 좌표 변환
 	UFUNCTION(BlueprintPure)
@@ -194,11 +186,7 @@ public:
 	TArray<ATerrainChunk*> GetChunksInRadius(const FVector& Center, float Radius);
 	UFUNCTION(BlueprintCallable)
 	TArray<ATerrainChunk*> GetChunksInBox(const FBox& Box);
-
-private:
-	// 비동기 생성(미구현)
-	void GenerateChunkAsync(const FIntVector& ChunkCoord);
-
+	
 private:
 	// Octree for spatial partitioning
 	class FOctree* ChunkOctree = nullptr;
@@ -208,8 +196,7 @@ private:
 	 */
 	UPROPERTY()
 	UMarchingCubes* MarchingCubes = nullptr;
-
-
+	
 	/**
 	 * 비동기 관련 함수/변수
 	 */
@@ -220,14 +207,6 @@ private:
 	 */
 	TQueue<UE::Tasks::TTask<ATerrainChunk*>> PrepareMeshTasks; // TTask<void> = FTask
 
-	/**
-	 * ATerrainChunk::PrepareMesh()를 호출하기 위한 Queue
-	 * FRunnable에서 사용됩니다.
-	 */
-	TQueue<ATerrainChunk*> PrepareMeshQueue;
-
-	//
-	
 	/**
 	 * 실제 청크 생성 구현부
 	 */
@@ -240,4 +219,8 @@ private:
 	// void UpdateChunksBlockingGPUTask(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
 	// void UpdateChunksBlockingGPURunnable(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
 
+	/** 청크 생성 헬퍼 함수*/
+	TArray<FIntVector> GetRequiredChunks(const FVector& ReferenceLocation, bool SortByDistance = false) const;
+	void LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, UNoiseGenerator* Generator,
+		TArray<ATerrainChunk*>& ChunksToPrepareMesh);
 };

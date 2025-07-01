@@ -54,9 +54,6 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 
 private:
-	// 청크 로드/언로드 체크
-	void CheckChunkLoadUnload();
-    
 	// 디스크 저장/로드
 	void SaveChunkToDisk(const FIntVector& ChunkCoord);
 	void LoadChunkFromDisk(const FIntVector& ChunkCoord);

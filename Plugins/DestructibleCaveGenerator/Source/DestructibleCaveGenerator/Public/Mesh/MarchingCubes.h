@@ -13,7 +13,7 @@ namespace UE::Geometry
 	class FMarchingCubes;
 }
 
-class UChunkData;
+struct FChunkData;
 
 /**
  * UProceduralMeshComponent를 위한 정보를 담고 있는 구조체
@@ -58,22 +58,20 @@ public:
 	/**
 	 * ProceduralMeshComponent를 위한 데이터를 생성하는 CPU 코드
 	 */
-	UFUNCTION(BlueprintCallable)
-	void GenerateMesh(const UChunkData* ChunkData, FIntVector ChunkCoord,
-		int32 LODLevel, FMeshData& MeshData);
+	// static void GenerateMesh(const FChunkData& ChunkData, FIntVector ChunkCoord,
+	//                          int32 LODLevel, FMeshData& MeshData);
 
 	/**
 	 * ProceduralMeshComponent를 위한 데이터를 생성하는 ComputeShader를 호출
 	 */
-	UFUNCTION(BlueprintCallable)
-	FMeshData GenerateMeshGPU(const UChunkData* ChunkData, int32 LODLevel = 0);
+	FMeshData GenerateMeshGPU(const FChunkData* ChunkData, int32 LODLevel = 0);
 	
 	// 임계값
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float IsoLevel = 0.3f;
 	
 	static void GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
-		const UChunkData* ChunkData,
+		const FChunkData& ChunkData,
 		int32 LODLevel,
 		FMeshData& OutMeshData);
 private:

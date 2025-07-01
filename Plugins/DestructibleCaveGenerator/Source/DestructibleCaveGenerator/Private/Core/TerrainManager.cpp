@@ -51,9 +51,10 @@ void ATerrainManager::Tick(float DeltaTime)
 			ReferenceLocation = PlayerPawn->GetActorLocation();
 		}
 	}
+	
+	ChunkManager->ProcessChunks();
 
-	// 매 프레임 청크 로드/언로드 체크
-	CheckChunkLoadUnload();
+	ChunkManager->UpdateChunkStreaming(ReferenceLocation, NoiseGenerator);
 
 	// 거리 기반 LOD 업데이트
 	UpdateLOD();
@@ -62,25 +63,7 @@ void ATerrainManager::Tick(float DeltaTime)
 	{
 		DrawDebugBounds();
 	}
-
-	if (bDrawDebugPoint)
-	{
-		for (auto& Pair : ChunkManager->ActiveChunks)
-		{
-			Pair.Value->DrawDebugData();
-		}
-	}
-	//ModifierManager->DigSphere(ReferenceLocation,300.0f,-1.0f);
 }
-
-/*void ATerrainManager::ModifyTerrain(const FVector& Location, float Radius, bool bAdditive)
-{
-	if (ChunkManager)
-	{
-		// 청크 내 지형 데이터 수정
-		// 예시: ChunkManager->ModifyChunkTerrain(Location, Radius, bAdditive);
-	}
-}*/
 
 void ATerrainManager::UpdateLOD()
 {
@@ -99,15 +82,6 @@ void ATerrainManager::UpdateLOD()
 	// 	// 거리 기반으로 LOD 계산 및 적용
 	// 	// 예시: ChunkManager->UpdateChunksLOD(ReferenceLocation, RenderDistance, LODCalculator);
 	// }
-}
-
-void ATerrainManager::CheckChunkLoadUnload()
-{
-	if (ChunkManager)
-	{
-		// ReferenceLocation을 기준으로 렌더 거리 내/외 청크 로드/언로드
-		ChunkManager->UpdateChunkStreaming(ReferenceLocation, NoiseGenerator);
-	}
 }
 
 void ATerrainManager::SaveChunkToDisk(const FIntVector& ChunkCoord)

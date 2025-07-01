@@ -38,7 +38,7 @@ FVector MCUtils::VertexInterp(const FVector& P1, const FVector& P2, float V1, fl
 	return FMath::Lerp(P1, P2, T);
 }
 
-void MCUtils::GenerateVertices(const TArray<FVoxelData>& VoxelArray, TArray<FVector>& OutVertices,
+void MCUtils::GenerateVertices(const TArray<float>& InDensityArray, TArray<FVector>& OutVertices,
 	int32 ChunkSize, float VoxelSize, const FIntVector& ChunkCoord)
 {
 	OutVertices.Reset();
@@ -59,7 +59,7 @@ void MCUtils::GenerateVertices(const TArray<FVoxelData>& VoxelArray, TArray<FVec
 					//int Index = Corner.Z * ChunkSize * ChunkSize + Corner.Y * ChunkSize + Corner.X;
 					int Index = Corner.Z * EffectiveSize * EffectiveSize + Corner.Y * EffectiveSize + Corner.X;
 
-					CornerDensities[i] = VoxelArray[Index].Density;
+					CornerDensities[i] = InDensityArray[Index];
 					
 					CornerPositions[i] = ChunkOrigin + FVector(Corner) * VoxelSize;
 					//CornerPositions[i] = FVector(Corner) * VoxelSize;
@@ -86,7 +86,7 @@ void MCUtils::GenerateVertices(const TArray<FVoxelData>& VoxelArray, TArray<FVec
 }
 
 
-void MCUtils::GenerateIndices(const TArray<FVoxelData>& VoxelArray, TArray<int32>& OutIndices, int32 ChunkSize)
+void MCUtils::GenerateIndices(const TArray<float>& InDensityArray, TArray<int32>& OutIndices, int32 ChunkSize)
 {
 	OutIndices.Reset();
 	int32 VertIndex = 0;
@@ -102,7 +102,7 @@ void MCUtils::GenerateIndices(const TArray<FVoxelData>& VoxelArray, TArray<int32
 
 					FIntVector Corner = FIntVector(x + (int32)Offset.X, y + (int32)Offset.Y, z + (int32)Offset.Z);
 					int Index = Corner.Z * ChunkSize * ChunkSize + Corner.Y * ChunkSize + Corner.X;
-					CornerDensities[i] = VoxelArray[Index].Density;
+					CornerDensities[i] = InDensityArray[Index];
 
 					//CornerDensities[i] = VoxelArray[Index].BiomeType;
 				}
@@ -119,10 +119,10 @@ void MCUtils::GenerateIndices(const TArray<FVoxelData>& VoxelArray, TArray<int32
 			}
 }
 
-void MCUtils::GenerateNormals(const TArray<FVoxelData>& VoxelArray, TArray<FVector>& OutNormals, int32 ChunkSize)
+void MCUtils::GenerateNormals(const TArray<float>& InDensityArray, TArray<FVector>& OutNormals, int32 ChunkSize)
 {
 	OutNormals.Reset();
-	int32 Count = VoxelArray.Num();
+	int32 Count = InDensityArray.Num();
 	OutNormals.SetNum(Count);
 
 	// 간단한 중심차분 기반 노멀 추정
@@ -132,16 +132,17 @@ void MCUtils::GenerateNormals(const TArray<FVoxelData>& VoxelArray, TArray<FVect
 			{
 				int32 Index = z * ChunkSize * ChunkSize + y * ChunkSize + x;
 
-				float dx = VoxelArray[Index + 1].Density - VoxelArray[Index - 1].Density;
-				float dy = VoxelArray[Index + ChunkSize].Density - VoxelArray[Index - ChunkSize].Density;
-				float dz = VoxelArray[Index + ChunkSize * ChunkSize].Density - VoxelArray[Index - ChunkSize * ChunkSize]
-					.Density;
+				float dx = InDensityArray[Index + 1] - InDensityArray[Index - 1];
+				float dy = InDensityArray[Index + ChunkSize] - InDensityArray[Index - ChunkSize];
+				float dz = InDensityArray[Index + ChunkSize * ChunkSize] - InDensityArray[Index - ChunkSize * ChunkSize]
+					;
 
 				FVector Normal = FVector(dx, dy, dz).GetSafeNormal();
 				OutNormals[Index] = -Normal; // 내부가 음수 → 바깥 방향으로
 			}
 }
-void MCUtils::GenerateVerticesFromScalarField(const TArray<FVoxelData>& Data, TArray<FVector>& OutVertices,
+
+void MCUtils::GenerateVerticesFromScalarField(const TArray<float>& InDensityArray, TArray<FVector>& OutVertices,
 	int32 Size, const FIntVector& ChunkCoord)
 {
 	OutVertices.Reset();
@@ -162,7 +163,7 @@ void MCUtils::GenerateVerticesFromScalarField(const TArray<FVoxelData>& Data, TA
 					int vz = z + VertexOffset[i].Z;
 
 					int Index = vz * Stride * Stride + vy * Stride + vx;
-					CornerValues[i] = Data[Index].Density;
+					CornerValues[i] = InDensityArray[Index];
 					CornerPositions[i] = ChunkOrigin + FVector(vx, vy, vz);
 				}
 
@@ -188,7 +189,7 @@ void MCUtils::GenerateVerticesFromScalarField(const TArray<FVoxelData>& Data, TA
 				}
 			}
 }
-void MCUtils::GenerateIndicesFromScalarField(const TArray<FVoxelData>& Data, TArray<int32>& OutIndices, int32 Size)
+void MCUtils::GenerateIndicesFromScalarField(const TArray<float>& InDensityArray, TArray<int32>& OutIndices, int32 Size)
 {
 	OutIndices.Reset();
 	int32 VertIndex = 0;
@@ -206,7 +207,7 @@ void MCUtils::GenerateIndicesFromScalarField(const TArray<FVoxelData>& Data, TAr
 					int vz = z + VertexOffset[i].Z;
 
 					int Index = vx + vy * (Size + 1) + vz * (Size + 1) * (Size + 1);
-					CornerValues[i] = Data[Index].Density;
+					CornerValues[i] = InDensityArray[Index];
 				}
 
 				int CaseIndex = MCUtils::ComputeCaseIndex(CornerValues);

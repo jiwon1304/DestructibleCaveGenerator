@@ -122,6 +122,8 @@ struct FNoiseSettings
     FDomainWarpSettings DomainWarp;
 };
 
+struct FChunkData;
+
 UCLASS(BlueprintType)
 class UNoiseGenerator : public UObject
 {
@@ -131,8 +133,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
     FNoiseSettings Settings;
 
-    UFUNCTION(BlueprintCallable, Category="Noise")
-    void GenerateChunkData(class UChunkData* ChunkData, const FIntVector& ChunkCoord);
+    void FillChunkData(FChunkData& ChunkData, const FIntVector& ChunkCoord) const;
 
     UFUNCTION(BlueprintCallable, Category="Noise")
     float Generate3DNoise(const FVector& Position) const;

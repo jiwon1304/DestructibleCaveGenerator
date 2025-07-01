@@ -64,11 +64,9 @@ float UNoiseGenerator::Generate2DNoise(const FVector2D& Position) const
 	return Generate3DNoise(FVector(Position.X, Position.Y, 0.f));
 }
 
-void UNoiseGenerator::GenerateChunkData(class UChunkData* ChunkData, const FIntVector& ChunkCoord)
+void UNoiseGenerator::FillChunkData(FChunkData& ChunkData, const FIntVector& ChunkCoord) const
 {
-	if (!ChunkData) return;
-
-	const int ChunkSize = ChunkData->ChunkSize;
+	const int ChunkSize = ChunkData.GetChunkSize();
 	const int Stride = ChunkSize + 1;
 	for (int32 x = 0; x < Stride; ++x)
 	{
@@ -89,7 +87,7 @@ void UNoiseGenerator::GenerateChunkData(class UChunkData* ChunkData, const FIntV
 				NoiseValue += Generate3DNoise(FVector(GridPos));
 				
 				// 청크 데이터에 값 기록 (예시)
-				ChunkData->SetDensity(LocalPosition, NoiseValue);
+				ChunkData.SetDensity(LocalPosition, NoiseValue);
 			}
 		}
 	}

@@ -9,7 +9,7 @@
 // 태스크 결과 데이터 구조
 struct FChunkGenerationResult
 {
-	UChunkData* ChunkData;
+	FChunkData* ChunkData;
 	bool bSuccess;
 };
 
@@ -22,7 +22,7 @@ class DESTRUCTIBLECAVEGENERATOR_API FChunkGenerationTask : public FNonAbandonabl
 
 public:
 	FChunkGenerationTask(
-		UChunkData* InChunkData,
+		FChunkData* InChunkData,
 		FIntVector InChunkCoord,
 		UNoiseGenerator* InNoiseGenerator,
 		TArray<FNoiseSettings> InNoiseSettings)
@@ -57,7 +57,7 @@ public:
 	FChunkGenerationResult GetResult() const { return Result; }
 
 private:
-	UChunkData* ChunkData;
+	FChunkData* ChunkData;
 	FIntVector ChunkCoord;
 	UNoiseGenerator* NoiseGenerator;
 	TArray<FNoiseSettings> NoiseSettings;

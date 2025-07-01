@@ -12,6 +12,10 @@
 	if (UProfileTimerSubsystem* Timer = UProfileTimerSubsystem::Get()) \
 		Timer->_EndProfile(Label);
 
+// 스코프 기반 프로파일링
+#define PROFILE_SCOPE(Label) \
+	FScopedProfileTimer PREPROCESSOR_JOIN(ProfileTimer_, __LINE__)(Label);
+
 /*
 #define PROFILE_BEGIN(Label) \
 if (UWorld* World = GEngine->GetWorldFromContextObjectChecked(this)) \
@@ -86,4 +90,29 @@ private:
 	const float AverageInterval = 1.0f; // 1초 간격
 private:
 	static inline UProfileTimerSubsystem* CachedSubsystem = nullptr;
+};
+
+// RAII 기반 스코프 타이머
+class FScopedProfileTimer
+{
+public:
+	explicit FScopedProfileTimer(const FString& InLabel)
+		: Label(InLabel)
+	{
+		if (UProfileTimerSubsystem* Timer = UProfileTimerSubsystem::Get())
+		{
+			Timer->_BeginProfile(Label);
+		}
+	}
+
+	~FScopedProfileTimer()
+	{
+		if (UProfileTimerSubsystem* Timer = UProfileTimerSubsystem::Get())
+		{
+			Timer->_EndProfile(Label);
+		}
+	}
+
+private:
+	FString Label;
 };
