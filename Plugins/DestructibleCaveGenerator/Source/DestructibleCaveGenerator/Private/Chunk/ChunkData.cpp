@@ -5,6 +5,7 @@
 
 #include <bit>
 
+#include "ProfileTimerSubsystem.h"
 #include "Math/VectorRegister.h" // SIMD 벡터 타입
 
 #include "Components/BoxComponent.h"
@@ -74,11 +75,12 @@ FIntVector FChunkData::IndexToCoord(int32 Index) const
 	int32 X = Index % Stride;
 	return FIntVector(X, Y, Z);
 }
+
 bool FChunkData::IsValidCoord(const FIntVector& Coord) const
 {
 	return Coord.X >= 0 && Coord.X <= Size &&
-		   Coord.Y >= 0 && Coord.Y <= Size &&
-		   Coord.Z >= 0 && Coord.Z <= Size;
+		Coord.Y >= 0 && Coord.Y <= Size &&
+		Coord.Z >= 0 && Coord.Z <= Size;
 }
 
 
@@ -94,13 +96,14 @@ void FChunkData::InitializeData(int32 InChunkSize)
 
 //TODO
 //나중에 태스크로 분리 가능할듯.
-bool FChunkData::ModifyVoxelsSphere(const FVector& Center, float Radius, float VoxelSize, const FIntVector& ChunkCoord, float Strength)
+bool FChunkData::ModifyVoxelsSphere(const FVector& Center, float Radius, float VoxelSize, const FIntVector& ChunkCoord,
+                                    float Strength)
 {
 	if (!bInitialized)
 	{
 		return false;
 	}
-	
+
 	const float RadiusSquared = FMath::Square(Radius);
 
 	// Chunk의 월드 원점 좌표 계산
@@ -127,9 +130,9 @@ bool FChunkData::ModifyVoxelsSphere(const FVector& Center, float Radius, float V
 				const float OldDensity = Density[Index];
 				const float NewDensity = FMath::Clamp(OldDensity + Strength, -1.0f, 1.0f);
 
- 				if (!FMath::IsNearlyEqual(OldDensity, NewDensity, KINDA_SMALL_NUMBER))
+				if (!FMath::IsNearlyEqual(OldDensity, NewDensity, KINDA_SMALL_NUMBER))
 				{
- 					SetDensityByIndex(Index,NewDensity);
+					SetDensityByIndex(Index, NewDensity);
 					// Density[Index] = NewDensity;
 					bModified = true;
 				}
@@ -137,42 +140,434 @@ bool FChunkData::ModifyVoxelsSphere(const FVector& Center, float Radius, float V
 	return bModified;
 }
 
-int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float VoxelSize, const FIntVector& ChunkCoord, float Strength)
+struct FShapeData
 {
-	struct FShapeData
+	union
 	{
-		union
-		{
-			UE::Math::TVector<float> BoxExtent;
-			float SphereRadius;
-			float CapsuleHeight;
-			float CapsuleRadius;
-		} Property;
-		enum EType
-		{
-			Box,
-			Sphere,
-			Capsule,
-			None
-		} Type;
+		UE::Math::TVector<float> BoxExtent;
+		float SphereRadius;
+		float CapsuleHeight;
+		float CapsuleRadius;
+	} Property;
 
-		FShapeData()
-		: Property{ UE::Math::TVector<float>(0.0f, 0.0f, 0.0f) }
-			, Type(None)
-			{}
-	};
-	
+	enum EType
+	{
+		Box,
+		Sphere,
+		Capsule,
+		None
+	} Type;
+
+	FShapeData()
+		: Property{UE::Math::TVector<float>(0.0f, 0.0f, 0.0f)}
+		  , Type(None)
+	{
+	}
+};
+
+// 도형-AABB 겹침 여부 검사
+bool ShapeOverlapsBox(const FBox& Box, const FShapeData& ShapeData, const FTransform& ShapeTransform)
+{
+	const double RadiusSqr = FMath::Square(ShapeData.Property.SphereRadius);
+	switch (ShapeData.Type)
+	{
+	case FShapeData::EType::Sphere:
+		return FMath::SphereAABBIntersection(
+			ShapeTransform.GetLocation(),
+			RadiusSqr,
+			Box);
+		break;
+	case FShapeData::EType::Box:
+		{
+			const FBox ShapeBox = FBox::BuildAABB(FVector::ZeroVector, FVector3d(ShapeData.Property.BoxExtent))
+				.TransformBy(ShapeTransform);
+			return ShapeBox.Intersect(Box);
+			break;
+		}
+	default:
+		return false;
+	}
+}
+
+// 도형이 AABB를 완전히 포함하는지 (full inside)
+bool IsBoxCompletelyInsideShape(const FBox& Box, const FShapeData& ShapeData, const FTransform& ShapeTransform)
+{
+	switch (ShapeData.Type)
+	{
+	case FShapeData::EType::Sphere:
+		{
+			const FVector SphereCenter = ShapeTransform.GetLocation();
+			const double RadiusSqr = FMath::Square(ShapeData.Property.SphereRadius);
+			UE::Math::TVector<double> Corners[8];
+			Box.GetVertices(Corners);
+			for (int i = 0; i < 8; ++i)
+			{
+				if ((Corners[i] - SphereCenter).SizeSquared() > RadiusSqr)
+					return false;
+			}
+			return true;
+		}
+	case FShapeData::EType::Box:
+		{
+			const FBox ShapeBox = FBox::BuildAABB(FVector::ZeroVector, FVector3d(ShapeData.Property.BoxExtent))
+				.TransformBy(ShapeTransform);
+			return Box.IsInside(ShapeBox);
+		}
+	default:
+		return false;
+	}
+}
+
+/*void ModifyDensityRecursive(
+	const FIntVector& Min, const FIntVector& Max,
+	int32 Size, float VoxelSize, const FVector& ChunkOrigin,
+	const FShapeData& ShapeData, const FTransform& ShapeTransform,
+	TArray<float>& Density,
+	float Strength,
+	TFunction<void(int32, float)> SetDensityByIndex,
+	TFunction<int32(const FIntVector&)> CoordToIndex,
+	int32& NumModified,
+	int32 CurrentDepth = 0,
+	int32 MaxDepth = 2)
+{
+	const FVector WorldMin = ChunkOrigin + FVector(Min) * VoxelSize;
+	const FVector WorldMax = ChunkOrigin + FVector(Max + FIntVector(1)) * VoxelSize;
+	const FBox Bounds(WorldMin, WorldMax);
+
+	if (!ShapeOverlapsBox(Bounds, ShapeData, ShapeTransform))return;
+
+	const bool bMaxDepth = CurrentDepth >= MaxDepth;
+	const bool bFullyInside = IsBoxCompletelyInsideShape(Bounds, ShapeData, ShapeTransform);
+
+	if (bFullyInside || bMaxDepth)
+	{
+		const FTransform InverseTransform = ShapeTransform.Inverse();
+		float RadiusSquared = FMath::Square(ShapeData.Property.SphereRadius);
+
+		for (int32 z = Min.Z; z <= Max.Z; ++z)
+			for (int32 y = Min.Y; y <= Max.Y; ++y)
+				for (int32 x = Min.X; x <= Max.X; ++x)
+				{
+					const FIntVector LocalCoord(x, y, z);
+					const int32 Index = CoordToIndex(LocalCoord);
+					if (!Density.IsValidIndex(Index))
+						continue;
+
+					const FVector VoxelWorldPos = ChunkOrigin + FVector(x, y, z) * VoxelSize;
+
+					// Shape 내부에 포함되는지 판정
+					const FVector LocalPoint = InverseTransform.TransformPosition(VoxelWorldPos);
+
+					bool bInside = false;
+
+					switch (ShapeData.Type)
+					{
+					case FShapeData::EType::Sphere:
+						bInside = LocalPoint.SizeSquared() <= RadiusSquared;
+						break;
+
+					case FShapeData::EType::Box:
+						bInside =
+							FMath::Abs(LocalPoint.X) <= ShapeData.Property.BoxExtent.X &&
+							FMath::Abs(LocalPoint.Y) <= ShapeData.Property.BoxExtent.Y &&
+							FMath::Abs(LocalPoint.Z) <= ShapeData.Property.BoxExtent.Z;
+						break;
+					default:
+						// TODO : CapsuleComponent
+						break;
+					}
+
+					if (!bInside) continue;
+
+					const float OldDensity = Density[Index];
+					const float NewDensity = FMath::Clamp(OldDensity + Strength, -1.0f, 1.0f);
+
+					if (!FMath::IsNearlyEqual(OldDensity, NewDensity, KINDA_SMALL_NUMBER))
+					{
+						SetDensityByIndex(Index, NewDensity);
+						// Density[Index] = NewDensity;
+						++NumModified;
+					}
+				}
+		return;
+	}
+
+	// 계속 분할
+	// 병렬화의 경우 전부 Density를 공유하고 청크 단위 병렬화로 충분해 보여 일단 보류
+	const FIntVector Mid = (Min + Max) / 2;
+	for (int dx = 0; dx <= 1; ++dx)
+		for (int dy = 0; dy <= 1; ++dy)
+			for (int dz = 0; dz <= 1; ++dz)
+			{
+				FIntVector ChildMin(
+					dx == 0 ? Min.X : Mid.X + 1,
+					dy == 0 ? Min.Y : Mid.Y + 1,
+					dz == 0 ? Min.Z : Mid.Z + 1);
+				FIntVector ChildMax(
+					dx == 0 ? Mid.X : Max.X,
+					dy == 0 ? Mid.Y : Max.Y,
+					dz == 0 ? Mid.Z : Max.Z);
+				ModifyDensityRecursive(
+					ChildMin, ChildMax, Size, VoxelSize, ChunkOrigin,
+					ShapeData, ShapeTransform, Density, Strength,
+					SetDensityByIndex, CoordToIndex, NumModified,
+					CurrentDepth + 1, MaxDepth);
+			}
+}*/
+void ModifyDensityRecursive(
+	const FIntVector& Min, const FIntVector& Max,
+	int32 Size, float VoxelSize, const FVector& ChunkOrigin,
+	const FShapeData& ShapeData, const FTransform& ShapeTransform,
+	TArray<float>& Density,
+	float Strength,
+	TFunction<void(int32, float)> SetDensityByIndex,
+	TFunction<int32(const FIntVector&)> CoordToIndex,
+	int32& NumModified,
+	int32 CurrentDepth = 0,
+	int32 MaxDepth = 2)
+{
+	const FVector WorldMin = ChunkOrigin + FVector(Min) * VoxelSize;
+	const FVector WorldMax = ChunkOrigin + FVector(Max + FIntVector(1)) * VoxelSize;
+	const FBox Bounds(WorldMin, WorldMax);
+
+	if (!ShapeOverlapsBox(Bounds, ShapeData, ShapeTransform))return;
+
+	const bool bMaxDepth = CurrentDepth >= MaxDepth;
+	const bool bFullyInside = IsBoxCompletelyInsideShape(Bounds, ShapeData, ShapeTransform);
+
+	if (bFullyInside || bMaxDepth)
+	{
+		const FTransform InverseTransform = ShapeTransform.Inverse();
+		float RadiusSquared = FMath::Square(ShapeData.Property.SphereRadius);
+
+		for (int32 z = Min.Z; z <= Max.Z; ++z)
+			for (int32 y = Min.Y; y <= Max.Y; ++y)
+				for (int32 x = Min.X; x <= Max.X; ++x)
+				{
+					const FIntVector LocalCoord(x, y, z);
+					const int32 Index = CoordToIndex(LocalCoord);
+					if (!Density.IsValidIndex(Index))
+						continue;
+
+					const FVector VoxelWorldPos = ChunkOrigin + FVector(x, y, z) * VoxelSize;
+
+					// Shape 내부에 포함되는지 판정
+					const FVector LocalPoint = InverseTransform.TransformPosition(VoxelWorldPos);
+
+					bool bInside = false;
+
+					switch (ShapeData.Type)
+					{
+					case FShapeData::EType::Sphere:
+						bInside = LocalPoint.SizeSquared() <= RadiusSquared;
+						break;
+
+					case FShapeData::EType::Box:
+						bInside =
+							FMath::Abs(LocalPoint.X) <= ShapeData.Property.BoxExtent.X &&
+							FMath::Abs(LocalPoint.Y) <= ShapeData.Property.BoxExtent.Y &&
+							FMath::Abs(LocalPoint.Z) <= ShapeData.Property.BoxExtent.Z;
+						break;
+					default:
+						// TODO : CapsuleComponent
+						break;
+					}
+
+					if (!bInside) continue;
+
+					const float OldDensity = Density[Index];
+					const float NewDensity = FMath::Clamp(OldDensity + Strength, -1.0f, 1.0f);
+
+					if (!FMath::IsNearlyEqual(OldDensity, NewDensity, KINDA_SMALL_NUMBER))
+					{
+						SetDensityByIndex(Index, NewDensity);
+						// Density[Index] = NewDensity;
+						++NumModified;
+					}
+				}
+		return;
+	}
+
+	// 계속 분할
+	// 병렬화의 경우 전부 Density를 공유하고 청크 단위 병렬화로 충분해 보여 일단 보류
+	const FIntVector Mid = (Min + Max) / 2;
+	for (int dx = 0; dx <= 1; ++dx)
+		for (int dy = 0; dy <= 1; ++dy)
+			for (int dz = 0; dz <= 1; ++dz)
+			{
+				FIntVector ChildMin(
+					dx == 0 ? Min.X : Mid.X + 1,
+					dy == 0 ? Min.Y : Mid.Y + 1,
+					dz == 0 ? Min.Z : Mid.Z + 1);
+				FIntVector ChildMax(
+					dx == 0 ? Mid.X : Max.X,
+					dy == 0 ? Mid.Y : Max.Y,
+					dz == 0 ? Mid.Z : Max.Z);
+				ModifyDensityRecursive(
+					ChildMin, ChildMax, Size, VoxelSize, ChunkOrigin,
+					ShapeData, ShapeTransform, Density, Strength,
+					SetDensityByIndex, CoordToIndex, NumModified,
+					CurrentDepth + 1, MaxDepth);
+			}
+	return;
+}
+
+int32 ModifyDensityRecursive_Parallel(
+	const FIntVector& Min, const FIntVector& Max,
+	int32 Size, float VoxelSize, const FVector& ChunkOrigin,
+	const FShapeData& ShapeData, const FTransform& ShapeTransform,
+	const FTransform& InverseTransform, const float& RadiusSquared,
+	TArray<float>& Density,
+	float Strength,
+	TFunction<void(int32, float)> SetDensityByIndex,
+	TFunction<int32(const FIntVector&)> CoordToIndex,
+	int32 CurrentDepth = 0,
+	int32 MaxDepth = 2)
+{
+	int32 LocalModified = 0;
+
+	const FVector WorldMin = ChunkOrigin + FVector(Min) * VoxelSize;
+	const FVector WorldMax = ChunkOrigin + FVector(Max + FIntVector(1)) * VoxelSize;
+	const FBox Bounds(WorldMin, WorldMax);
+
+	if (!ShapeOverlapsBox(Bounds, ShapeData, ShapeTransform)) return 0;
+
+	const bool bMaxDepth = CurrentDepth >= MaxDepth;
+	const bool bFullyInside = IsBoxCompletelyInsideShape(Bounds, ShapeData, ShapeTransform);
+
+	//TODO
+	//Full inside 일 때는 검사 생략
+	if (bFullyInside || bMaxDepth)
+	{
+		for (int32 z = Min.Z; z <= Max.Z; ++z)
+			for (int32 y = Min.Y; y <= Max.Y; ++y)
+				for (int32 x = Min.X; x <= Max.X; ++x)
+				{
+					const FIntVector LocalCoord(x, y, z);
+					const int32 Index = CoordToIndex(LocalCoord);
+					if (!Density.IsValidIndex(Index))
+						continue;
+					if (!bFullyInside)
+					{
+						const FVector VoxelWorldPos = ChunkOrigin + FVector(x,y,z) * VoxelSize;
+
+						// Shape 내부에 포함되는지 판정
+						const FVector LocalPoint = InverseTransform.TransformPosition(VoxelWorldPos);
+
+						bool bInside = false;
+
+						switch (ShapeData.Type)
+						{
+						case FShapeData::EType::Sphere:
+							//Square가 아닌 제곱으로 비교?
+							bInside = LocalPoint.SizeSquared() <= RadiusSquared;
+							break;
+
+						case FShapeData::EType::Box:
+							bInside =
+								FMath::Abs(LocalPoint.X) <= ShapeData.Property.BoxExtent.X &&
+								FMath::Abs(LocalPoint.Y) <= ShapeData.Property.BoxExtent.Y &&
+								FMath::Abs(LocalPoint.Z) <= ShapeData.Property.BoxExtent.Z;
+							break;
+						default:
+							// TODO : CapsuleComponent
+							break;
+						}
+
+						if (!bInside) continue;
+					}
+					const float OldDensity = Density[Index];
+					const float NewDensity = FMath::Clamp(OldDensity + Strength, -1.0f, 1.0f);
+
+					if (!FMath::IsNearlyEqual(OldDensity, NewDensity, KINDA_SMALL_NUMBER))
+					{
+						SetDensityByIndex(Index, NewDensity);
+						// Density[Index] = NewDensity;
+						++LocalModified;
+					}
+				}
+		return LocalModified;
+	}
+	else
+	{
+		// 실행을 병렬로
+		const FIntVector Mid = (Min + Max) / 2;
+		//8분할만
+		if (CurrentDepth==0)
+		{
+			TArray<int32> LocalCounts;
+			//LocalCounts.Init(0, 8);
+			LocalCounts.SetNumUninitialized(8);
+			ParallelFor(8, [&](int32 i)
+			{
+				const int dx = (i & 1);
+				const int dy = (i >> 1) & 1;
+				const int dz = (i >> 2) & 1;
+
+				const FIntVector ChildMin(
+					dx == 0 ? Min.X : Mid.X + 1,
+					dy == 0 ? Min.Y : Mid.Y + 1,
+					dz == 0 ? Min.Z : Mid.Z + 1);
+
+				const FIntVector ChildMax(
+					dx == 0 ? Mid.X : Max.X,
+					dy == 0 ? Mid.Y : Max.Y,
+					dz == 0 ? Mid.Z : Max.Z);
+
+				// 쓰레드마다 독립적인 영역만 수정함 (index 충돌 없음 보장)
+
+				LocalCounts[i] = ModifyDensityRecursive_Parallel(
+					ChildMin, ChildMax, Size, VoxelSize, ChunkOrigin,
+					ShapeData, ShapeTransform, InverseTransform, RadiusSquared,
+					Density, Strength,
+					SetDensityByIndex, CoordToIndex,
+					CurrentDepth + 1, MaxDepth);
+			});
+
+			for (int32 Count : LocalCounts)
+				LocalModified += Count;
+		}
+		else
+		{
+			for (int dx = 0; dx <= 1; ++dx)
+				for (int dy = 0; dy <= 1; ++dy)
+					for (int dz = 0; dz <= 1; ++dz)
+					{
+				const FIntVector ChildMin(
+					dx == 0 ? Min.X : Mid.X + 1,
+					dy == 0 ? Min.Y : Mid.Y + 1,
+					dz == 0 ? Min.Z : Mid.Z + 1);
+
+				const FIntVector ChildMax(
+					dx == 0 ? Mid.X : Max.X,
+					dy == 0 ? Mid.Y : Max.Y,
+					dz == 0 ? Mid.Z : Max.Z);
+				LocalModified += ModifyDensityRecursive_Parallel(
+					ChildMin, ChildMax, Size, VoxelSize, ChunkOrigin,
+					ShapeData, ShapeTransform, InverseTransform, RadiusSquared,
+					Density, Strength,
+					SetDensityByIndex, CoordToIndex,
+					CurrentDepth + 1, MaxDepth);
+			}
+		}
+		return LocalModified;
+	}
+}
+
+
+int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float VoxelSize, const FIntVector& ChunkCoord,
+                                      float Strength)
+{
 	if (!bInitialized)
 	{
 		return false;
 	}
-	
+
 	if (!ShapeComponent || Density.Num() == 0)
 		return false;
 
 	const FVector ChunkOrigin = FVector(ChunkCoord) * (Size * VoxelSize);
 	int32 NumModified = 0;
-
 	FShapeData ShapeData;
 
 	if (const USphereComponent* Sphere = Cast<USphereComponent>(ShapeComponent))
@@ -196,14 +591,36 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 	 * 아직 테스트중이기 때문에 매크로로 해놓았습니다.
 	 * 속도는 Parallel_SIMD > Parallel > SIMD > Serial 순입니다.
 	 */
-//#define FChunkData_Modify_Serial
-#define FChunkData_Modify_Parallel
-//#define FChunkData_Modify_SIMD
-//#define FChunkData_Modify_Parallel_SIMD
-	
-#ifdef FChunkData_Modify_Serial
-	float RadiusSquared = FMath::Square(ShapeData.Property.SphereRadius);
+	//#define FChunkData_Modify_Serial
+	#define FChunkData_Modify_Parallel
+	//#define FChunkData_Modify_SIMD
+	//#define FChunkData_Modify_Parallel_SIMD
 
+	#define Recursive_Octree
+#ifdef FChunkData_Modify_Serial
+	/*
+	float RadiusSquared = FMath::Square(ShapeData.Property.SphereRadius);
+	const FTransform InverseTransform = ShapeTransform.Inverse();*/
+#ifdef Recursive_Octree
+	ModifyDensityRecursive(
+		FIntVector(0, 0, 0),                 // Min
+		FIntVector(Size, Size, Size),        // Max
+		Size,                                // ChunkSize
+		VoxelSize,                           // Voxel size (world unit per voxel)
+		ChunkOrigin,                         // Origin of this chunk in world space
+		ShapeData,                           // Shape information (Sphere/Box)
+		ShapeTransform,                      // World transform of the shape
+		Density,                             // Reference to voxel density array
+		Strength,                            // Density modification amount
+		[this](int32 Index, float NewDensity) {
+			this->SetDensityByIndex(Index, NewDensity);
+		},                                   // SetDensityByIndex lambda
+		[this](const FIntVector& Coord) {
+			return this->CoordToIndex(Coord);
+		},                                   // CoordToIndex lambda
+		NumModified                          // OUT: Modified voxel count
+	);
+#else
 	for (int32 z = 0; z <= Size; ++z)
 		for (int32 y = 0; y <= Size; ++y)
 			for (int32 x = 0; x <= Size; ++x)
@@ -216,14 +633,14 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 				const FVector VoxelWorldPos = ChunkOrigin + FVector(x, y, z) * VoxelSize;
 	
 				// Shape 내부에 포함되는지 판정
-				const FVector LocalPoint = ShapeTransform.InverseTransformPosition(VoxelWorldPos);
+				const FVector LocalPoint = InverseTransform.TransformPosition(VoxelWorldPos);
 	
 				bool bInside = false;
 	
 				switch (ShapeData.Type)
 				{
 				case FShapeData::EType::Sphere:
-					bInside = LocalPoint.X * LocalPoint.X + LocalPoint.Y * LocalPoint.Y + LocalPoint.Z * LocalPoint.Z <= RadiusSquared;
+					bInside = LocalPoint.SizeSquared() <= RadiusSquared;
 					break;
 
 				case FShapeData::EType::Box:
@@ -250,8 +667,32 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 				}
 			}
 #endif
+#endif
 
 #ifdef FChunkData_Modify_Parallel
+#ifdef Recursive_Octree
+	NumModified += ModifyDensityRecursive_Parallel(
+		FIntVector(0, 0, 0), // Min
+		FIntVector(Size, Size, Size), // Max
+		Size, // ChunkSize
+		VoxelSize, // Voxel size (world unit per voxel)
+		ChunkOrigin, // Origin of this chunk in world space
+		ShapeData, // Shape information (Sphere/Box)
+		ShapeTransform, // World transform of the shape
+		ShapeTransform.Inverse(),
+		FMath::Square(ShapeData.Property.SphereRadius),
+		Density, // Reference to voxel density array
+		Strength, // Density modification amount
+		[this](int32 Index, float NewDensity)
+		{
+			this->SetDensityByIndex(Index, NewDensity);
+		}, // SetDensityByIndex lambda
+		[this](const FIntVector& Coord)
+		{
+			return this->CoordToIndex(Coord);
+		} // CoordToIndex lambda
+	);
+#else
 	float RadiusSquared = FMath::Square(ShapeData.Property.SphereRadius);
 
 	TArray<int32> NumModifiedThd;
@@ -315,6 +756,7 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 	{
 		NumModified += Num;
 	}
+#endif
 #endif
 
 #ifdef FChunkData_Modify_SIMD
@@ -592,7 +1034,7 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 		NumModified += Num;
 	}
 #endif
-	
+
 	return NumModified;
 }
 
@@ -603,6 +1045,7 @@ void FChunkData::SerializeToBytes(TArray<uint8>& OutBytes) const
 void FChunkData::DeserializeFromBytes(const TArray<uint8>& InBytes)
 {
 }
+
 TSet<uint8> FChunkData::CollectUsedMaterialTypes() const
 {
 	//나중에 캐싱 고려.
