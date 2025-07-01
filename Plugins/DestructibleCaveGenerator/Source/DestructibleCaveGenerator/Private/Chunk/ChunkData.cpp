@@ -65,51 +65,14 @@ void UChunkData::InitializeData(int32 InChunkSize)
 }
 //TODO
 //나중에 태스크로 분리 가능할듯.
-bool UChunkData::ModifyVoxelsSphere(const FVector& Center, float Radius, float VoxelSize, const FIntVector& ChunkCoord, float Strength)
-{
-	if (VoxelArray.Num() == 0)
-		return false;
-	const float RadiusSquared = FMath::Square(Radius);
-
-	// Chunk의 월드 원점 좌표 계산
-	const FVector ChunkOrigin = FVector(ChunkCoord) * (ChunkSize * VoxelSize);
-	bool bModified = false;
-
-	for (int32 z = 0; z <= ChunkSize; ++z)
-		for (int32 y = 0; y <= ChunkSize; ++y)
-			for (int32 x = 0; x <= ChunkSize; ++x)
-			{
-				FIntVector LocalCoord(x, y, z);
-				int32 Index = CoordToIndex(LocalCoord);
-				if (!VoxelArray.IsValidIndex(Index))
-					continue;
-
-				FVector VoxelWorldPos = ChunkOrigin + FVector(x, y, z) * VoxelSize;
-
-				float DistSquared = FVector::DistSquared(VoxelWorldPos, Center);
-				if (DistSquared > RadiusSquared)
-					continue;
-
-				//추후에 거리 기반 감쇠 적용?
-				//그냥 Strength로 하는 것에 비해 이점이 없어 보여 일단 적용X
-				const float OldDensity = VoxelArray[Index].Density;
-				const float NewDensity = FMath::Clamp(OldDensity + Strength, -1.0f, 1.0f);
-
- 				if (!FMath::IsNearlyEqual(OldDensity, NewDensity, KINDA_SMALL_NUMBER))
-				{
-					VoxelArray[Index].Density = NewDensity;
-					bModified = true;
-				}
-			}
-	return bModified;
-}
-bool UChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float VoxelSize, const FIntVector& ChunkCoord, float Strength)
+//혹은 Octree로 한번에
+int32 UChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float VoxelSize, const FIntVector& ChunkCoord, float Strength)
 {
 	if (!ShapeComponent || VoxelArray.Num() == 0)
 		return false;
 
 	const FVector ChunkOrigin = FVector(ChunkCoord) * (ChunkSize * VoxelSize);
-	bool bModified = false;
+	int32 NumModified = 0;
 
 	// Shape의 월드 Transform
 	const FTransform ShapeTransform = ShapeComponent->GetComponentTransform();
@@ -156,11 +119,11 @@ bool UChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Voxe
 				if (!FMath::IsNearlyEqual(OldDensity, NewDensity, KINDA_SMALL_NUMBER))
 				{
 					VoxelArray[Index].Density = NewDensity;
-					bModified = true;
+					++NumModified;
 				}
 			}
 
-	return bModified;
+	return NumModified;
 }
 
 void UChunkData::SerializeToBytes(TArray<uint8>& OutBytes) const

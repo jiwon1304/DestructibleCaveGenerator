@@ -18,6 +18,7 @@ UTerrainDestructComponent::UTerrainDestructComponent()
 	}
 	PrimaryComponentTick.bCanEverTick = true; // Tick 활성화
 	PrimaryComponentTick.bStartWithTickEnabled = true;
+	PrimaryComponentTick.TickInterval = 0.2f; // 0.2초마다 Tick (5 FPS)
 
 	bTickApplyEnabled = true;
 	// 기본 컴포넌트를 SphereComponent로 생성 (에디터에서 변경 가능)

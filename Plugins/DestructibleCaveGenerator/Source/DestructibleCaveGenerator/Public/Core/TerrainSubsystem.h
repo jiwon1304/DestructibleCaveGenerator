@@ -27,8 +27,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Terrain")
 	ATerrainManager* GetTerrainManager();
 
+	UFUNCTION(BlueprintCallable)
+	UGameplayStatsManager* GetStatsManager() const { return StatsManager; }
 private:
 	/** 지형을 제어하는 메인 매니저 */
 	UPROPERTY()
 	ATerrainManager* TerrainManager;
+	UPROPERTY()
+	UGameplayStatsManager* StatsManager;
 };

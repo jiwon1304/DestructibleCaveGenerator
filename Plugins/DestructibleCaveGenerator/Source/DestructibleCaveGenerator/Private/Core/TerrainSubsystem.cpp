@@ -5,10 +5,12 @@
 
 #include "EngineUtils.h"
 #include "Core/TerrainManager.h"
+#include "Stats/GameplayStatsManager.h"
 
 void UTerrainSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	StatsManager = NewObject<UGameplayStatsManager>(this);
 }
 
 void UTerrainSubsystem::Deinitialize()

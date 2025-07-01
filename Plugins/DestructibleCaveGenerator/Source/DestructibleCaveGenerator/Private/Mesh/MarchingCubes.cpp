@@ -40,18 +40,27 @@ void ConvertMeshShapeGeneratorToMeshData(const UE::Geometry::FMeshShapeGenerator
 	}
 
 	// 노멀은 직접 계산 (Generator.Normals는 사용 안 함)
+	
 	OutMeshData.Normals.SetNumZeroed(OutMeshData.Vertices.Num());
 	for (int32 i = 0; i < OutMeshData.Triangles.Num(); i += 3)
 	{
-		const FVector& V0 = OutMeshData.Vertices[OutMeshData.Triangles[i]];
-		const FVector& V1 = OutMeshData.Vertices[OutMeshData.Triangles[i + 1]];
-		const FVector& V2 = OutMeshData.Vertices[OutMeshData.Triangles[i + 2]];
-
+		const int32 I0 = OutMeshData.Triangles[i];
+		const int32 I1 = OutMeshData.Triangles[i + 1];
+		const int32 I2 = OutMeshData.Triangles[i + 2];
+		
+		const FVector& V0 = OutMeshData.Vertices[I0];
+		const FVector& V1 = OutMeshData.Vertices[I1];
+		const FVector& V2 = OutMeshData.Vertices[I2];
 		FVector Normal = FVector::CrossProduct(V2 - V0, V1 - V0).GetSafeNormal();
+
+		OutMeshData.Normals[I0] += Normal;
+		OutMeshData.Normals[I1] += Normal;
+		OutMeshData.Normals[I2] += Normal;
+		//FVector Normal = FVector::CrossProduct(V2 - V0, V1 - V0).GetUnsafeNormal();
 		//OutMeshData.Normals[OutMeshData.Triangles[i]] = OutMeshData.Normals[OutMeshData.Triangles[i+1]] = OutMeshData.Normals[OutMeshData.Triangles[i+2]] = Normal;
-		OutMeshData.Normals[OutMeshData.Triangles[i]] += Normal;
+		/*OutMeshData.Normals[OutMeshData.Triangles[i]] += Normal;
 		OutMeshData.Normals[OutMeshData.Triangles[i + 1]] += Normal;
-		OutMeshData.Normals[OutMeshData.Triangles[i + 2]] += Normal;
+		OutMeshData.Normals[OutMeshData.Triangles[i + 2]] += Normal;*/
 	}
 	for (FVector& N : OutMeshData.Normals)
 	{
