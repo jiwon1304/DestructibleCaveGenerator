@@ -29,6 +29,13 @@ public class DestructibleCaveGenerator : ModuleRules
 			{
 				"Core",
 				"ProceduralMeshComponent",
+				"CoreUObject",
+				"Engine",
+				"RHI",
+				"RenderCore",
+				"Renderer",
+				"TraceLog",
+				"PhysicsCore"
 				// ... add other public dependencies that you statically link with here ...
 			}
 			);
