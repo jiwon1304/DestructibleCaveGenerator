@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+// Copyright J2K2. All Rights Reserved.
 
 #pragma once
 constexpr int32 MarchingCubesTable[256][16] =

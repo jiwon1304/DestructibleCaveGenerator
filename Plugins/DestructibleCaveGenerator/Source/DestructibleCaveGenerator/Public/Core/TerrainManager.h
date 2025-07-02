@@ -1,12 +1,14 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+// Copyright J2K2. All Rights Reserved.
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Core/NoiseGenerator.h"
 #include "TerrainManager.generated.h"
 
 class ATerrainChunk;
+class UCavePreset;
 
 UCLASS(BlueprintType, Blueprintable)
 class DESTRUCTIBLECAVEGENERATOR_API ATerrainManager : public AActor
@@ -31,13 +33,76 @@ public:
 	//지형 런타임 변형
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	class UModifierManager* ModifierManager;
+	
+	// === 새로운 CavePreset 시스템 ===
+	
+	/** CavePreset 관리자 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cave System")
+	class UCavePresetManager* CavePresetManager;
+
+	// === 기본 프리셋 라이브러리 ===
+	
+	/** 기본 프리셋 클래스들 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cave System")
+	TMap<FName, TSubclassOf<class UCavePreset>> DefaultPresetClasses;
+
+	/** 시작 시 기본 프리셋들을 자동으로 로드할지 여부 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cave System")
+	bool bAutoLoadDefaultPresets = true;
+
 	// 참조 위치 (플레이어 위치)
 	FVector ReferenceLocation;
 
-	// 지형 수정-ModifierManager 사용으로 제거
-	//UFUNCTION(BlueprintCallable)
-	//void ModifyTerrain(const FVector& Location, float Radius, bool bAdditive = false);
+	// === Blueprint 인터페이스 ===
 	
+	/** CavePreset 설정 */
+	UFUNCTION(BlueprintCallable, Category = "Cave System")
+	void SetCavePreset(class UCavePreset* NewPreset, bool bBlendTransition = true);
+
+	/** 이름으로 CavePreset 설정 */
+	UFUNCTION(BlueprintCallable, Category = "Cave System")
+	void SetCavePresetByName(FName PresetName, bool bBlendTransition = true);
+
+	/** 현재 CavePreset 반환 */
+	UFUNCTION(BlueprintCallable, Category = "Cave System")
+	class UCavePreset* GetCurrentCavePreset() const;
+
+	/** 사용 가능한 CavePreset 목록 반환 */
+	UFUNCTION(BlueprintCallable, Category = "Cave System")
+	TArray<FName> GetAvailableCavePresets() const;
+
+	/** 노이즈 생성 모드 설정 */
+	UFUNCTION(BlueprintCallable, Category = "Cave System")
+	void SetNoiseGenerationMode(ENoiseGenerationMode Mode);
+
+	/** 노이즈 생성 모드 반환 */
+	UFUNCTION(BlueprintCallable, Category = "Cave System")
+	ENoiseGenerationMode GetNoiseGenerationMode() const;
+
+	// === 런타임 지형 갱신 ===
+	
+	/** 지형 새로고침 */
+	UFUNCTION(BlueprintCallable, Category = "Cave System")
+	void RefreshTerrain(bool bForceRegeneration = false);
+
+	/** 특정 범위 내 청크들 새로고침 */
+	UFUNCTION(BlueprintCallable, Category = "Cave System")
+	void RefreshChunksInRadius(const FVector& Center, float Radius);
+
+	/** 특정 영역 내 청크들 새로고침 */
+	UFUNCTION(BlueprintCallable, Category = "Cave System")
+	void RefreshChunksInBounds(const FBox& Bounds);
+
+	// === 프리셋 관리 ===
+	
+	/** CavePreset 추가 */
+	UFUNCTION(BlueprintCallable, Category = "Cave System")
+	void AddCavePreset(FName PresetName, class UCavePreset* Preset);
+
+	/** 클래스에서 CavePreset 생성 */
+	UFUNCTION(BlueprintCallable, Category = "Cave System")
+	class UCavePreset* CreateCavePresetFromClass(TSubclassOf<class UCavePreset> PresetClass);
+
 	// 거리 기반 LOD 업데이트
 	// 메시 생성 및 로드
 	UFUNCTION(BlueprintCallable)
@@ -48,17 +113,51 @@ public:
 	
 	UPROPERTY(EditAnywhere)
 	bool bDrawBounds = false;
+
+	// === 이벤트 ===
+	
+	/** 지형 새로고침 시 호출되는 이벤트 */
+	DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnTerrainRefreshed, const TArray<FIntVector>&, RefreshedChunks);
+	UPROPERTY(BlueprintAssignable)
+	FOnTerrainRefreshed OnTerrainRefreshed;
 	
 protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
 
 private:
-	// 디스크 저장/로드
+	// === 초기화 ===
+	
+	/** CavePreset 시스템 초기화 */
+	void InitializeCavePresetSystem();
+	
+	/** 기본 프리셋들 로드 */
+	void LoadDefaultPresets();
+
+	// === 이벤트 핸들러 ===
+	
+	/** CavePreset 변경 시 호출 */
+	UFUNCTION()
+	void OnCavePresetChanged(class UCavePreset* NewPreset);
+
+	// === 청크 재생성 관련 ===
+	
+	/** 재생성이 필요한 청크들 */
+	TSet<FIntVector> ChunksToRegenerate;
+	
+	/** 청크 재생성 처리 */
+	void ProcessChunkRegeneration();
+	
+	/** 청크들을 재생성 대상으로 마킹 */
+	void MarkChunksForRegeneration(const TArray<FIntVector>& ChunkCoords);
+
+	// === 기존 메서드들 ===
+	
+	/** 디스크 저장/로드 */
 	void SaveChunkToDisk(const FIntVector& ChunkCoord);
 	void LoadChunkFromDisk(const FIntVector& ChunkCoord);
-
-private:
+	
+	/** 디버그 드로잉 */
 	void DrawDebugBounds();
 public:
 	//UPROPERTY(EditDefaultsOnly)

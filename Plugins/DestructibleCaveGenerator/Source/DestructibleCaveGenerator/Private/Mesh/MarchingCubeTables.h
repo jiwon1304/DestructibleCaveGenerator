@@ -1,3 +1,5 @@
+// Copyright J2K2. All Rights Reserved.
+
 #pragma once
 
 const int32 UMarchingCubes::EdgeTable[256] ={

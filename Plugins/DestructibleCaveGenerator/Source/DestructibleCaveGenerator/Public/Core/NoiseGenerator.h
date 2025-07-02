@@ -1,3 +1,5 @@
+// Copyright J2K2. All Rights Reserved.
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -5,6 +7,14 @@
 #include "UObject/Object.h"
 #include "FastNoiseLite.h"
 #include "NoiseGenerator.generated.h"
+
+UENUM(BlueprintType)
+enum class ENoiseGenerationMode : uint8
+{
+    Legacy      UMETA(DisplayName = "Legacy FNoiseSettings"),
+    CavePresets UMETA(DisplayName = "CavePreset DensityFunction"),
+    Hybrid      UMETA(DisplayName = "Hybrid Blending")
+};
 
 UENUM(BlueprintType)
 enum class ENoiseType : uint8
@@ -123,6 +133,7 @@ struct FNoiseSettings
 };
 
 struct FChunkData;
+class UNoiseRouter;
 
 UCLASS(BlueprintType)
 class UNoiseGenerator : public UObject
@@ -133,6 +144,41 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
     FNoiseSettings Settings;
 
+    // NoiseRouter 참조 (DensityFunction 시스템 사용 시)
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
+    class UNoiseRouter* NoiseRouter = nullptr;
+
+    // === 새로운 CavePreset 시스템 ===
+    
+    /** CavePreset 관리자 참조 */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cave System")
+    class UCavePresetManager* CavePresetManager = nullptr;
+
+    /** 노이즈 생성 모드 */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cave System")
+    ENoiseGenerationMode GenerationMode = ENoiseGenerationMode::CavePresets;
+
+    /** 하이브리드 모드에서의 블렌딩 비율 (0.0 = Legacy, 1.0 = CavePreset) */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cave System",
+              meta=(EditCondition="GenerationMode==ENoiseGenerationMode::Hybrid", ClampMin="0.0", ClampMax="1.0"))
+    float HybridBlendRatio = 0.5f;
+
+    // === Blueprint 인터페이스 ===
+    
+    /** 노이즈 생성 모드 설정 */
+    UFUNCTION(BlueprintCallable, Category="Cave System")
+    void SetGenerationMode(ENoiseGenerationMode NewMode);
+
+    /** CavePresetManager 설정 */
+    UFUNCTION(BlueprintCallable, Category="Cave System")
+    void SetCavePresetManager(UCavePresetManager* Manager);
+
+    /** 하이브리드 블렌딩 비율 설정 */
+    UFUNCTION(BlueprintCallable, Category="Cave System")
+    void SetHybridBlendRatio(float Ratio);
+
+    // === 기존 메서드 (개선됨) ===
+    
     void FillChunkData(FChunkData& ChunkData, const FIntVector& ChunkCoord) const;
 
     UFUNCTION(BlueprintCallable, Category="Noise")
@@ -142,9 +188,25 @@ public:
     float Generate2DNoise(const FVector2D& Position) const;
 
 private:
-    // 내부 FastNoiseLite 인스턴스 (DomainWarp/Noise용 각각 별도)
+    // === 생성 모드별 구현 ===
+    
+    /** Legacy FNoiseSettings 방식으로 청크 데이터 채우기 */
+    void FillChunkDataLegacy(FChunkData& ChunkData, const FIntVector& ChunkCoord) const;
+    
+    /** CavePreset DensityFunction 방식으로 청크 데이터 채우기 */
+    void FillChunkDataCavePresets(FChunkData& ChunkData, const FIntVector& ChunkCoord) const;
+    
+    /** Hybrid 방식으로 청크 데이터 채우기 */
+    void FillChunkDataHybrid(FChunkData& ChunkData, const FIntVector& ChunkCoord) const;
+
+    // === FastNoiseLite 인스턴스들 ===
+    
+    /** 메인 노이즈용 FastNoiseLite 인스턴스 */
     mutable FastNoiseLite FNLNoise;
+    
+    /** DomainWarp용 FastNoiseLite 인스턴스 */
     mutable FastNoiseLite FNLDomainWarp;
 
+    /** FastNoiseLite 설정 */
     void SetupFNL(FastNoiseLite& FNL, const FNoiseSettings& InSettings, bool bWarp = false) const;
 };

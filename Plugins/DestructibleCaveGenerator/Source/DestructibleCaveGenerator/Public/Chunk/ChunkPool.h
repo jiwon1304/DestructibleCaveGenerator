@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+// Copyright J2K2. All Rights Reserved.
 
 #pragma once
 
@@ -27,6 +27,8 @@ class DESTRUCTIBLECAVEGENERATOR_API UChunkPool : public UObject
 
 public:
 	UChunkPool();
+
+	const TArray<ATerrainChunk*>& GetRentedChunks() const { return RentedChunks; }
 
 	void Initialize(int32 InitialSize, int32 InMaxSize, int32 InStepSize, TSubclassOf<ATerrainChunk> InChunkClass);
 	void RequestResize(int32 NewSize);

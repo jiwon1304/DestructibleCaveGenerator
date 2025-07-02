@@ -24,6 +24,7 @@ Saved/
 .vscode/
 .idea/
 .ionide/
+.gemini/
 
 # Xcode 관련 파일
 *.xcodeproj/
@@ -47,3 +48,4 @@ p4config.txt
 .gitignore
 .git/
 *.log
+*.md

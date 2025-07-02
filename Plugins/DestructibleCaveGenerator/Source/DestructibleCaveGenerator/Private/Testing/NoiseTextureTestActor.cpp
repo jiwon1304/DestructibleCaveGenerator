@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+// Copyright J2K2. All Rights Reserved.
 
 #include "Testing/NoiseTextureTestActor.h"
 #include "Engine/Engine.h"
