@@ -386,11 +386,14 @@ void UChunkManager::UpdateChunksBlockingParallel(const FVector& ReferenceLocatio
     });
 
 
+    PROFILE_BEGIN("Parallel-GenMesh")
     for (ATerrainChunk* Chunk : ChunksToGenerateMesh)
     {
+        PROFILE_SCOPE_TIME("Genmesh-SingleTime")
         Chunk->GenerateMesh();
         Chunk->SetActorRelativeScale3D(FVector(VoxelSize,VoxelSize,VoxelSize));
     }
+    PROFILE_END("Parallel-GenMesh")
 }
 
 void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
@@ -401,6 +404,7 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
     uint32 NumTaskDone = 0;
     TArray<UE::Tasks::TTask<ATerrainChunk*>> CompletedTasks;
 
+    PROFILE_BEGIN("UpdateChunksTask-GetResult")
     // 분리된 처리 루프: IsCompleted 된 것만 추출
     while (!PrepareMeshTasks.IsEmpty())
     {
@@ -417,6 +421,8 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
             break;
     }
 
+    PROFILE_END("UpdateChunksTask-GetResult")
+    PROFILE_BEGIN("UpdateChunksTask-GenerateMesh")
     // 안전하게 GetResult (확실히 Completed된 상태)
     for (UE::Tasks::TTask<ATerrainChunk*>& Task : CompletedTasks)
     {
@@ -426,7 +432,9 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
             ChunkDone->SetActorRelativeScale3D(FVector(VoxelSize, VoxelSize, VoxelSize));
         }
     }
+    PROFILE_END("UpdateChunksTask-GenerateMesh")
     
+    PROFILE_BEGIN("UpdateChunksTask-GetRequiredChunks")
     // 1. 기준 좌표
     TArray<FIntVector> RequiredChunks = GetRequiredChunks(ReferenceLocation, true);
 
@@ -434,11 +442,11 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
     LoadAndUnloadChunks(RequiredChunks, NoiseGenerator, ChunksToGenerateMesh);
 
     const uint32 NumChunksToGenerateMesh = ChunksToGenerateMesh.Num();
-    if (NumChunksToGenerateMesh == 0)
+    /*if (NumChunksToGenerateMesh == 0)
     {
         PROFILE_END("UpdateChunksTask")
         return;
-    }
+    }*/
 
     // TTask 기반 비동기 메시 준비
     TArray<TUniquePtr<UE::Tasks::TTask<void>>> Tasks;
@@ -461,6 +469,7 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
                 });
         PrepareMeshTasks.Enqueue(MoveTemp(Task));
     }
+    PROFILE_END("UpdateChunksTask-GetRequiredChunks")
     PROFILE_END("UpdateChunksTask")
 }
 

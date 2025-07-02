@@ -20,10 +20,13 @@
 	const double __StartTime = FPlatformTime::Seconds(); \
 	ON_SCOPE_EXIT \
 		{ \
+			/* FString이 char* 와 TCHAR* 를 모두 받아 자동 변환해줍니다. */ \
+			const FString __LabelAsFString = (LabelStr); \
 			const double __EndTime = FPlatformTime::Seconds(); \
 			const double __Elapsed = (__EndTime - __StartTime); \
 			const double __Ms = __Elapsed * 1000.0; \
-			UE_LOG(LogTemp, Log, TEXT("%s: %.2f ms"), LabelStr, __Ms); \
+			/* FString의 TCHAR* 변환 연산자(*)를 사용해 UE_LOG에 전달합니다. */ \
+			UE_LOG(LogTemp, Log, TEXT("%s: %.2f ms"), *__LabelAsFString, __Ms); \
 		};
 /*
 #define PROFILE_BEGIN(Label) \
