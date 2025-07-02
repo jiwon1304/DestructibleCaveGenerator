@@ -2,6 +2,8 @@
 
 
 #include "Chunk/TerrainChunk.h"
+
+#include "MaterialDomain.h"
 #include "ProceduralMeshComponent.h"
 #include "ProfileTimerSubsystem.h"
 #include "Chunk/ChunkData.h"
@@ -49,8 +51,9 @@ void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord, UMarchingCub
 
 void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
 {
+	FScopeLock Lock(&MeshDataLock); // 이 함수 전체를 Lock
 	if (!MarchingCubesGenerator) return;
-	
+	bIsPreparing=true;
 	CurrentLOD = LODLevel;
 
 
@@ -67,7 +70,6 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
 			return;
 		}
 	}
-	
 
 	// 마칭 큐브를 사용해서 메시를 생성
 	FMultiMeshData MeshData;
@@ -88,6 +90,7 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
 	Marcher->Reset();
 
 	LODMeshCache.Add(LODLevel, MeshData);
+	bIsPreparing=false;
 }
 
 // void ATerrainChunk::ModifyVoxels(const FVector& LocalPosition, float Radius, bool bAdditive)
@@ -103,12 +106,17 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
 
 void ATerrainChunk::GenerateMesh()
 {
-	if (!ProceduralMesh)
+    FScopeLock Lock(&MeshDataLock);
+	if (!IsValid(this)|| !ProceduralMesh)
 		return;
-
 	ProceduralMesh->ClearAllMeshSections(); // 기존 메시 제거
-
-	const FMultiMeshData& MultiMeshData = LODMeshCache[CurrentLOD];
+	const FMultiMeshData* MultiMeshDataPtr = LODMeshCache.Find(CurrentLOD);
+	if (!MultiMeshDataPtr)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("LODMeshCache does not contain LOD level %d for chunk %s"), CurrentLOD, *GetName());
+		return;
+	}
+	const FMultiMeshData& MultiMeshData = *MultiMeshDataPtr;
 
 	int32 SectionIndex = 0;
 	for (const auto& Pair : MultiMeshData.MaterialMeshMap)
@@ -125,6 +133,14 @@ void ATerrainChunk::GenerateMesh()
 		ProceduralMesh->SetMaterial(SectionIndex, GetMaterial(MaterialType));
 		++SectionIndex;
 	}
+	return;
+}
+
+void ATerrainChunk::ClearMesh() const
+{
+	ProceduralMesh->bUseAsyncCooking=false;
+	ProceduralMesh->ClearAllMeshSections(); // 기존 메시 제거
+	ProceduralMesh->bUseAsyncCooking=true;
 }
 
 void ATerrainChunk::SetActive(bool bActive)
@@ -167,5 +183,25 @@ UMaterialInterface* ATerrainChunk::GetMaterial(uint8 MaterialType) const
 	if (Manager.IsValid())
 		return Manager->GetMaterial(MaterialType);
 	UE_LOG(LogChunk,Error,TEXT("TerrainChunk::Tick : Material type %d not found"),MaterialType);
-	return nullptr;
+	return UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface);
+}
+int32 ATerrainChunk::GetVerticesNum(int32 LODLevel) const
+{
+	const FMultiMeshData* MeshDataPtr = LODMeshCache.Find(LODLevel);
+	if (!MeshDataPtr)
+		return 0;
+
+	int32 VerticesNum = 0;
+	for (const TPair<unsigned char,FMeshData>& i : MeshDataPtr->MaterialMeshMap)
+	{
+		VerticesNum += i.Value.Vertices.Num();
+	}
+	return VerticesNum;
+	
+	/*int32 VerticesNum = 0;
+	for (FMeshData& MeshData : LODMeshCache[LODLevel])
+	{
+		VerticesNum += MeshData.Vertices.Num();
+	}
+	return VerticesNum;*/
 }

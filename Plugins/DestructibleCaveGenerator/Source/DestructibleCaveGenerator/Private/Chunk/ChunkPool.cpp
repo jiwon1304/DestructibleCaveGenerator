@@ -69,7 +69,7 @@ void UChunkPool::TickResize()
         ResizeState = EChunkPoolResizeState::None;
     }
 
-    UE_LOG(LogChunk, Warning, TEXT("Resized to %d"), CurrentPoolSize)
+    //UE_LOG(LogChunk, Warning, TEXT("Resized to %d"), CurrentPoolSize)
 }
 
 ATerrainChunk* UChunkPool::RentChunk()

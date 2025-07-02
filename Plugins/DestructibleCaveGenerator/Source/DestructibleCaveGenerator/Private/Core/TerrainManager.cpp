@@ -14,6 +14,7 @@
 #include "Core/Noise/CavePreset_Spaghetti.h"
 #include "Core/Noise/CavePreset_Noodle.h"
 #include "Core/Noise/CavePreset_Pillar.h"
+#include "Core/Scheduler/ChunkScheduler.h"
 #include "Mesh/LODCalculator.h"
 
 // Sets default values
@@ -65,6 +66,10 @@ void ATerrainManager::Tick(float DeltaTime)
 		{
 			ReferenceLocation = PlayerPawn->GetActorLocation();
 		}
+		const FVector CamLoc = PlayerController->PlayerCameraManager->GetCameraLocation();
+		const FVector CamForward = PlayerController->PlayerCameraManager->GetActorForwardVector();
+		//ChunkManager->ChunkScheduler->UpdateCameraInfo(CamLoc, CamForward);
+		ChunkManager->ChunkScheduler->UpdateCameraViewProjection(GetWorld());
 	}
 	
 	// CavePresetManager 블렌딩 업데이트

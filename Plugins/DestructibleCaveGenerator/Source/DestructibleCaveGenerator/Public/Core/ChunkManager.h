@@ -10,6 +10,7 @@
 #include "Mesh/MarchingCubes.h"
 #include "ChunkManager.generated.h"
 
+class UChunkScheduler;
 DECLARE_LOG_CATEGORY_EXTERN(LogChunk, Warning, All);
 
 class UMarchingCubes;
@@ -26,7 +27,9 @@ enum class EChunkLoadMode : uint8
 	// 청크 로드까지 대기. 멀티쓰레딩 이용
 	BlockingParallel,   
 	// 비동기로 로드. FTask 이용 
-	Task,				
+	Task,
+	//스케줄링 후 태스크와 대기 적절히 사용
+	ScheduledTask,
 	// 비동기로 로드. FRunnable 이용
 	Runnable,			
 	// 청크 로드까지 대기. GPU 이용
@@ -49,6 +52,7 @@ class DESTRUCTIBLECAVEGENERATOR_API UChunkManager : public UObject
 private:
 	UPROPERTY()
     ATerrainManager* OwnerManager = nullptr;
+
 public:
 	UChunkManager();
 
@@ -59,7 +63,11 @@ public:
 	bool GetChunkData(const FIntVector& ChunkCoord, FChunkData& OutChunkData);
 	
 	void MarkAsRebuildNeeded(const FIntVector& ChunkCoord);
+
+	
 public:
+	UPROPERTY()
+	UChunkScheduler* ChunkScheduler = nullptr;
 	/**
 	 * 청크 풀
 	 */
@@ -176,7 +184,7 @@ private:
 	// 청크를 풀로 반납합니다.
 	UFUNCTION(BlueprintCallable)
 	void UnloadChunk(const FIntVector& ChunkCoord);
-	
+public:
 	// 청크 좌표 변환
 	UFUNCTION(BlueprintPure)
 	FIntVector WorldToChunkCoord(const FVector& WorldLocation) const;
@@ -217,6 +225,7 @@ private:
 	void UpdateChunksBlockingSerial(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
 	void UpdateChunksBlockingParallel(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
 	void UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
+	void UpdateChunksScheduled(const FVector& ReferenceLocation,UNoiseGenerator*NoiseGenerator);
 	// void UpdateChunksBlockingRunnable(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
 	// void UpdateChunksBlockingGPUBlocking(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
 	// void UpdateChunksBlockingGPUTask(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
@@ -226,4 +235,6 @@ private:
 	TArray<FIntVector> GetRequiredChunks(const FVector& ReferenceLocation, bool SortByDistance = false) const;
 	void LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, UNoiseGenerator* Generator,
 		TArray<ATerrainChunk*>& ChunksToPrepareMesh);
+	void LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, UNoiseGenerator* Generator,
+		TArray<ATerrainChunk*>& ChunksToGenerateMesh,TArray<ATerrainChunk*>& ChunksToUpdateMesh);
 };

@@ -54,6 +54,10 @@ public:
 	FVector ReferenceLocation;
 
 	// === Blueprint 인터페이스 ===
+	//나중에 다른 정보나 배열로 바꿀 수 있음
+	//Chunk 등에서 카메라 기반으로 처리할 때 사용
+	UPROPERTY()
+	APlayerCameraManager* CachedCameraManager;
 	
 	/** CavePreset 설정 */
 	UFUNCTION(BlueprintCallable, Category = "Cave System")

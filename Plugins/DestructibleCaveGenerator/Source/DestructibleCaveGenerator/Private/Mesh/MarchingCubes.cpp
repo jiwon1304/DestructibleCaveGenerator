@@ -175,7 +175,7 @@ void UMarchingCubes::GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
                                      int32 LODLevel,
                                      FMultiMeshData& OutMultiMesh)
 {
-	PROFILE_SCOPE_TIME("GenerateMeshCPU")
+	//PROFILE_SCOPE_TIME("GenerateMeshCPU")
 	const int32 ChunkSize = ChunkData.GetChunkSize();
 
 	//Marcher.Clear(); // 반드시 클리어

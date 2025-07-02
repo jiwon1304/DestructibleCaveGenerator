@@ -55,7 +55,7 @@ public:
 	* 현재 LOD를 기준으로 생성합니다.
 	*/
 	void GenerateMesh();
-
+	void ClearMesh() const;
 	// 청크 활성화/비활성화
 	UFUNCTION(BlueprintCallable)
 	void SetActive(bool bActive);
@@ -72,6 +72,8 @@ public:
 	
 	UPROPERTY()
 	bool bNeedsRebuild = false;
+	UPROPERTY()
+	bool bIsPreparing = false;
 	
 	void MarkRebuildNeeded();
 
@@ -88,6 +90,7 @@ public:
 	// MaterialType에 대응하는 머티리얼 반환
 	UMaterialInterface* GetMaterial(uint8 MaterialType) const;
 
+	int32 GetVerticesNum(int32 LODLevel=0) const;
 protected:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
@@ -106,4 +109,6 @@ private:
 
 	UPROPERTY(EditAnywhere)
 	bool bActiveInGame = false;
+	FCriticalSection MeshDataLock;
+
 };

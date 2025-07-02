@@ -6,6 +6,7 @@
 
 #include "ProfileTimerSubsystem.h"
 #include "Chunk/ChunkPool.h"
+#include "Core/Scheduler/ChunkScheduler.h"
 
 DEFINE_LOG_CATEGORY(LogChunk)
 
@@ -16,6 +17,9 @@ UChunkManager::UChunkManager()
 void UChunkManager::Initialize(ATerrainManager* InManager)
 {
     OwnerManager = InManager;
+    
+    ChunkScheduler = NewObject<UChunkScheduler>(this);
+    ChunkScheduler->SetChunkManager(this);
     // 멤버 초기화
     ChunkPool = NewObject<UChunkPool>(this);
     MarchingCubes = NewObject<UMarchingCubes>(this);
@@ -307,7 +311,9 @@ void UChunkManager::UpdateChunks(const FVector& ReferenceLocation, UNoiseGenerat
     case EChunkLoadMode::Task:
         UpdateChunksTask(ReferenceLocation, NoiseGenerator);
         break;
-    
+    case EChunkLoadMode::ScheduledTask:
+        UpdateChunksScheduled(ReferenceLocation, NoiseGenerator);
+        break;
     // case EChunkLoadMode::Runnable:
     //     UpdateChunksBlockingRunnable(ReferenceLocation, NoiseGenerator);
     //     break;
@@ -472,6 +478,18 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
     PROFILE_END("UpdateChunksTask")
 }
 
+void UChunkManager::UpdateChunksScheduled(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
+{
+    TArray<FIntVector> RequiredChunks = GetRequiredChunks(ReferenceLocation, true);
+
+    TArray<ATerrainChunk*> ChunksToGenerateMesh;
+    TArray<ATerrainChunk*> ChunksToUpdateMesh;
+    LoadAndUnloadChunks(RequiredChunks, NoiseGenerator, ChunksToGenerateMesh,ChunksToUpdateMesh);
+    ChunkScheduler->PrepareNewChunks(ChunksToGenerateMesh,ReferenceLocation);
+    ChunkScheduler->PrepareExistingChunks(ChunksToUpdateMesh,ReferenceLocation);
+    ChunkScheduler->ProcessGenQueue();
+}
+
 TArray<FIntVector> UChunkManager::GetRequiredChunks(const FVector& ReferenceLocation, bool SortByDistance) const
 {
     // 1. 현재 기준 좌표
@@ -558,7 +576,42 @@ void UChunkManager::LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, 
         }
     }
 }
+void UChunkManager::LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, UNoiseGenerator* Generator,
+    TArray<ATerrainChunk*>& ChunksToGenerateMesh,TArray<ATerrainChunk*>& ChunksToUpdateMesh)
+{
+    //이미 존재하는 청크 중 필요 없는 것 제거
+    TArray<FIntVector> ActiveChunkCoords;
+    ActiveChunks.GetKeys(ActiveChunkCoords);
+    for (const FIntVector& Coord : ActiveChunkCoords)
+    {
+        if (!ChunksToLoad.Contains(Coord))
+        {
+            UnloadChunk(Coord);
+        }
+    }
 
+    //ChunksToPrepareMesh.Reserve(ChunksToLoad.Num());
+    
+    // 필요한데 없는 청크는 생성
+    for (const FIntVector& Coord : ChunksToLoad)
+    {
+        if (!ActiveChunks.Contains(Coord))
+        {
+            if (ATerrainChunk* NewChunk = LoadChunk(Coord, Generator))
+            {
+                ChunksToGenerateMesh.Add(NewChunk);
+            }
+        }
+        else
+        {
+            ATerrainChunk* Chunk = ActiveChunks[Coord];
+            if (Chunk->bNeedsRebuild)
+            {
+                ChunksToUpdateMesh.Add(Chunk); // 기존 청크도 포함
+            }
+        }
+    }
+}
 
 void UChunkManager::DrawDebugBounds(UWorld* World, FColor Color, float Duration, float Thickness)
 {
