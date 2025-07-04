@@ -171,11 +171,10 @@ void ConvertMeshShapeGeneratorToMultiMeshData(
 		OutMultiMeshData.MaterialMeshMap.Add(MatType, MoveTemp(MeshData));
 	}
 }
-#define SUBMESH_SINGLE 1
+//#define SUBMESH_SINGLE 1
 void UMarchingCubes::GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
                                      const FChunkData& ChunkData,
                                      int32 LODLevel,
-                                     const FVector& ChunkWorldOrigin, // 추가됨
                                      FMultiMeshData& OutMultiMesh)
 {
 	//PROFILE_SCOPE_TIME("GenerateMeshCPU")
@@ -229,7 +228,7 @@ void UMarchingCubes::GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
 		Marcher.Generate();
 
 		FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MaterialType);
-		ConvertMeshShapeGeneratorToMeshData(Marcher,ChunkWorldOrigin, OutMesh);
+		ConvertMeshShapeGeneratorToMeshData(Marcher,/*ChunkWorldOrigin*/FVector::Zero(), OutMesh);
 		Marcher.Reset();
 	}
 #endif

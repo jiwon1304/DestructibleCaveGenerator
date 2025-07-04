@@ -469,8 +469,8 @@ bool UChunkScheduler::IsInViewFrustum(UTerrainChunk* Chunk) const
 	//저거 곱한걸 미리 가지고 있게 할까?
 	//Chunk->GetActorBounds(false, Origin, BoxExtent);
 
-	FVector Origin =Chunk->GetWorldOrigin();
-	FVector Extent =FVector(Chunk->ChunkSize*Chunk->VoxelSize);
+	FVector Origin =ChunkManager->ChunkToWorldLocation(Chunk->ChunkCoordinate);
+	FVector Extent =FVector(ChunkManager->ChunkSize*ChunkManager->VoxelSize);
 	// 엔진의 최적화된 교차 검사 함수 사용
 	return ViewFrustum.IntersectBox(Origin, Extent);
 }

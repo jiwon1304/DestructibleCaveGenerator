@@ -33,20 +33,12 @@ public:
 	// 청크 좌표
 	UPROPERTY(BlueprintReadOnly)
 	FIntVector ChunkCoordinate;
-	//청크 크기/위치 계산하려면 필요
-	//다른 좋은 방법 있으면 추가
-	int32 ChunkSize;
-	float VoxelSize;
-	FORCEINLINE FVector GetWorldOrigin() const
-	{
-		return FVector(ChunkCoordinate) * ChunkSize * VoxelSize;
-	}
 	// 현재 LOD 레벨
 	UPROPERTY(BlueprintReadOnly)
 	int32 CurrentLOD = 0;
 
 	// 청크 초기화
-	void InitializeChunk(const FIntVector& InChunkCoord,const int32& InChunkSize,const float& InVoxelSize,UMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager);
+	void InitializeChunk(const FIntVector& InChunkCoord,UMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager);
 
 	/**
 	 * 메시에 이용될 데이터 (버텍스, 인덱스 등)을 생성합니다.

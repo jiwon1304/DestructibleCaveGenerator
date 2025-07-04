@@ -30,6 +30,9 @@ ATerrainManager::ATerrainManager()
 	ModifierManager = CreateDefaultSubobject<UModifierManager>(TEXT("ModifierManager"));
 	CavePresetManager = CreateDefaultSubobject<UCavePresetManager>(TEXT("CavePresetManager"));
 
+	//Procedural 부착용
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+
 	/*TerrainMeshComponent = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TerrainMeshComponent"));
 	SetRootComponent(TerrainMeshComponent);
 	// 최적화 옵션 (선택)

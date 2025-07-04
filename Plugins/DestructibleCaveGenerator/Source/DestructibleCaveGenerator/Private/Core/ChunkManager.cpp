@@ -18,7 +18,7 @@ UChunkManager::UChunkManager()
 void UChunkManager::Initialize(ATerrainManager* InManager)
 {
 	OwnerManager = InManager;
-
+	//OwnerManager->GetRootComponent()->SetWorldScale3D(FVector(VoxelSize));
 	ChunkScheduler = NewObject<UChunkScheduler>(this);
 	ChunkScheduler->SetChunkManager(this);
 	// 멤버 초기화
@@ -80,7 +80,7 @@ UTerrainChunk* UChunkManager::LoadChunk(const FIntVector& ChunkCoord, const UNoi
 			ChunkDataMap.Add(ChunkCoord, OutChunkData);
 		}
 
-		ChunkActor->InitializeChunk(ChunkCoord, ChunkSize,VoxelSize,MarchingCubes, OwnerManager);
+		ChunkActor->InitializeChunk(ChunkCoord,MarchingCubes, OwnerManager);
 
 		// LOD, 상태 등 초기화 (필요하다면)
 		ChunkActor->CurrentLOD = 0;
@@ -278,8 +278,8 @@ TArray<UTerrainChunk*> UChunkManager::GetChunksInRadius(const FVector& Center, f
 		UTerrainChunk* Chunk = Pair.Value;
 		if (!Chunk) continue;
 
-		FVector Origin =Chunk->GetWorldOrigin();
-		FVector Extent =FVector(Chunk->ChunkSize*Chunk->VoxelSize);
+		FVector Origin =ChunkToWorldLocation(Chunk->ChunkCoordinate);
+		FVector Extent =FVector(ChunkSize*VoxelSize);
 
 		FBox ChunkBox(Origin - Extent, Origin + Extent);
 		//일단 AABB끼리 검사. 나중에 Sphere-Box 비교 찾으면 바꾸면 될듯
@@ -307,8 +307,8 @@ TArray<UTerrainChunk*> UChunkManager::GetChunksInBox(const FBox& Box)
 		if (!Chunk) continue;
 
 		//Chunk->GetActorBounds(false, Origin, Extent);
-		FVector Origin =Chunk->GetWorldOrigin();
-		FVector Extent =FVector(Chunk->ChunkSize*Chunk->VoxelSize);
+		FVector Origin =ChunkToWorldLocation(Chunk->ChunkCoordinate);
+		FVector Extent =FVector(ChunkSize*VoxelSize);
 		FBox ChunkBox(Origin - Extent, Origin + Extent);
 
 		// 두 AABB가 겹치는지 검사
@@ -679,6 +679,7 @@ UProceduralMeshComponent* UChunkManager::CreateOrGetMeshComponent(const FIntVect
 	UProceduralMeshComponent* NewMesh = NewObject<UProceduralMeshComponent>(OwnerManager);
 	NewMesh->RegisterComponent();
 	NewMesh->AttachToComponent(OwnerManager->GetRootComponent(), FAttachmentTransformRules::KeepRelativeTransform);
+	NewMesh->SetRelativeLocation(ChunkToWorldLocation(ChunkCoord));
 	NewMesh->SetWorldScale3D(FVector(VoxelSize));
 
 	// 최적화 옵션 (선택)

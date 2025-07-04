@@ -30,14 +30,12 @@ void UTerrainChunk::SetActive(bool bActive)
 	SetActorTickEnabled(bActive);*/
 }
 
-void UTerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,const int32& InChunkSize,const float& InVoxelSize,  UMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager)
+void UTerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  UMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager)
 {
 	ChunkCoordinate = InChunkCoord;
 	MarchingCubesGenerator = InMarchingCubesGenerator;
 	Manager = InManager;
 
-	ChunkSize=InChunkSize;
-	VoxelSize=InVoxelSize;
 	/*// 최적화 옵션 (선택)
 	ProceduralMesh->SetCastShadow(false);
 
@@ -86,7 +84,7 @@ void UTerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
 	//2. 공유데이터 여부 확인
 	Marcher->Reset();
 	//임시로 이렇게 하고 바꿔야함
-	UMarchingCubes::GenerateMeshCPU(*Marcher, ChunkData, LODLevel,FVector(ChunkCoordinate*ChunkData.GetChunkSize()),MeshData);
+	UMarchingCubes::GenerateMeshCPU(*Marcher, ChunkData, LODLevel,MeshData);
 	Marcher->Reset();
 	Lock.Unlock();
 	LODMeshCache.Add(LODLevel, MeshData);
