@@ -80,6 +80,7 @@ public:
 	static void GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
 		const FChunkData& ChunkData,
 		int32 LODLevel,
+		const FVector& ChunkWorldOrigin,
 		FMultiMeshData& OutMultiMesh);
 private:
 	// 마칭 큐브 테이블

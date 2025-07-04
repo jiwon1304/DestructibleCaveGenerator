@@ -28,7 +28,7 @@ void UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Stren
 	const FBoxSphereBounds Bounds = ShapeComponent->CalcBounds(ShapeComponent->GetComponentTransform());
 	FBox ShapeBox = Bounds.GetBox() + ShapeComponent->GetComponentLocation(); // FBox로 변환
 	// 2. 해당 범위에 영향을 받는 Chunk 목록 가져오기
-	TArray<ATerrainChunk*> AffectedChunks = ChunkManager->GetChunksInBox(ShapeBox);
+	TArray<UTerrainChunk*> AffectedChunks = ChunkManager->GetChunksInBox(ShapeBox);
 	if (AffectedChunks.Num() == 0)
 		return;
 
@@ -39,7 +39,7 @@ void UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Stren
 	ParallelFor(AffectedChunks.Num(), [&](int32 Index)
 	{
 		int32 LocalCount = 0;
-		ATerrainChunk* Chunk = AffectedChunks[Index];
+		UTerrainChunk* Chunk = AffectedChunks[Index];
 		if (!Chunk)
 			return;
 	

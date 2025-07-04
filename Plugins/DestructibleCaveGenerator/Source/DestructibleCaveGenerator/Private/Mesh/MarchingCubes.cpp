@@ -19,14 +19,16 @@ UMarchingCubes::~UMarchingCubes()
 {
 }
 
-void ConvertMeshShapeGeneratorToMeshData(const UE::Geometry::FMeshShapeGenerator& Generator, FMeshData& OutMeshData)
+void ConvertMeshShapeGeneratorToMeshData(const UE::Geometry::FMeshShapeGenerator& Generator,
+									 const FVector& ChunkWorldOrigin,
+									FMeshData& OutMeshData)
 {
 	// 정점 변환
 	const TArray<FVector3d>& InVertices = Generator.Vertices;
 	OutMeshData.Vertices.Reset(InVertices.Num());
 	for (const FVector3d& V : InVertices)
 	{
-		OutMeshData.Vertices.Add(FVector(V.X, V.Y, V.Z));
+		OutMeshData.Vertices.Add(FVector(V.X, V.Y, V.Z)+ChunkWorldOrigin);
 	}
 
 	// 삼각형 인덱스 복사
@@ -173,6 +175,7 @@ void ConvertMeshShapeGeneratorToMultiMeshData(
 void UMarchingCubes::GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
                                      const FChunkData& ChunkData,
                                      int32 LODLevel,
+                                     const FVector& ChunkWorldOrigin, // 추가됨
                                      FMultiMeshData& OutMultiMesh)
 {
 	//PROFILE_SCOPE_TIME("GenerateMeshCPU")
@@ -183,6 +186,9 @@ void UMarchingCubes::GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
 	// 0~ChunkSize 범위로 정규화된 공간
 	FVector WorldMin = FVector::ZeroVector;
 	FVector WorldMax = FVector(ChunkSize-1);
+	
+	/*FVector WorldMin = ChunkWorldOrigin;
+	FVector WorldMax = ChunkWorldOrigin+FVector(ChunkSize)*VoxelSize;*/
 	
 	Marcher.Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
 	Marcher.CubeSize = 1.0;
@@ -223,7 +229,7 @@ void UMarchingCubes::GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
 		Marcher.Generate();
 
 		FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MaterialType);
-		ConvertMeshShapeGeneratorToMeshData(Marcher, OutMesh);
+		ConvertMeshShapeGeneratorToMeshData(Marcher,ChunkWorldOrigin, OutMesh);
 		Marcher.Reset();
 	}
 #endif

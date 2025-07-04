@@ -33,6 +33,7 @@ public:
 	//지형 런타임 변형
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	class UModifierManager* ModifierManager;
+public:
 	
 	// === 새로운 CavePreset 시스템 ===
 	

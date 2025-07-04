@@ -16,16 +16,16 @@ class UMarchingCubes;
  * 메시는 ProceduralMesh, 데이터는 ChunkData에 들어 있습니다.
  */
 UCLASS(BlueprintType)
-class DESTRUCTIBLECAVEGENERATOR_API ATerrainChunk : public AActor
+class DESTRUCTIBLECAVEGENERATOR_API UTerrainChunk : public UObject
 {
 	GENERATED_BODY()
 
 public:
-	ATerrainChunk();
+	UTerrainChunk();
 
 	// 메시
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
-	class UProceduralMeshComponent* ProceduralMesh;
+	/*UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	class UProceduralMeshComponent* ProceduralMesh;*/
 
 	// 청크 데이터 : ChunkCoordinate로 UChunkManager를 통해 접근할것
 	// FChunkData* ChunkData;
@@ -33,13 +33,20 @@ public:
 	// 청크 좌표
 	UPROPERTY(BlueprintReadOnly)
 	FIntVector ChunkCoordinate;
-
+	//청크 크기/위치 계산하려면 필요
+	//다른 좋은 방법 있으면 추가
+	int32 ChunkSize;
+	float VoxelSize;
+	FORCEINLINE FVector GetWorldOrigin() const
+	{
+		return FVector(ChunkCoordinate) * ChunkSize * VoxelSize;
+	}
 	// 현재 LOD 레벨
 	UPROPERTY(BlueprintReadOnly)
 	int32 CurrentLOD = 0;
 
 	// 청크 초기화
-	void InitializeChunk(const FIntVector& InChunkCoord, UMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager);
+	void InitializeChunk(const FIntVector& InChunkCoord,const int32& InChunkSize,const float& InVoxelSize,UMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager);
 
 	/**
 	 * 메시에 이용될 데이터 (버텍스, 인덱스 등)을 생성합니다.
@@ -54,8 +61,8 @@ public:
 	* Procedural Mesh에서 사용되는 메시를 생성합니다. Game Thread에서만 실행해야 합니다.
 	* 현재 LOD를 기준으로 생성합니다.
 	*/
-	void GenerateMesh();
-	void ClearMesh() const;
+	/*void GenerateMesh();
+	void ClearMesh() const;*/
 	// 청크 활성화/비활성화
 	UFUNCTION(BlueprintCallable)
 	void SetActive(bool bActive);
@@ -65,7 +72,7 @@ public:
 	void ResetChunk();
 
 	//청크 재생성(수정 시 사용)
-	void RebuildLOD(int32 LODLevel, const FChunkData& ChunkData);
+	//void RebuildLOD(int32 LODLevel, const FChunkData& ChunkData);
 
 	//청크 변경 체크(ChunkManager에서 한 번에 처리)
 	//두개를 Enum 등으로 State 표현하게 바꿀까
@@ -91,9 +98,6 @@ public:
 	UMaterialInterface* GetMaterial(uint8 MaterialType) const;
 
 	int32 GetVerticesNum(int32 LODLevel=0) const;
-protected:
-	virtual void Tick(float DeltaSeconds) override;
-	virtual void BeginPlay() override;
 
 private:
 	// 마칭 큐브 생성기
@@ -109,6 +113,10 @@ private:
 
 	UPROPERTY(EditAnywhere)
 	bool bActiveInGame = false;
+public:
 	FCriticalSection MeshDataLock;
-
+public:
+	// ATerrainChunk.h
+	const FMultiMeshData* GetLODMeshData(int32 LODLevel) const;
+	const FMultiMeshData* GetCurrentLODMeshData();
 };

@@ -13,43 +13,42 @@
 
 
 // Sets default values
-ATerrainChunk::ATerrainChunk()
+UTerrainChunk::UTerrainChunk()
 {
-	PrimaryActorTick.bCanEverTick = true;
-
-	// 프로시저럴 메시 컴포넌트 생성 및 등록
+	/*// 프로시저럴 메시 컴포넌트 생성 및 등록
 	ProceduralMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("ProceduralMesh"));
-	RootComponent = ProceduralMesh;
+	RootComponent = ProceduralMesh;*/
 
 	// 청크 데이터와 마칭 큐브 생성기는 nullptr로 초기화
 	MarchingCubesGenerator = nullptr;
 }
-
-// Called when the game starts or when spawned
-void ATerrainChunk::BeginPlay()
+void UTerrainChunk::SetActive(bool bActive)
 {
-	Super::BeginPlay();
+	bActiveInGame = bActive;
+	/*SetActorHiddenInGame(!bActive);
+	SetActorEnableCollision(bActive);
+	SetActorTickEnabled(bActive);*/
 }
 
-void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord, UMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager)
+void UTerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,const int32& InChunkSize,const float& InVoxelSize,  UMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager)
 {
 	ChunkCoordinate = InChunkCoord;
 	MarchingCubesGenerator = InMarchingCubesGenerator;
 	Manager = InManager;
 
-	// 최적화 옵션 (선택)
+	ChunkSize=InChunkSize;
+	VoxelSize=InVoxelSize;
+	/*// 최적화 옵션 (선택)
 	ProceduralMesh->SetCastShadow(false);
 
 	// 최적화 옵션
 	ProceduralMesh->bUseComplexAsSimpleCollision = true;
 	ProceduralMesh->bUseAsyncCooking = true;
-	ProceduralMesh->SetMobility(EComponentMobility::Static); // 이건 나중에 액터 위치 변경할때 풀어야함.
-
-	PrimaryActorTick.bCanEverTick = false;
-	SetActorTickEnabled(false);
+	ProceduralMesh->SetMobility(EComponentMobility::Static); // 이건 나중에 액터 위치 변경할때 풀어야함.*/
 }
 
-void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
+
+void UTerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
 {
 	FScopeLock Lock(&MeshDataLock); // 이 함수 전체를 Lock
 	if (!MarchingCubesGenerator) return;
@@ -86,14 +85,15 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
 	//1. 직진만 하는데 한 오브젝트에서 2번 호출될 수 있는지 확인
 	//2. 공유데이터 여부 확인
 	Marcher->Reset();
-	UMarchingCubes::GenerateMeshCPU(*Marcher, ChunkData, LODLevel,MeshData);
+	//임시로 이렇게 하고 바꿔야함
+	UMarchingCubes::GenerateMeshCPU(*Marcher, ChunkData, LODLevel,FVector(ChunkCoordinate*ChunkData.GetChunkSize()),MeshData);
 	Marcher->Reset();
-	
+	Lock.Unlock();
 	LODMeshCache.Add(LODLevel, MeshData);
 	bIsPreparing=false;
 }
 
-// void ATerrainChunk::ModifyVoxels(const FVector& LocalPosition, float Radius, bool bAdditive)
+// void UTerrainChunk::ModifyVoxels(const FVector& LocalPosition, float Radius, bool bAdditive)
 // {
 // 	if (!ChunkData) return;
 //
@@ -104,7 +104,8 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
 // 	GenerateMesh(CurrentLOD);
 // }
 
-void ATerrainChunk::GenerateMesh()
+/*
+void UTerrainChunk::GenerateMesh()
 {
     FScopeLock Lock(&MeshDataLock);
 	if (!IsValid(this)|| !ProceduralMesh)
@@ -135,47 +136,34 @@ void ATerrainChunk::GenerateMesh()
 	}
 	return;
 }
+*/
 
-void ATerrainChunk::ClearMesh() const
+/*void UTerrainChunk::ClearMesh() const
 {
 	ProceduralMesh->bUseAsyncCooking=false;
 	ProceduralMesh->ClearAllMeshSections(); // 기존 메시 제거
 	ProceduralMesh->bUseAsyncCooking=true;
-}
+}*/
 
-void ATerrainChunk::SetActive(bool bActive)
-{
-	bActiveInGame = bActive;
-	SetActorHiddenInGame(!bActive);
-	SetActorEnableCollision(bActive);
-	SetActorTickEnabled(bActive);
-}
-
-void ATerrainChunk::ResetChunk()
+void UTerrainChunk::ResetChunk()
 {
 	LODMeshCache.Empty();
-	ProceduralMesh->ClearAllMeshSections();
-	ProceduralMesh->SetMobility(EComponentMobility::Movable);
+	/*ProceduralMesh->ClearAllMeshSections();
+	ProceduralMesh->SetMobility(EComponentMobility::Movable);*/
 	Marcher->Reset();
 	SetActive(false);
 }
-void ATerrainChunk::RebuildLOD(int32 LODLevel, const FChunkData& ChunkData)
+/*void UTerrainChunk::RebuildLOD(int32 LODLevel, const FChunkData& ChunkData)
 {
 	LODMeshCache.Remove(LODLevel);
 	PrepareMesh(LODLevel, ChunkData);
-}
-void ATerrainChunk::MarkRebuildNeeded()
+}*/
+void UTerrainChunk::MarkRebuildNeeded()
 {
 	bNeedsRebuild = true;
 }
-
-// Called every frame
-void ATerrainChunk::Tick(float DeltaTime)
-{
-	Super::Tick(DeltaTime);
-}
-
-UMaterialInterface* ATerrainChunk::GetMaterial(uint8 MaterialType) const
+//추후 ChunkManager로 옮겨도 될듯
+UMaterialInterface* UTerrainChunk::GetMaterial(uint8 MaterialType) const
 {
 	if (OverrideMaterialMap.Contains(MaterialType))
 		return OverrideMaterialMap[MaterialType];
@@ -185,7 +173,8 @@ UMaterialInterface* ATerrainChunk::GetMaterial(uint8 MaterialType) const
 	UE_LOG(LogChunk,Error,TEXT("TerrainChunk::Tick : Material type %d not found"),MaterialType);
 	return UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface);
 }
-int32 ATerrainChunk::GetVerticesNum(int32 LODLevel) const
+
+int32 UTerrainChunk::GetVerticesNum(int32 LODLevel) const
 {
 	const FMultiMeshData* MeshDataPtr = LODMeshCache.Find(LODLevel);
 	if (!MeshDataPtr)
@@ -204,4 +193,14 @@ int32 ATerrainChunk::GetVerticesNum(int32 LODLevel) const
 		VerticesNum += MeshData.Vertices.Num();
 	}
 	return VerticesNum;*/
+}
+
+const FMultiMeshData* UTerrainChunk::GetLODMeshData(int32 LODLevel) const
+{
+	return LODMeshCache.Find(LODLevel);
+}
+
+const FMultiMeshData* UTerrainChunk::GetCurrentLODMeshData()
+{
+	return GetLODMeshData(CurrentLOD);
 }

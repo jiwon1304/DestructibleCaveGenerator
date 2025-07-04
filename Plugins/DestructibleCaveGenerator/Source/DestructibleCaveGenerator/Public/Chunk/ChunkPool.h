@@ -28,28 +28,28 @@ class DESTRUCTIBLECAVEGENERATOR_API UChunkPool : public UObject
 public:
 	UChunkPool();
 
-	const TArray<ATerrainChunk*>& GetRentedChunks() const { return RentedChunks; }
+	const TArray<UTerrainChunk*>& GetRentedChunks() const { return RentedChunks; }
 
-	void Initialize(int32 InitialSize, int32 InMaxSize, int32 InStepSize, TSubclassOf<ATerrainChunk> InChunkClass);
+	void Initialize(int32 InitialSize, int32 InMaxSize, int32 InStepSize, TSubclassOf<UTerrainChunk> InChunkClass);
 	void RequestResize(int32 NewSize);
 	void TickResize();
 
-	ATerrainChunk* RentChunk();
-	void ReturnChunk(ATerrainChunk* Chunk);
+	UTerrainChunk* RentChunk();
+	void ReturnChunk(UTerrainChunk* Chunk);
 	void CleanupPool();
 
 protected:
-	ATerrainChunk* CreateNewChunk() const;
+	UTerrainChunk* CreateNewChunk();
 
 private:
 	UPROPERTY()
-	TSubclassOf<ATerrainChunk> ChunkClass;
+	TSubclassOf<UTerrainChunk> ChunkClass;
 
 	UPROPERTY()
-	TArray<ATerrainChunk*> ReturnedChunks;
+	TArray<UTerrainChunk*> ReturnedChunks;
 
 	UPROPERTY()
-	TArray<ATerrainChunk*> RentedChunks;
+	TArray<UTerrainChunk*> RentedChunks;
 
 	int32 CurrentPoolSize;
 	int32 TargetPoolSize;

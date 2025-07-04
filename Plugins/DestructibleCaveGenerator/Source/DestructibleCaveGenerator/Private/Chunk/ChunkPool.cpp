@@ -14,7 +14,7 @@ UChunkPool::UChunkPool()
 {
 }
 
-void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize, int32 InStepSize, TSubclassOf<ATerrainChunk> InChunkClass)
+void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize, int32 InStepSize, TSubclassOf<UTerrainChunk> InChunkClass)
 {
     CleanupPool();
 
@@ -47,7 +47,7 @@ void UChunkPool::TickResize()
     {
         if (Diff > 0)
         {
-            if (ATerrainChunk* NewChunk = CreateNewChunk())
+            if (UTerrainChunk* NewChunk = CreateNewChunk())
             {
                 ReturnedChunks.Add(NewChunk);
                 ++CurrentPoolSize;
@@ -57,8 +57,8 @@ void UChunkPool::TickResize()
         {
             if (ReturnedChunks.Num() > 0)
             {
-                ATerrainChunk* ChunkToDestroy = ReturnedChunks.Pop();
-                ChunkToDestroy->Destroy();
+                UTerrainChunk* ChunkToDestroy = ReturnedChunks.Pop();
+                ChunkToDestroy->MarkAsGarbage();
                 --CurrentPoolSize;
             }
         }
@@ -72,7 +72,7 @@ void UChunkPool::TickResize()
     //UE_LOG(LogChunk, Warning, TEXT("Resized to %d"), CurrentPoolSize)
 }
 
-ATerrainChunk* UChunkPool::RentChunk()
+UTerrainChunk* UChunkPool::RentChunk()
 {
     if (ReturnedChunks.Num() == 0)
     {
@@ -84,28 +84,31 @@ ATerrainChunk* UChunkPool::RentChunk()
         }
 
         // Create one chunk immediately for return
-        if (ATerrainChunk* NewChunk = CreateNewChunk())
+        UTerrainChunk* NewChunk = CreateNewChunk();
+        if (NewChunk)
         {
             ++CurrentPoolSize;
             RentedChunks.Add(NewChunk);
-            return NewChunk;
         }
-
-        UE_LOG(LogTemp, Error, TEXT("Failed to create chunk during RentChunk"));
-        return nullptr;
+        else
+        {
+            UE_LOG(LogTemp, Error, TEXT("Failed to create chunk during RentChunk"));
+        }
+        return NewChunk;
     }
 
-    ATerrainChunk* Chunk = ReturnedChunks.Pop();
+    UTerrainChunk* Chunk = ReturnedChunks.Pop();
     RentedChunks.Add(Chunk);
     return Chunk;
 }
 
-void UChunkPool::ReturnChunk(ATerrainChunk* Chunk)
+void UChunkPool::ReturnChunk(UTerrainChunk* Chunk)
 {
     if (RentedChunks.Remove(Chunk) > 0)
     {
         Chunk->ResetChunk();
-        ReturnedChunks.Add(Chunk);
+        if (!ReturnedChunks.Contains(Chunk))
+            ReturnedChunks.Add(Chunk);
     }
     
     // Check if we should shrink
@@ -118,20 +121,23 @@ void UChunkPool::ReturnChunk(ATerrainChunk* Chunk)
 
 void UChunkPool::CleanupPool()
 {
-    for (ATerrainChunk* Chunk : ReturnedChunks)
+    for (UTerrainChunk* Chunk : ReturnedChunks)
     {
-        if (Chunk && !Chunk->IsPendingKillPending())
+        if (IsValid(Chunk))
         {
-            Chunk->Destroy();
+            // GC에 맡기기 위해 더 이상 참조하지 않음
+            Chunk->Rename(nullptr, GetTransientPackage());
+            Chunk->MarkAsGarbage();
         }
     }
     ReturnedChunks.Empty();
 
-    for (ATerrainChunk* Chunk : RentedChunks)
+    for (UTerrainChunk* Chunk : RentedChunks)
     {
-        if (Chunk && !Chunk->IsPendingKillPending())
+        if (IsValid(Chunk))
         {
-            Chunk->Destroy();
+            Chunk->Rename(nullptr, GetTransientPackage());
+            Chunk->MarkAsGarbage();
         }
     }
     RentedChunks.Empty();
@@ -141,14 +147,12 @@ void UChunkPool::CleanupPool()
     ResizeState = EChunkPoolResizeState::None;
 }
 
-ATerrainChunk* UChunkPool::CreateNewChunk() const
+
+UTerrainChunk* UChunkPool::CreateNewChunk()
 {
-    UWorld* World = GEngine ? GEngine->GetWorldFromContextObjectChecked(this) : nullptr;
-    if (!World || !*ChunkClass)
+    if (!ChunkClass)
         return nullptr;
 
-    FActorSpawnParameters SpawnParams;
-    SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-
-    return World->SpawnActor<ATerrainChunk>(ChunkClass, FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+    UTerrainChunk* NewChunk = NewObject<UTerrainChunk>(this, ChunkClass); // 또는 Outer로 this 사용 가능
+    return NewChunk;
 }

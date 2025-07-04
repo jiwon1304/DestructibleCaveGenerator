@@ -29,6 +29,16 @@ ATerrainManager::ATerrainManager()
 	LODCalculator = CreateDefaultSubobject<ULODCalculator>(TEXT("LODCalculator"));
 	ModifierManager = CreateDefaultSubobject<UModifierManager>(TEXT("ModifierManager"));
 	CavePresetManager = CreateDefaultSubobject<UCavePresetManager>(TEXT("CavePresetManager"));
+
+	/*TerrainMeshComponent = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TerrainMeshComponent"));
+	SetRootComponent(TerrainMeshComponent);
+	// 최적화 옵션 (선택)
+	TerrainMeshComponent->SetCastShadow(false);
+
+	// 최적화 옵션
+	TerrainMeshComponent->bUseComplexAsSimpleCollision = false;
+	TerrainMeshComponent->bUseAsyncCooking = true;
+	TerrainMeshComponent->SetMobility(EComponentMobility::Static); // 이건 나중에 액터 위치 변경할때 풀어야함.*/
 }
 
 // Called when the game starts or when spawned
@@ -39,7 +49,6 @@ void ATerrainManager::BeginPlay()
 	{
 		MaterialList.Add(UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface));
 	}
-	
 	// CavePreset 시스템 초기화
 	InitializeCavePresetSystem();
 	
@@ -98,7 +107,7 @@ void ATerrainManager::UpdateLOD()
 {
 	// if (ChunkManager && LODCalculator)
 	// {
-	// 	for (ATerrainChunk* Chunk : ChunkManager->ChunkPool->RentedChunks)
+	// 	for (UTerrainChunk* Chunk : ChunkManager->ChunkPool->RentedChunks)
 	// 	{
 	// 		// 메시를 새로 생성 필요
 	// 		if (Chunk->ChunkState == EChunkState::LoadingMesh)
@@ -301,7 +310,7 @@ void ATerrainManager::RefreshTerrain(bool bForceRegeneration)
 	{
 		// 모든 활성화된 청크들을 재생성 대상으로 마킹
 		TArray<FIntVector> AllChunks;
-		for (ATerrainChunk* Chunk : ChunkManager->ChunkPool->GetRentedChunks())
+		for (UTerrainChunk* Chunk : ChunkManager->ChunkPool->GetRentedChunks())
 		{
 			if (Chunk)
 			{
