@@ -717,6 +717,11 @@ void UChunkManager::UploadMesh(UTerrainChunk* Chunk)
 			MeshData.Tangents,
 			true
 		);
+
+		if (UMaterialInterface* Material = OwnerManager->GetMaterial(MaterialType))
+		{
+			MeshComp->SetMaterial(SectionIndex, Material);
+		}
 	}
 }
 

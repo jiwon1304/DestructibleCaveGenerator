@@ -7,6 +7,7 @@
 #include "Core/CavePresetManager.h"
 #include "Core/Noise/CavePreset.h"
 #include "Core/Noise/DensityFunction.h"
+#include "Math/UnitConversion.h"
 
 void UNoiseGenerator::SetupFNL(FastNoiseLite& FNL, const FNoiseSettings& InSettings, bool bWarp) const
 {
@@ -134,37 +135,36 @@ void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& Chu
 
 void UNoiseGenerator::FillChunkDataLegacy(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
 {
-	ChunkData->DensityMap.Add(0, ChunkDensityArray());
-	for (int32 x = -CHUNK_MARGIN; x < CHUNK_SIZE + CHUNK_MARGIN + 1; ++x)
+	for (int32 idx = 0; idx < Materials.Num(); ++idx)
 	{
-		for (int32 y = -CHUNK_MARGIN; y < CHUNK_SIZE + CHUNK_MARGIN + 1; ++y)
+		ChunkDensityArray Densities;
+
+		for (auto Pair : Densities)
 		{
-			for (int32 z = -CHUNK_MARGIN; z < CHUNK_SIZE + CHUNK_MARGIN + 1; ++z)
+			// 청크의 원점(복셀 그리드 기준)
+			FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
+			// 청크 내에서의 위치
+			FIntVector LocalPosition = Pair.Key;
+			// 복셀의 복셀 그리드 기준 위치
+			FIntVector GridPos = ChunkOrigin + LocalPosition;
+
+			float NoiseValue = 0.f;
+
+			// DensityFunction 시스템이 연결되어 있다면 FDensityContext 기반 평가 사용
+			if (NoiseRouter && NoiseRouter->LayerFunctions.Contains("FinalDensity"))
 			{
-				// 청크의 원점(복셀 그리드 기준)
-				FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
-				// 청크 내에서의 위치
-				FIntVector LocalPosition = FIntVector(x, y, z);
-				// 복셀의 복셀 그리드 기준 위치
-				FIntVector GridPos = ChunkOrigin + LocalPosition;
-
-				float NoiseValue = 0.f;
-
-				// DensityFunction 시스템이 연결되어 있다면 FDensityContext 기반 평가 사용
-				if (NoiseRouter && NoiseRouter->LayerFunctions.Contains("FinalDensity"))
-				{
-					FDensityContext Context(GridPos.X, GridPos.Z, GridPos.Y);
-					NoiseValue += NoiseRouter->EvaluateNoiseLayer("FinalDensity", Context);
-				}
-				else
-				{
-					NoiseValue += Generate3DNoise(FVector(GridPos));
-				}
-								
-				ChunkData->SetDensityForAllArrays(x,y,z, NoiseValue);
+				FDensityContext Context(GridPos.X, GridPos.Z, GridPos.Y);
+				NoiseValue += NoiseRouter->EvaluateNoiseLayer("FinalDensity", Context);
 			}
+			else
+			{
+				NoiseValue += Generate3DNoise(FVector(GridPos + FIntVector(7*idx,3*idx,12345*idx)));
+			}
+									
+			Densities.Set(Pair.Key, NoiseValue);
 		}
-	}
+		ChunkData->DensityMap.Add(idx, MoveTemp(Densities));
+	}	
 }
 
 void UNoiseGenerator::FillChunkDataCavePresets(FChunkData* ChunkData, const FIntVector& ChunkCoord) const

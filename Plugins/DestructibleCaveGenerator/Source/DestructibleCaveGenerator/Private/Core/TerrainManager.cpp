@@ -169,6 +169,7 @@ void ATerrainManager::InitializeCavePresetSystem()
 	if (NoiseGenerator)
 	{
 		NoiseGenerator->SetCavePresetManager(CavePresetManager);
+		NoiseGenerator->SetMaterials(MaterialList);
 		UE_LOG(LogTemp, Log, TEXT("ATerrainManager::InitializeCavePresetSystem - Connected CavePresetManager to NoiseGenerator"));
 	}
 	else

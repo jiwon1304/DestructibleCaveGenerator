@@ -209,24 +209,13 @@ void UMarchingCubes::GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
 	// for (uint8 MaterialType : MaterialTypes)
 	for (const auto& Pair : ChunkData->DensityMap)
 	{
+		Marcher.IsoValue += 0.3;
 		mat_type MatType = Pair.Key;
 		const ChunkDensityArray& Array = Pair.Value;
 		Marcher.Implicit = [&Array](UE::Math::TVector<double> Pos) -> double
 		{
 			FIntVector Coord = FIntVector(Pos);
 			return Array.Get(Coord);
-			//
-			// const FVoxelData& Voxel = ChunkData.GetVoxelData(Coord);
-			// const float Density = ChunkData.GetDensity(Coord);
-			// if (Density>=0.0f)
-			// {
-			// 	if (Voxel.MaterialType == Mat)return Density;
-			// 	else return 1.0f;
-			// }else
-			// {
-			// 	return -1.0f;
-			// }
-			//return (Voxel.MaterialType == MaterialType) ? ChunkData.GetDensity(Coord) : 1.0f;
 		};
 
 		Marcher.Generate();

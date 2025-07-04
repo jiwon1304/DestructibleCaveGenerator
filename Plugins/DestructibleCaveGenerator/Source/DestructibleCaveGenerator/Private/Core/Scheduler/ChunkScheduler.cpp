@@ -7,6 +7,9 @@
 #include "Chunk/TerrainChunk.h"
 #include "Core/ChunkManager.h"
 #include "Kismet/GameplayStatics.h"
+
+
+
 #define PREPARE_TASK
 void UChunkScheduler::PrepareNewChunks(TArray<UTerrainChunk*>& ChunksToGenerateMesh, const FVector& PlayerLocation)
 {

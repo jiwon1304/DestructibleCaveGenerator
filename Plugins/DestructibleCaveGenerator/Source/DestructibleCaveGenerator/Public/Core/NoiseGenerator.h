@@ -141,6 +141,9 @@ class UNoiseGenerator : public UObject
     GENERATED_BODY()
 
 public:
+    /** Material 지정 */
+    void SetMaterials(const TArray<UMaterialInterface*>& InMaterials) { Materials = InMaterials; }
+    
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
     FNoiseSettings Settings;
 
@@ -188,6 +191,10 @@ public:
     float Generate2DNoise(const FVector2D& Position) const;
 
 private:
+    /** 생성용 Material */
+    UPROPERTY()
+    TArray<UMaterialInterface*> Materials;
+    
     // === 생성 모드별 구현 ===
     
     /** Legacy FNoiseSettings 방식으로 청크 데이터 채우기 */
