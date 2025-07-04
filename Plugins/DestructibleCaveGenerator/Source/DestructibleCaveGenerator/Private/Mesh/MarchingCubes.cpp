@@ -80,105 +80,105 @@ void ConvertMeshShapeGeneratorToMeshData(const UE::Geometry::FMeshShapeGenerator
 }
 void ConvertMeshShapeGeneratorToMultiMeshData(
 	const UE::Geometry::FMeshShapeGenerator& Generator,
-	const FChunkData& ChunkData,
+	const FChunkData* ChunkData,
 	FMultiMeshData& OutMultiMeshData)
 {
-	const TArray<FVector3d>& InVertices = Generator.Vertices;
-	const TArray<UE::Geometry::FIndex3i>& InTriangles = Generator.Triangles;
-
-	// 매 MaterialType 별로 데이터를 초기화
-	TMap<uint8, TArray<FVector>> TempVertices;
-	TMap<uint8, TArray<int32>> TempIndices;
-	TMap<uint8, TArray<FVector>> TempNormals;
-
-	// 정점마다 노멀 초기화
-	TMap<uint8, TArray<FVector>> TempAccumulatedNormals;
-	TMap<uint8, TMap<int32, int32>> VertexIndexRemap;
-
-	for (int32 TriIdx = 0; TriIdx < InTriangles.Num(); ++TriIdx)
-	{
-		const UE::Geometry::FIndex3i& Tri = InTriangles[TriIdx];
-		const FVector3d& V0D = InVertices[Tri.A];
-		const FVector3d& V1D = InVertices[Tri.B];
-		const FVector3d& V2D = InVertices[Tri.C];
-		const FVector V0 = FVector(V0D), V1 = FVector(V1D), V2 = FVector(V2D);
-
-		// 삼각형 중심 좌표로 머티리얼 타입 결정
-		//const FIntVector Center = FIntVector((V0 + V1 + V2) / 3.f);
-		//const FVoxelData& Voxel = ChunkData.GetVoxelData(Center);
-		//각 마다 를 해서 떤 Mat 인지 정결어표투점
-		TMap<uint8, int32> Vote;
-		Vote.FindOrAdd(ChunkData.GetVoxelData(FIntVector(V0)).MaterialType)++;
-		Vote.FindOrAdd(ChunkData.GetVoxelData(FIntVector(V1)).MaterialType)++;
-		Vote.FindOrAdd(ChunkData.GetVoxelData(FIntVector(V2)).MaterialType)++;
-		uint8 MatType = 0;
-		int32 MaxVotes = -1;
-		for (const auto& Pair : Vote)
-		{
-			if (Pair.Value > MaxVotes)
-			{
-				MaxVotes = Pair.Value;
-				MatType = Pair.Key;
-			}
-		}
-		//const uint8 MatType = Voxel.MaterialType;
-
-		TArray<FVector>& Vertices = TempVertices.FindOrAdd(MatType);
-		TArray<int32>& Indices = TempIndices.FindOrAdd(MatType);
-		TMap<int32, int32>& Remap = VertexIndexRemap.FindOrAdd(MatType);
-		TArray<FVector>& Normals = TempAccumulatedNormals.FindOrAdd(MatType);
-
-		auto AddVertex = [&](int32 OrigIndex) -> int32
-		{
-			if (int32* Mapped = Remap.Find(OrigIndex))
-				return *Mapped;
-
-			int32 NewIndex = Vertices.Num();
-			Vertices.Add(FVector(InVertices[OrigIndex]));
-			Normals.Add(FVector::ZeroVector);
-			Remap.Add(OrigIndex, NewIndex);
-			return NewIndex;
-		};
-
-		int32 A = AddVertex(Tri.A);
-		int32 B = AddVertex(Tri.B);
-		int32 C = AddVertex(Tri.C);
-		Indices.Add(A);
-		Indices.Add(B);
-		Indices.Add(C);
-
-		// 노멀 계산
-		FVector Normal = FVector::CrossProduct(V2 - V0, V1 - V0).GetSafeNormal();
-		Normals[A] += Normal;
-		Normals[B] += Normal;
-		Normals[C] += Normal;
-	}
-
-	// 최종 FMeshData 생성
-	OutMultiMeshData.MaterialMeshMap.Reset();
-	for (auto& Pair : TempVertices)
-	{
-		uint8 MatType = Pair.Key;
-		FMeshData MeshData;
-		MeshData.Vertices = MoveTemp(Pair.Value);
-		MeshData.Triangles = MoveTemp(TempIndices[MatType]);
-
-		TArray<FVector>& Normals = TempAccumulatedNormals[MatType];
-		for (FVector& N : Normals)
-			N.Normalize();
-		MeshData.Normals = MoveTemp(Normals);
-
-		OutMultiMeshData.MaterialMeshMap.Add(MatType, MoveTemp(MeshData));
-	}
+	// const TArray<FVector3d>& InVertices = Generator.Vertices;
+	// const TArray<UE::Geometry::FIndex3i>& InTriangles = Generator.Triangles;
+	//
+	// // 매 MaterialType 별로 데이터를 초기화
+	// TMap<uint8, TArray<FVector>> TempVertices;
+	// TMap<uint8, TArray<int32>> TempIndices;
+	// TMap<uint8, TArray<FVector>> TempNormals;
+	//
+	// // 정점마다 노멀 초기화
+	// TMap<uint8, TArray<FVector>> TempAccumulatedNormals;
+	// TMap<uint8, TMap<int32, int32>> VertexIndexRemap;
+	//
+	// for (int32 TriIdx = 0; TriIdx < InTriangles.Num(); ++TriIdx)
+	// {
+	// 	const UE::Geometry::FIndex3i& Tri = InTriangles[TriIdx];
+	// 	const FVector3d& V0D = InVertices[Tri.A];
+	// 	const FVector3d& V1D = InVertices[Tri.B];
+	// 	const FVector3d& V2D = InVertices[Tri.C];
+	// 	const FVector V0 = FVector(V0D), V1 = FVector(V1D), V2 = FVector(V2D);
+	//
+	// 	// 삼각형 중심 좌표로 머티리얼 타입 결정
+	// 	//const FIntVector Center = FIntVector((V0 + V1 + V2) / 3.f);
+	// 	//const FVoxelData& Voxel = ChunkData.GetVoxelData(Center);
+	// 	//각 마다 를 해서 떤 Mat 인지 정결어표투점
+	// 	TMap<uint8, int32> Vote;
+	// 	Vote.FindOrAdd(ChunkData->MaterialData.Get(FIntVector(V0)))++;
+	// 	Vote.FindOrAdd(ChunkData->MaterialData.Get(FIntVector(V1)))++;
+	// 	Vote.FindOrAdd(ChunkData->MaterialData.Get(FIntVector(V2)))++;
+	// 	uint8 MatType = 0;
+	// 	int32 MaxVotes = -1;
+	// 	for (const auto& Pair : Vote)
+	// 	{
+	// 		if (Pair.Value > MaxVotes)
+	// 		{
+	// 			MaxVotes = Pair.Value;
+	// 			MatType = Pair.Key;
+	// 		}
+	// 	}
+	// 	//const uint8 MatType = Voxel.MaterialType;
+	//
+	// 	TArray<FVector>& Vertices = TempVertices.FindOrAdd(MatType);
+	// 	TArray<int32>& Indices = TempIndices.FindOrAdd(MatType);
+	// 	TMap<int32, int32>& Remap = VertexIndexRemap.FindOrAdd(MatType);
+	// 	TArray<FVector>& Normals = TempAccumulatedNormals.FindOrAdd(MatType);
+	//
+	// 	auto AddVertex = [&](int32 OrigIndex) -> int32
+	// 	{
+	// 		if (int32* Mapped = Remap.Find(OrigIndex))
+	// 			return *Mapped;
+	//
+	// 		int32 NewIndex = Vertices.Num();
+	// 		Vertices.Add(FVector(InVertices[OrigIndex]));
+	// 		Normals.Add(FVector::ZeroVector);
+	// 		Remap.Add(OrigIndex, NewIndex);
+	// 		return NewIndex;
+	// 	};
+	//
+	// 	int32 A = AddVertex(Tri.A);
+	// 	int32 B = AddVertex(Tri.B);
+	// 	int32 C = AddVertex(Tri.C);
+	// 	Indices.Add(A);
+	// 	Indices.Add(B);
+	// 	Indices.Add(C);
+	//
+	// 	// 노멀 계산
+	// 	FVector Normal = FVector::CrossProduct(V2 - V0, V1 - V0).GetSafeNormal();
+	// 	Normals[A] += Normal;
+	// 	Normals[B] += Normal;
+	// 	Normals[C] += Normal;
+	// }
+	//
+	// // 최종 FMeshData 생성
+	// OutMultiMeshData.MaterialMeshMap.Reset();
+	// for (auto& Pair : TempVertices)
+	// {
+	// 	uint8 MatType = Pair.Key;
+	// 	FMeshData MeshData;
+	// 	MeshData.Vertices = MoveTemp(Pair.Value);
+	// 	MeshData.Triangles = MoveTemp(TempIndices[MatType]);
+	//
+	// 	TArray<FVector>& Normals = TempAccumulatedNormals[MatType];
+	// 	for (FVector& N : Normals)
+	// 		N.Normalize();
+	// 	MeshData.Normals = MoveTemp(Normals);
+	//
+	// 	OutMultiMeshData.MaterialMeshMap.Add(MatType, MoveTemp(MeshData));
+	// }
 }
-//#define SUBMESH_SINGLE 1
+#define SUBMESH_SINGLE 1
 void UMarchingCubes::GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
-                                     const FChunkData& ChunkData,
+                                     const FChunkData* ChunkData,
                                      int32 LODLevel,
                                      FMultiMeshData& OutMultiMesh)
 {
 	//PROFILE_SCOPE_TIME("GenerateMeshCPU")
-	const int32 ChunkSize = ChunkData.GetChunkSize();
+	const int32 ChunkSize = CHUNK_SIZE;
 
 	//Marcher.Clear(); // 반드시 클리어
 
@@ -194,40 +194,44 @@ void UMarchingCubes::GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
 	Marcher.IsoValue = 0.0;
 	Marcher.bParallelCompute = false;
 #ifndef SUBMESH_SINGLE
-	Marcher.Implicit = [&](UE::Math::TVector<double> Pos) -> double
+	ChunkDensityArray MaxDensity = ChunkData->GetMaxDensity();
+	Marcher.Implicit = [&MaxDensity](UE::Math::TVector<double> Pos) -> double
 	{
 		FIntVector Coord = FIntVector(Pos);
-		if (!ChunkData.IsValidCoord(Coord))
-			return -1.0f;
-		return ChunkData.GetDensity(Coord);
+		return MaxDensity.Get(Coord);
 	};
 	
 	Marcher.Generate();
 	ConvertMeshShapeGeneratorToMultiMeshData(Marcher, ChunkData,OutMultiMesh);
 	Marcher.Reset();
 #else
-	const TSet<uint8> MaterialTypes = ChunkData.CollectUsedMaterialTypes();
-	for (uint8 MaterialType : MaterialTypes)
+	// const TSet<uint8> MaterialTypes = ChunkData->CollectUsedMaterialTypes();
+	// for (uint8 MaterialType : MaterialTypes)
+	for (const auto& Pair : ChunkData->DensityMap)
 	{
-		Marcher.Implicit = [&, MaterialType](UE::Math::TVector<double> Pos) -> double
+		mat_type MatType = Pair.Key;
+		const ChunkDensityArray& Array = Pair.Value;
+		Marcher.Implicit = [&Array](UE::Math::TVector<double> Pos) -> double
 		{
 			FIntVector Coord = FIntVector(Pos);
-			const FVoxelData& Voxel = ChunkData.GetVoxelData(Coord);
-			const float Density = ChunkData.GetDensity(Coord);
-			if (Density>=0.0f)
-			{
-				if (Voxel.MaterialType == MaterialType)return Density;
-				else return 1.0f;
-			}else
-			{
-				return -1.0f;
-			}
+			return Array.Get(Coord);
+			//
+			// const FVoxelData& Voxel = ChunkData.GetVoxelData(Coord);
+			// const float Density = ChunkData.GetDensity(Coord);
+			// if (Density>=0.0f)
+			// {
+			// 	if (Voxel.MaterialType == Mat)return Density;
+			// 	else return 1.0f;
+			// }else
+			// {
+			// 	return -1.0f;
+			// }
 			//return (Voxel.MaterialType == MaterialType) ? ChunkData.GetDensity(Coord) : 1.0f;
 		};
 
 		Marcher.Generate();
 
-		FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MaterialType);
+		FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
 		ConvertMeshShapeGeneratorToMeshData(Marcher,/*ChunkWorldOrigin*/FVector::Zero(), OutMesh);
 		Marcher.Reset();
 	}

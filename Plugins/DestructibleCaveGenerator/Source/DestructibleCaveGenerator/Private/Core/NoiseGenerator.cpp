@@ -106,8 +106,10 @@ void UNoiseGenerator::SetHybridBlendRatio(float Ratio)
 	UE_LOG(LogTemp, Log, TEXT("UNoiseGenerator::SetHybridBlendRatio - Set to %f"), HybridBlendRatio);
 }
 
-void UNoiseGenerator::FillChunkData(FChunkData& ChunkData, const FIntVector& ChunkCoord) const
+void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
 {
+	if (!ChunkData) return;
+	
 	// 생성 모드에 따라 분기
 	switch (GenerationMode)
 	{
@@ -130,20 +132,17 @@ void UNoiseGenerator::FillChunkData(FChunkData& ChunkData, const FIntVector& Chu
 	}
 }
 
-void UNoiseGenerator::FillChunkDataLegacy(FChunkData& ChunkData, const FIntVector& ChunkCoord) const
+void UNoiseGenerator::FillChunkDataLegacy(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
 {
-	// 기존 코드 그대로 유지
-	const int ChunkSize = ChunkData.GetChunkSize();
-	const int Stride = ChunkSize + 1;
-	
-	for (int32 x = 0; x < Stride; ++x)
+	ChunkData->DensityMap.Add(0, ChunkDensityArray());
+	for (int32 x = -CHUNK_MARGIN; x < CHUNK_SIZE + CHUNK_MARGIN + 1; ++x)
 	{
-		for (int32 y = 0; y < Stride; ++y)
+		for (int32 y = -CHUNK_MARGIN; y < CHUNK_SIZE + CHUNK_MARGIN + 1; ++y)
 		{
-			for (int32 z = 0; z < Stride; ++z)
+			for (int32 z = -CHUNK_MARGIN; z < CHUNK_SIZE + CHUNK_MARGIN + 1; ++z)
 			{
 				// 청크의 원점(복셀 그리드 기준)
-				FIntVector ChunkOrigin = ChunkCoord * ChunkSize;
+				FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
 				// 청크 내에서의 위치
 				FIntVector LocalPosition = FIntVector(x, y, z);
 				// 복셀의 복셀 그리드 기준 위치
@@ -161,24 +160,14 @@ void UNoiseGenerator::FillChunkDataLegacy(FChunkData& ChunkData, const FIntVecto
 				{
 					NoiseValue += Generate3DNoise(FVector(GridPos));
 				}
-				
-				// 청크 데이터에 값 기록
-				ChunkData.SetDensity(LocalPosition, NoiseValue);
-
-				// Legacy 머티리얼 로직
-				FVoxelData Voxel;
-				if (NoiseValue >= 0.2f) Voxel.MaterialType = 0;
-				else if (NoiseValue >= 0.1f) Voxel.MaterialType = 1;
-				else if (NoiseValue >= 0.0f) Voxel.MaterialType = 2;
-				else Voxel.MaterialType = 0;
-				
-				ChunkData.SetVoxelData(LocalPosition, Voxel);
+								
+				ChunkData->SetDensityForAllArrays(x,y,z, NoiseValue);
 			}
 		}
 	}
 }
 
-void UNoiseGenerator::FillChunkDataCavePresets(FChunkData& ChunkData, const FIntVector& ChunkCoord) const
+void UNoiseGenerator::FillChunkDataCavePresets(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
 {
 	// 상세한 디버그 로그 추가
 	if (!CavePresetManager)
@@ -221,50 +210,45 @@ void UNoiseGenerator::FillChunkDataCavePresets(FChunkData& ChunkData, const FInt
 		FillChunkDataLegacy(ChunkData, ChunkCoord);
 		return;
 	}
-
-	const int ChunkSize = ChunkData.GetChunkSize();
-	const int Stride = ChunkSize + 1;
 	
-	for (int32 x = 0; x < Stride; ++x)
+	for (int32 x = -CHUNK_MARGIN; x < CHUNK_SIZE + CHUNK_MARGIN + 1; ++x)
 	{
-		for (int32 y = 0; y < Stride; ++y)
+		for (int32 y = -CHUNK_MARGIN; y < CHUNK_SIZE + CHUNK_MARGIN + 1; ++y)
 		{
-			for (int32 z = 0; z < Stride; ++z)
+			for (int32 z = -CHUNK_MARGIN; z < CHUNK_SIZE + CHUNK_MARGIN + 1; ++z)
 			{
-				FIntVector ChunkOrigin = ChunkCoord * ChunkSize;
+				FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
 				FIntVector LocalPosition = FIntVector(x, y, z);
 				FIntVector GridPos = ChunkOrigin + LocalPosition;
 
 				// DensityFunction 평가
 				FDensityContext Context(GridPos.X, GridPos.Z, GridPos.Y);
 				float DensityValue = DensityFunc->Evaluate(Context);
-				ChunkData.SetDensity(LocalPosition, DensityValue);
 
-				// DensityFunction 기반 머티리얼 결정
-				FVoxelData Voxel;
-				if (DensityValue < -0.5f) Voxel.MaterialType = 0;      // 공기
-				else if (DensityValue < 0.0f) Voxel.MaterialType = 3;  // 동굴 경계
-				else if (DensityValue < 0.5f) Voxel.MaterialType = 1;  // 일반 암석
-				else Voxel.MaterialType = 2;                           // 단단한 암석
-				
-				ChunkData.SetVoxelData(LocalPosition, Voxel);
+				ChunkData->SetDensityForAllArrays(x,y,z,DensityValue);
+				// // DensityFunction 기반 머티리얼 결정
+				// mat_type MaterialType;
+				// if (DensityValue < -0.5f) MaterialType = 0;      // 공기
+				// else if (DensityValue < 0.0f) MaterialType = 3;  // 동굴 경계
+				// else if (DensityValue < 0.5f) MaterialType = 1;  // 일반 암석
+				// else MaterialType = 2;                           // 단단한 암석
+				//
+				// ChunkData.MaterialData.Set(x,y,z, MaterialType);
 			}
 		}
 	}
 }
 
-void UNoiseGenerator::FillChunkDataHybrid(FChunkData& ChunkData, const FIntVector& ChunkCoord) const
+void UNoiseGenerator::FillChunkDataHybrid(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
 {
-	const int ChunkSize = ChunkData.GetChunkSize();
-	const int Stride = ChunkSize + 1;
-	
-	for (int32 x = 0; x < Stride; ++x)
+
+	for (int32 x = -CHUNK_MARGIN; x < CHUNK_SIZE + CHUNK_MARGIN + 1; ++x)
 	{
-		for (int32 y = 0; y < Stride; ++y)
+		for (int32 y = -CHUNK_MARGIN; y < CHUNK_SIZE + CHUNK_MARGIN + 1; ++y)
 		{
-			for (int32 z = 0; z < Stride; ++z)
+			for (int32 z = -CHUNK_MARGIN; z < CHUNK_SIZE + CHUNK_MARGIN + 1; ++z)
 			{
-				FIntVector ChunkOrigin = ChunkCoord * ChunkSize;
+				FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
 				FIntVector LocalPosition = FIntVector(x, y, z);
 				FIntVector GridPos = ChunkOrigin + LocalPosition;
 
@@ -284,16 +268,18 @@ void UNoiseGenerator::FillChunkDataHybrid(FChunkData& ChunkData, const FIntVecto
 				
 				// 블렌딩
 				float BlendedValue = FMath::Lerp(LegacyValue, CavePresetValue, HybridBlendRatio);
-				ChunkData.SetDensity(LocalPosition, BlendedValue);
 
-				// 블렌딩된 값에 기반한 머티리얼 결정
-				FVoxelData Voxel;
-				if (BlendedValue < -0.3f) Voxel.MaterialType = 0;
-				else if (BlendedValue < 0.0f) Voxel.MaterialType = 3;
-				else if (BlendedValue < 0.3f) Voxel.MaterialType = 1;
-				else Voxel.MaterialType = 2;
-				
-				ChunkData.SetVoxelData(LocalPosition, Voxel);
+				// // 블렌딩된 값에 기반한 머티리얼 결정
+				// mat_type MaterialType;
+				// if (BlendedValue < -0.3f) MaterialType = 0;
+				// else if (BlendedValue < 0.0f) MaterialType = 3;
+				// else if (BlendedValue < 0.3f) MaterialType = 1;
+				// else MaterialType = 2;
+				//
+				// ChunkData.MaterialData.Set(x,y,z, MaterialType);
+
+				ChunkData->SetDensityForAllArrays(x,y,z,BlendedValue);
+
 			}
 		}
 	}

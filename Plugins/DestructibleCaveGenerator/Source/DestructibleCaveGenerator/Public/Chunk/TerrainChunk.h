@@ -43,7 +43,7 @@ public:
 	/**
 	 * 메시에 이용될 데이터 (버텍스, 인덱스 등)을 생성합니다.
 	 */
-	void PrepareMesh(int32 LODLevel, const FChunkData& ChunkData);
+	void PrepareMesh(int32 LODLevel, const FChunkData* ChunkData);
 
 	// 메시 생성
 	//TUniquePtr<UE::Geometry::FMarchingCubes> Marcher;

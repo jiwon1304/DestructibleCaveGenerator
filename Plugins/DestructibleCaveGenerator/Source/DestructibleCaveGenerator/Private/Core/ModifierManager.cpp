@@ -17,6 +17,7 @@ void UModifierManager::Initialize(class ATerrainManager* InTerrainManager)
 
 void UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Strength)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(UModifierManager::DigWithShape)
 	if (!TerrainManager || !ShapeComponent)
 		return;
 
@@ -42,12 +43,12 @@ void UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Stren
 		UTerrainChunk* Chunk = AffectedChunks[Index];
 		if (!Chunk)
 			return;
-	
-		FChunkData* ChunkDataPtr = ChunkManager->ChunkDataMap.Find(Chunk->ChunkCoordinate);
-		if (!ChunkDataPtr)
+
+		FChunkData* ChunkData = ChunkManager->GetChunkData(Chunk->ChunkCoordinate);
+		if (!ChunkData)
 			return;
 	
-		if (ChunkDataPtr->ModifyVoxelsByShape(ShapeComponent, ChunkManager->VoxelSize, Chunk->ChunkCoordinate, Strength))
+		if (ChunkData->ModifyVoxelsByShape(ShapeComponent, ChunkManager->VoxelSize, Chunk->ChunkCoordinate, Strength))
 		{
 			Chunk->MarkRebuildNeeded();
 			LocalCount++;

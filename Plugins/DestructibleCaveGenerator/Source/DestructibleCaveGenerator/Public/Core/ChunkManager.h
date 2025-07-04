@@ -60,9 +60,8 @@ public:
 	void Initialize(ATerrainManager* InManager);
 
 	void ProcessChunks();
-
-	bool GetChunkData(const FIntVector& ChunkCoord, FChunkData& OutChunkData);
-
+	FChunkData* GetChunkData(const FIntVector& ChunkCoord);
+	
 	void MarkAsRebuildNeeded(const FIntVector& ChunkCoord);
 
 private:
@@ -149,12 +148,12 @@ public:
 	 */
 	void UpdateChunkStreaming(const FVector& ReferenceLocation, class UNoiseGenerator* NoiseGenerator);
 
-	/**
-	 * Chunk의 한 모서리에 있는 Cube의 개수입니다. 
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 ChunkSize = 32;
-
+	// /**
+	//  * Chunk의 한 모서리에 있는 Cube의 개수입니다. 
+	//  */
+	// UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	// int32 ChunkSize = 32;
+	
 	/**
 	 * 복셀과 복셀 사이의 거리
 	 */
@@ -171,8 +170,8 @@ private:
 	 * 청크 데이터(복셀 데이터) 저장
 	 * TODO : Octree
 	 */
-	TMap<FIntVector, FChunkData> ChunkDataMap;
-
+	TMap<FIntVector, FChunkData*> ChunkDataMap;
+	
 	/**
 	 * 청크 풀링 관리를 위한 함수
 	 */
@@ -181,15 +180,8 @@ private:
 	 * 청크를 풀에서 가져옵니다. 만약 가능한 청크가 없으면 nullptr를 반환합니다.
 	 */
 	UFUNCTION(BlueprintCallable)
-	UTerrainChunk* LoadChunk(const FIntVector& ChunkCoord, UNoiseGenerator* NoiseGenerator)
-	{
-		FChunkData Temp;
-		return LoadChunk(ChunkCoord, NoiseGenerator, Temp);
-	}
-
-	UTerrainChunk* LoadChunk(const FIntVector& ChunkCoord, const UNoiseGenerator* NoiseGenerator,
-	                         FChunkData& OutChunkData);
-
+	UTerrainChunk* LoadChunk(const FIntVector& ChunkCoord, const UNoiseGenerator* NoiseGenerator);
+	
 	// 청크를 풀로 반납합니다.
 	UFUNCTION(BlueprintCallable)
 	void UnloadChunk(const FIntVector& ChunkCoord);

@@ -179,7 +179,7 @@ public:
 
     // === 기존 메서드 (개선됨) ===
     
-    void FillChunkData(FChunkData& ChunkData, const FIntVector& ChunkCoord) const;
+    void FillChunkData(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
 
     UFUNCTION(BlueprintCallable, Category="Noise")
     float Generate3DNoise(const FVector& Position) const;
@@ -191,13 +191,13 @@ private:
     // === 생성 모드별 구현 ===
     
     /** Legacy FNoiseSettings 방식으로 청크 데이터 채우기 */
-    void FillChunkDataLegacy(FChunkData& ChunkData, const FIntVector& ChunkCoord) const;
+    void FillChunkDataLegacy(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
     
     /** CavePreset DensityFunction 방식으로 청크 데이터 채우기 */
-    void FillChunkDataCavePresets(FChunkData& ChunkData, const FIntVector& ChunkCoord) const;
+    void FillChunkDataCavePresets(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
     
     /** Hybrid 방식으로 청크 데이터 채우기 */
-    void FillChunkDataHybrid(FChunkData& ChunkData, const FIntVector& ChunkCoord) const;
+    void FillChunkDataHybrid(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
 
     // === FastNoiseLite 인스턴스들 ===
     

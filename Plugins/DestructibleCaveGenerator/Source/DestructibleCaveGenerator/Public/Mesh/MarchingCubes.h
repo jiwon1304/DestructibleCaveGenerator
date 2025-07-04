@@ -78,9 +78,9 @@ public:
 	float IsoLevel = 0.3f;
 	
 	static void GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
-		const FChunkData& ChunkData,
-		int32 LODLevel,
-		FMultiMeshData& OutMultiMesh);
+	                            const FChunkData* ChunkData,
+	                            int32 LODLevel,
+	                            FMultiMeshData& OutMultiMesh);
 private:
 	// 마칭 큐브 테이블
 	//MarchingTable.h에 선언되어있음

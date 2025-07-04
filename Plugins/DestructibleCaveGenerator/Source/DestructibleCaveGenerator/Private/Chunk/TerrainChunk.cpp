@@ -45,9 +45,9 @@ void UTerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  UMarchingCu
 	ProceduralMesh->SetMobility(EComponentMobility::Static); // 이건 나중에 액터 위치 변경할때 풀어야함.*/
 }
 
-
-void UTerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
+void UTerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::PrepareMesh)
 	FScopeLock Lock(&MeshDataLock); // 이 함수 전체를 Lock
 	if (!MarchingCubesGenerator) return;
 	bIsPreparing=true;
@@ -105,6 +105,7 @@ void UTerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
 /*
 void UTerrainChunk::GenerateMesh()
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::GenerateMesh)
     FScopeLock Lock(&MeshDataLock);
 	if (!IsValid(this)|| !ProceduralMesh)
 		return;

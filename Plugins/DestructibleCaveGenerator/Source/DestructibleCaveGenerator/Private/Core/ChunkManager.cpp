@@ -37,32 +37,27 @@ void UChunkManager::ProcessChunks()
 	ChunkPool->TickResize();
 }
 
-bool UChunkManager::GetChunkData(const FIntVector& ChunkCoord, FChunkData& OutChunkData)
+FChunkData* UChunkManager::GetChunkData(const FIntVector& ChunkCoord)
 {
-	if (ChunkDataMap.Contains(ChunkCoord))
-	{
-		OutChunkData = ChunkDataMap[ChunkCoord];
-		return true;
-	}
-	else
-	{
-		return false;
-	}
+    if (FChunkData** Found = ChunkDataMap.Find(ChunkCoord))
+    {
+        return *Found; // 포인터 반환
+    }
+    return nullptr;
 }
 
 void UChunkManager::MarkAsRebuildNeeded(const FIntVector& ChunkCoord)
 {
 }
 
-UTerrainChunk* UChunkManager::LoadChunk(const FIntVector& ChunkCoord, const UNoiseGenerator* NoiseGenerator,
-                                        FChunkData& OutChunkData)
+UTerrainChunk* UChunkManager::LoadChunk(const FIntVector& ChunkCoord, const UNoiseGenerator* NoiseGenerator)
 {
-	TRACE_CPUPROFILER_EVENT_SCOPE_STR("LoadChunk")
-	if (!ChunkPool) return nullptr;
-
-	// 이미 활성 청크가 있다면 반환
-	if (ActiveChunks.Contains(ChunkCoord))
-		return ActiveChunks[ChunkCoord];
+    TRACE_CPUPROFILER_EVENT_SCOPE_STR("LoadChunk")
+    if (!ChunkPool) return nullptr;
+    
+    // 이미 활성 청크가 있다면 반환
+    if (ActiveChunks.Contains(ChunkCoord))
+        return ActiveChunks[ChunkCoord];
 
 	
 	if (UTerrainChunk* ChunkActor = ChunkPool->RentChunk())
@@ -72,13 +67,13 @@ UTerrainChunk* UChunkManager::LoadChunk(const FIntVector& ChunkCoord, const UNoi
 		//ChunkActor->SetActorLocation(WorldLocation);
 		//ChunkActor->ChunkCoordinate = ChunkCoord;
 
-		// 만약 청크데이터가 없다면 새로 생성
-		if (!ChunkDataMap.Contains(ChunkCoord))
-		{
-			OutChunkData.InitializeData(ChunkSize);
-			NoiseGenerator->FillChunkData(OutChunkData, ChunkCoord);
-			ChunkDataMap.Add(ChunkCoord, OutChunkData);
-		}
+        // 만약 청크데이터가 없다면 새로 생성
+        if (!ChunkDataMap.Contains(ChunkCoord))
+        {
+            FChunkData* ChunkData = new FChunkData();
+            NoiseGenerator->FillChunkData(ChunkData, ChunkCoord);
+            ChunkDataMap.Add(ChunkCoord, ChunkData);
+        }
 
 		ChunkActor->InitializeChunk(ChunkCoord,MarchingCubes, OwnerManager);
 
@@ -246,22 +241,22 @@ void UChunkManager::UpdateChunkStreaming(const FVector& ReferenceLocation, UNois
 
 FIntVector UChunkManager::WorldToChunkCoord(const FVector& WorldLocation) const
 {
-	// 월드 좌표 → 청크 좌표 변환 (음수 좌표도 정렬되도록)
-	return FIntVector(
-		FMath::FloorToInt(WorldLocation.X / (ChunkSize * VoxelSize)),
-		FMath::FloorToInt(WorldLocation.Y / (ChunkSize * VoxelSize)),
-		FMath::FloorToInt(WorldLocation.Z / (ChunkSize * VoxelSize))
-	);
+    // 월드 좌표 → 청크 좌표 변환 (음수 좌표도 정렬되도록)
+    return FIntVector(
+        FMath::FloorToInt(WorldLocation.X / (CHUNK_SIZE * VoxelSize)),
+        FMath::FloorToInt(WorldLocation.Y / (CHUNK_SIZE * VoxelSize)),
+        FMath::FloorToInt(WorldLocation.Z / (CHUNK_SIZE * VoxelSize))
+    );
 }
 
 FVector UChunkManager::ChunkToWorldLocation(const FIntVector& ChunkCoord) const
 {
-	// 청크 좌표 → 월드 좌표 변환 (청크의 시작점 위치)
-	return FVector(
-		ChunkCoord.X * ChunkSize * VoxelSize,
-		ChunkCoord.Y * ChunkSize * VoxelSize,
-		ChunkCoord.Z * ChunkSize * VoxelSize
-	);
+    // 청크 좌표 → 월드 좌표 변환 (청크의 시작점 위치)
+    return FVector(
+        ChunkCoord.X * CHUNK_SIZE * VoxelSize,
+        ChunkCoord.Y * CHUNK_SIZE * VoxelSize,
+        ChunkCoord.Z * CHUNK_SIZE * VoxelSize
+    );
 }
 
 TArray<UTerrainChunk*> UChunkManager::GetChunksInRadius(const FVector& Center, float Radius)
@@ -279,7 +274,7 @@ TArray<UTerrainChunk*> UChunkManager::GetChunksInRadius(const FVector& Center, f
 		if (!Chunk) continue;
 
 		FVector Origin =ChunkToWorldLocation(Chunk->ChunkCoordinate);
-		FVector Extent =FVector(ChunkSize*VoxelSize);
+		FVector Extent =FVector(CHUNK_SIZE*VoxelSize);
 
 		FBox ChunkBox(Origin - Extent, Origin + Extent);
 		//일단 AABB끼리 검사. 나중에 Sphere-Box 비교 찾으면 바꾸면 될듯
@@ -308,7 +303,7 @@ TArray<UTerrainChunk*> UChunkManager::GetChunksInBox(const FBox& Box)
 
 		//Chunk->GetActorBounds(false, Origin, Extent);
 		FVector Origin =ChunkToWorldLocation(Chunk->ChunkCoordinate);
-		FVector Extent =FVector(ChunkSize*VoxelSize);
+		FVector Extent =FVector(CHUNK_SIZE*VoxelSize);
 		FBox ChunkBox(Origin - Extent, Origin + Extent);
 
 		// 두 AABB가 겹치는지 검사
@@ -372,8 +367,7 @@ void UChunkManager::UpdateChunksBlockingSerial(const FVector& ReferenceLocation,
 
 	for (UTerrainChunk* Chunk : ChunksToPrepareMesh)
 	{
-		FChunkData ChunkData;
-		if (GetChunkData(Chunk->ChunkCoordinate, ChunkData))
+		if (FChunkData* ChunkData = GetChunkData(Chunk->ChunkCoordinate))
 		{
 			Chunk->PrepareMesh(0, ChunkData);
 			UploadMesh(Chunk);
@@ -404,18 +398,17 @@ void UChunkManager::UpdateChunksBlockingParallel(const FVector& ReferenceLocatio
 		uint32 StartChunkIdx = ThreadIdx * NumChunksPerThread;
 		uint32 EndChunkIdx = FMath::Min(StartChunkIdx + NumChunksPerThread, NumChunksToGenerateMesh);
 
-		for (uint32 ChunkIdx = StartChunkIdx; ChunkIdx < EndChunkIdx; ++ChunkIdx)
-		{
-			if (UTerrainChunk* Chunk = ChunksToGenerateMesh[ChunkIdx])
-			{
-				FChunkData ChunkData;
-				if (GetChunkData(Chunk->ChunkCoordinate, ChunkData))
-				{
-					Chunk->PrepareMesh(0, ChunkData);
-				}
-			}
-		}
-	});
+        for (uint32 ChunkIdx = StartChunkIdx; ChunkIdx < EndChunkIdx; ++ChunkIdx)
+        {
+            if (UTerrainChunk* Chunk = ChunksToGenerateMesh[ChunkIdx])
+            {
+                if (FChunkData* ChunkData = GetChunkData(Chunk->ChunkCoordinate))
+                {
+                    Chunk->PrepareMesh(0, ChunkData);
+                }
+            }
+        }
+    });
 
 
 	PROFILE_BEGIN("Parallel-GenMesh")
@@ -484,25 +477,24 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
 	TArray<TUniquePtr<UE::Tasks::TTask<void>>> Tasks;
 	Tasks.Reserve(NumChunksToGenerateMesh);
 
-	for (UTerrainChunk* Chunk : ChunksToGenerateMesh)
-	{
-		//Chunk->SetActorRelativeScale3D(FVector(VoxelSize, VoxelSize, VoxelSize));
-		UE::Tasks::TTask<UTerrainChunk*> Task =
-			UE::Tasks::Launch(UE_SOURCE_LOCATION,
-			                  [this, Chunk]
-			                  {
-				                  FChunkData ChunkData;
-				                  if (GetChunkData(Chunk->ChunkCoordinate, ChunkData))
-				                  {
-					                  Chunk->PrepareMesh(0, ChunkData);
-					                  return Chunk;
-				                  }
-				                  return static_cast<UTerrainChunk*>(nullptr);
-			                  });
-		PrepareMeshTasks.Enqueue(MoveTemp(Task));
-	}
-	PROFILE_END("UpdateChunksTask-GetRequiredChunks")
-	PROFILE_END("UpdateChunksTask")
+    for (UTerrainChunk* Chunk : ChunksToGenerateMesh)
+    {
+        // Chunk->SetActorRelativeScale3D(FVector(VoxelSize,VoxelSize,VoxelSize));
+        UE::Tasks::TTask<UTerrainChunk*> Task =
+            UE::Tasks::Launch(UE_SOURCE_LOCATION,
+                [this, Chunk]
+                {
+                    if (FChunkData* ChunkData = GetChunkData(Chunk->ChunkCoordinate))
+                    {
+                        Chunk->PrepareMesh(0, ChunkData);
+                        return Chunk;
+                    }
+                    return static_cast<UTerrainChunk*>(nullptr);
+                });
+        PrepareMeshTasks.Enqueue(MoveTemp(Task));
+    }
+    PROFILE_END("UpdateChunksTask-GetRequiredChunks")
+    PROFILE_END("UpdateChunksTask")
 }
 
 void UChunkManager::UpdateChunksScheduled(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
@@ -650,11 +642,11 @@ void UChunkManager::DrawDebugBounds(UWorld* World, FColor Color, float Duration,
 	{
 		const FIntVector& ChunkCoord = Pair.Key;
 
-		// 원하는 작업 수행
-		if (UTerrainChunk* Chunk = Pair.Value)
-		{
-			const FVector Origin = FVector(ChunkCoord) * ChunkSize * VoxelSize;
-			const FVector BoxExtent = FVector(ChunkSize * VoxelSize * 0.5f);
+        // 원하는 작업 수행
+        if (UTerrainChunk* Chunk = Pair.Value)
+        {
+            const FVector Origin = FVector(ChunkCoord) * CHUNK_SIZE * VoxelSize;
+            const FVector BoxExtent = FVector(CHUNK_SIZE * VoxelSize * 0.5f);
 
 			DrawDebugBox(
 				World,

@@ -3,30 +3,29 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Container/LinearArray32.h"
+#include "Container/MortonArray32.h"
 #include "UObject/Object.h"
 #include "ChunkData.generated.h"
 
-/**
- * 현재는 TBitArray를 쓰면 더 느려짐.
- * 해결하려면 TBitArray전용 Iterator를 사용해야함
- * -> FMarchingCubes를 조금 수정해서 Implicit을 evaluate하지 않고 array를 iterate 할 수 있도록 코드를 수정해야함.
- */
-// #define DCG_USE_BITARRAY
+typedef uint8 mat_type;
+#define CHUNK_SIZE 15
+#define CHUNK_MARGIN 0
+#define CHUNK_DENSITY_MIN -1.f
+#define CHUNK_DENSITY_MAX 1.f
 
+// USTRUCT(/*BlueprintType*/)
+// struct DESTRUCTIBLECAVEGENERATOR_API FVoxelData
+// {
+// 	GENERATED_BODY()
+// 	// 바이옴 정보
+// 	// UPROPERTY(EditAnywhere, BlueprintReadWrite)
+// 	uint8 BiomeType = 0;
+// };
 
-USTRUCT(/*BlueprintType*/)
-struct DESTRUCTIBLECAVEGENERATOR_API FVoxelData
-{
-	GENERATED_BODY()
-	
-	// 재료 타입 (광물 등)
-	// UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	uint8 MaterialType = 0;
-
-	// 바이옴 정보
-	// UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	uint8 BiomeType = 0;
-};
+// using ChunkMaterialArray = TMortonArray32<mat_type, CHUNK_SIZE + 1, CHUNK_MARGIN>;
+// using ChunkVoxelDataArray = TMortonArray32<FVoxelData, CHUNK_SIZE + 1, CHUNK_MARGIN>;
+using ChunkDensityArray = TLinearArray3D<float, CHUNK_SIZE + 1, CHUNK_MARGIN>; 
 
 /**
  * 청크 내부의 정보
@@ -43,74 +42,59 @@ USTRUCT()
 struct DESTRUCTIBLECAVEGENERATOR_API FChunkData
 {
 	GENERATED_BODY()
-
 public:
-	FChunkData();
-	// 데이터 초기화
-	void InitializeData(int32 InChunkSize);
-
-	// 복셀 접근
-	FVoxelData GetVoxelData(const FIntVector& Coord) const;
-
-	float GetDensity(const FIntVector& Coord) const;
-
-// 	TFunction<float(int32)> GetDensityFunction() const
-// 	{
-// 		return [this](int32 Index)
-// 		{
-// #ifndef DCG_USE_BITARRAY
-// 			return Density[Index];
-// #else
-// 			return Density[Index] ? 1.f : 0.f;
-// #endif
-// 		};
-// 	}
-
-	void SetVoxelData(const FIntVector& Coord, const FVoxelData& InVoxelData);
+	// ChunkMaterialArray MaterialData;
+	// ChunkVoxelDataArray VoxelData;
+	TMap<mat_type, ChunkDensityArray> DensityMap;
 	
-	void SetDensity(const FIntVector& Coord, const float InDensity);
-
-	bool IsValidCoord(const FIntVector& Coord) const;
-
-	int32 GetChunkSize() const { return Size; }
-
-	// 3D 인덱스 변환
-	int32 CoordToIndex(const FIntVector& Coord) const;
-
 	// 데이터 수정
-	bool ModifyVoxelsSphere(const FVector& Center, float Radius, float VoxelSize, const FIntVector& ChunkCoord, float Strength=-1.0f);
-	int32 ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float VoxelSize, const FIntVector& ChunkCoord, float Strength=-1.0f);
-
-private:
-	// 복셀 데이터 배열 (3D)
-#ifndef DCG_USE_BITARRAY
-	TArray<float> Density;
-#else
-	TBitArray<> Density;
-#endif
-
-	TArray<FVoxelData> VoxelData;
+	int32 ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float VoxelSize, const FIntVector& ChunkCoord, float Strength);
 	
-	int32 Size = 32;
-
-private:
-	bool bInitialized = false;
-
-	FORCEINLINE void SetDensityByIndex(int32 Index, float InDensity	) {
-#ifndef DCG_USE_BITARRAY
-		Density[Index] = InDensity;
-#else
-		Density[Index] = InDensity > 0;
-#endif
-	}
-
-	FIntVector IndexToCoord(int32 Index) const;
-
 	// 직렬화 (디스크 저장용)
 	void SerializeToBytes(TArray<uint8>& OutBytes) const;
 	void DeserializeFromBytes(const TArray<uint8>& InBytes);
-public:
+
 	//Mat 관련
 	TSet<uint8> CollectUsedMaterialTypes() const;
 
+	// 전체 Density중 가장 큰 값만을 저장
+	ChunkDensityArray GetMaxDensity() const;
+
+	// 모든 Array의 값을 수정
+	void SetDensityForAllArrays(int16 x, int16 y, int16 z, float InDensity)
+	{
+		for (auto& Pair : DensityMap)
+		{
+			Pair.Value.Set(x,y,z, InDensity);
+		}
+	}
+
+	void SetDensityForAllArrays(FIntVector Coord, float InDensity)
+	{
+		for (auto& Pair : DensityMap)
+		{
+			Pair.Value.Set(Coord, InDensity);
+		}
+	}
+	
+private:
+	int32 ModifyDensityRecursive_Parallel(
+		const FIntVector& Min, const FIntVector& Max,
+		int32 Size, float VoxelSize, const FVector& ChunkOrigin,
+		const FShapeData& ShapeData, const FTransform& ShapeTransform,
+		const FTransform& InverseTransform, const float& RadiusSquared,
+		const ChunkDensityArray& MaxDensityArray,
+		float Strength,
+		int32 CurrentDepth = 0,
+		int32 MaxDepth = 2);
+
+	void ModifyDensityRecursive(
+		const FIntVector& Min, const FIntVector& Max,
+		int32 Size, float VoxelSize, const FVector& ChunkOrigin,
+		const FShapeData& ShapeData, const FTransform& ShapeTransform,
+		const ChunkDensityArray& MaxDensityArray,
+		float Strength,
+		int32& NumModified,
+		int32 CurrentDepth = 0,
+		int32 MaxDepth = 2);
 };

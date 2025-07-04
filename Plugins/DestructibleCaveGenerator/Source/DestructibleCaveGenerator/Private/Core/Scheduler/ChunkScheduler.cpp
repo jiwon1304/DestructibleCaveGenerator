@@ -59,8 +59,7 @@ void UChunkScheduler::PrepareNewChunks(TArray<UTerrainChunk*>& ChunksToGenerateM
 			UE::Tasks::Launch(UE_SOURCE_LOCATION,
 			                  [ChunkManager = this->ChunkManager, Chunk]
 			                  {
-				                  FChunkData ChunkData;
-				                  if (ChunkManager->GetChunkData(Chunk->ChunkCoordinate, ChunkData))
+				                  if (FChunkData* ChunkData = ChunkManager->GetChunkData(Chunk->ChunkCoordinate))
 				                  {
 					                  Chunk->PrepareMesh(0, ChunkData);
 					                  return Chunk;
@@ -131,9 +130,9 @@ void UChunkScheduler::PrepareExistingChunks(TArray<UTerrainChunk*>& ChunksToUpda
 
 		if (NeedsPhysicsInteraction(Chunk, PlayerLocation))
 		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(PrepareExistingChunks-NeedsPhysicsInteraction)
 			PROFILE_BEGIN("PrepareExistingChunks-NeedsPhysicsInteraction")
-			FChunkData ChunkData;
-			if (ChunkManager->GetChunkData(Chunk->ChunkCoordinate, ChunkData))
+			if (FChunkData* ChunkData = ChunkManager->GetChunkData(Chunk->ChunkCoordinate))
 			{
 				Chunk->PrepareMesh(0, ChunkData);
 				{
@@ -153,11 +152,12 @@ void UChunkScheduler::PrepareExistingChunks(TArray<UTerrainChunk*>& ChunksToUpda
 				}
 			}
 			PROFILE_END("PrepareExistingChunks-NeedsPhysicsInteraction")
-		}else
+		}
+		else
 		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(PrepareExistingChunks-Else)
 			PROFILE_BEGIN("PrepareExistingChunks-Else")
-			FChunkData ChunkData;
-			if (ChunkManager->GetChunkData(Chunk->ChunkCoordinate, ChunkData))
+			if (FChunkData* ChunkData = ChunkManager->GetChunkData(Chunk->ChunkCoordinate))
 			{
 				Chunk->PrepareMesh(0, ChunkData);
 				{
@@ -470,7 +470,7 @@ bool UChunkScheduler::IsInViewFrustum(UTerrainChunk* Chunk) const
 	//Chunk->GetActorBounds(false, Origin, BoxExtent);
 
 	FVector Origin =ChunkManager->ChunkToWorldLocation(Chunk->ChunkCoordinate);
-	FVector Extent =FVector(ChunkManager->ChunkSize*ChunkManager->VoxelSize);
+	FVector Extent =FVector(CHUNK_SIZE*ChunkManager->VoxelSize);
 	// 엔진의 최적화된 교차 검사 함수 사용
 	return ViewFrustum.IntersectBox(Origin, Extent);
 }
