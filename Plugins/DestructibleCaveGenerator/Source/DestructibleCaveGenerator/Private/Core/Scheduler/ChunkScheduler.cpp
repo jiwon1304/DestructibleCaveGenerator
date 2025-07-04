@@ -7,24 +7,30 @@
 #include "Chunk/TerrainChunk.h"
 #include "Core/ChunkManager.h"
 #include "Kismet/GameplayStatics.h"
-
+#define PREPARE_TASK
 void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateMesh, const FVector& PlayerLocation)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::PrepareNewChunks);
 	PROFILE_BEGIN("PrepareNewChunks")
 	// 0. 완료된 Task 처리
+#ifdef PREPARE_TASK
 	TArray<UE::Tasks::TTask<ATerrainChunk*>> CompletedTasks;
-	while (!NewMeshTasks.IsEmpty())
+	TArray<UE::Tasks::TTask<ATerrainChunk*>> TempQueue;
+	UE::Tasks::TTask<ATerrainChunk*> TaskDone;
+	while (NewMeshTasks.Dequeue(TaskDone))
 	{
-		UE::Tasks::TTask<ATerrainChunk*> TaskDone;
-		if (!NewMeshTasks.Peek(TaskDone))
-			break;
-
-		if (!TaskDone.IsCompleted())
-			break;
-
-		NewMeshTasks.Pop();
-		CompletedTasks.Add(MoveTemp(TaskDone));
+		if (TaskDone.IsCompleted())
+		{
+			CompletedTasks.Add(MoveTemp(TaskDone));
+		}
+		else
+		{
+			TempQueue.Add(MoveTemp(TaskDone));
+		}
 	}
+	// 다시 미완성된 태스크들을 큐에 삽입
+	for (auto& Task : TempQueue)
+		NewMeshTasks.Enqueue(MoveTemp(Task));
 	{
 		FScopeLock LockRender(&RenderQueueLock);
 		FScopeLock LockBackground(&BackgroundQueueLock);
@@ -63,12 +69,55 @@ void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateM
 			                  });
 		NewMeshTasks.Enqueue(MoveTemp(Task));
 	}
+#else
+	if (ChunksToGenerateMesh.IsEmpty() || !ChunkManager)
+		return;
+	const FVector Scale = FVector(ChunkManager->VoxelSize);
+	for (ATerrainChunk* Chunk : ChunksToGenerateMesh)
+	{
+		if (Chunk && !IsChunkDestroyed(Chunk))
+		{
+			Chunk->SetActorRelativeScale3D(Scale);
+		}
+	}
+
+	ParallelFor(ChunksToGenerateMesh.Num(), [&](int32 Index)
+	{
+		ATerrainChunk* Chunk = ChunksToGenerateMesh[Index];
+		if (!Chunk || IsChunkDestroyed(Chunk))
+			return;
+		
+		FChunkData ChunkData;
+		if (!ChunkManager->GetChunkData(Chunk->ChunkCoordinate, ChunkData))
+			return;
+
+		Chunk->PrepareMesh(0, ChunkData);
+
+		const float Priority = EvaluatePriority(Chunk);
+		const double Cost = EstimateCost(Chunk);
+
+		/*{
+			FScopeLock LockRender(&RenderQueueLock);
+			if (GenQueue_RenderMap.Contains(Chunk))
+				return;
+		}*/
+
+		{
+			FScopeLock LockBackground(&BackgroundQueueLock);
+			if (!GenQueue_BackgroundMap.Contains(Chunk))
+			{
+				GenQueue_BackgroundMap.Add(Chunk, {Chunk, Priority, Cost});
+			}
+		}
+	});
+#endif
 	PROFILE_END("PrepareNewChunks")
 
 }
 
 void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpdateMesh, const FVector& PlayerLocation)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::PrepareExistingChunks);
 	if (ChunksToUpdateMesh.IsEmpty() || !ChunkManager)
 		return;
 	PROFILE_BEGIN("PrepareExistingChunks")
@@ -104,7 +153,7 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 				}
 			}
 			PROFILE_END("PrepareExistingChunks-NeedsPhysicsInteraction")
-		}		else
+		}else
 		{
 			PROFILE_BEGIN("PrepareExistingChunks-Else")
 			FChunkData ChunkData;
@@ -159,9 +208,9 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 		FChunkTask& Task = It.Value();
 		if (Task.Chunk && !IsChunkDestroyed(Task.Chunk))
 		{
-			Task.Chunk->ProceduralMesh->bUseAsyncCooking = false;
+			//Task.Chunk->ProceduralMesh->bUseAsyncCooking = false;
 			Task.Chunk->GenerateMesh();
-			Task.Chunk->ProceduralMesh->bUseAsyncCooking = true;
+			//Task.Chunk->ProceduralMesh->bUseAsyncCooking = true;
 		}
 		It.RemoveCurrent();
 	}
@@ -185,6 +234,7 @@ void UChunkScheduler::ProcessGenQueue()
 
 void UChunkScheduler::UpdateCameraViewProjection(UWorld* WorldContext)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::UpdateCameraViewProjection);
 	APlayerController* PC = UGameplayStatics::GetPlayerController(WorldContext, 0);
 	if (!PC || !PC->PlayerCameraManager) return;
 
@@ -232,9 +282,10 @@ int32 UChunkScheduler::GetDistanceFromCamera(const ATerrainChunk* Chunk) const
 }
 void UChunkScheduler::ProcessGenQueue_Render()
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::ProcessGenQueue_Render);
 	//FScopeLock Lock(&RenderQueueLock);
 	PROFILE_BEGIN("ProcessGenQueue_Render")
-	const double StartTime = FPlatformTime::Seconds();
+	double StartTime = FPlatformTime::Seconds();
 	const double MaxDuration_Stage1 = 0.002; // 프러스텀 우선 2ms
 	const double MaxDuration_Stage2 = 0.001; // 나머지 2ms
 
@@ -296,7 +347,7 @@ void UChunkScheduler::ProcessGenQueue_Render()
 
 		Elapsed = FPlatformTime::Seconds() - StartTime;
 	}
-
+	//StartTime = FPlatformTime::Seconds();
 	for (FChunkTask& Task : SortedNonFrustumChunks)
 	{
 		if (Elapsed >= (MaxDuration_Stage1 + MaxDuration_Stage2))
@@ -309,7 +360,6 @@ void UChunkScheduler::ProcessGenQueue_Render()
 
 		Elapsed = FPlatformTime::Seconds() - StartTime;
 	}
-	UE_LOG(LogChunk, Warning, TEXT("%d %d"),SortedFrustumChunks.Num(),SortedNonFrustumChunks.Num());
 	{
 		FScopeLock Lock(&RenderQueueLock);
 		for (const FChunkTask& Task : RemainingFrustumChunks)
@@ -327,6 +377,8 @@ void UChunkScheduler::ProcessGenQueue_Render()
 
 void UChunkScheduler::ProcessGenQueue_Background()
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::ProcessGenQueue_Background);
+
 	//FScopeLock Lock(&BackgroundQueueLock);
 	PROFILE_BEGIN("ProcessGenQueue_Background")
 	const double MaxDuration_Stage1 = 0.001; // 용량 적은 청크

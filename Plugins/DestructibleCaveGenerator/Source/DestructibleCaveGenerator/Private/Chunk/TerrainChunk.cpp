@@ -60,7 +60,7 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
 	if (bNeedsRebuild)
 	{
 		LODMeshCache.Empty();
-		bNeedsRebuild = false;
+		bNeedsRebuild=false;
 	}
 	else
 	{
@@ -88,7 +88,7 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData& ChunkData)
 	Marcher->Reset();
 	UMarchingCubes::GenerateMeshCPU(*Marcher, ChunkData, LODLevel,MeshData);
 	Marcher->Reset();
-
+	
 	LODMeshCache.Add(LODLevel, MeshData);
 	bIsPreparing=false;
 }

@@ -569,7 +569,7 @@ void UChunkManager::LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, 
         else
         {
             ATerrainChunk* Chunk = ActiveChunks[Coord];
-            if (Chunk->bNeedsRebuild)
+            if (Chunk->bNeedsRebuild&&!Chunk->bIsPreparing)
             {
                 ChunksToPrepareMesh.Add(Chunk); // 기존 청크도 포함
             }
@@ -605,7 +605,7 @@ void UChunkManager::LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, 
         else
         {
             ATerrainChunk* Chunk = ActiveChunks[Coord];
-            if (Chunk->bNeedsRebuild)
+            if (Chunk->bNeedsRebuild&&!Chunk->bIsPreparing)
             {
                 ChunksToUpdateMesh.Add(Chunk); // 기존 청크도 포함
             }
