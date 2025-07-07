@@ -927,9 +927,6 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 
 	PROFILE_END("FChunkData::ModifyVoxelsByShape")
 
-	if (NumModified > 0)
-	UE_LOG(LogTemp, Error, TEXT("NumModified %d"), NumModified)
-	
 	return NumModified;
 }
 

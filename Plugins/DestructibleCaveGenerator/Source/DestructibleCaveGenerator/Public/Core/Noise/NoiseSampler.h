@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
 #include "Core/NoiseGenerator.h"
-#include "FastNoiseLite.h"
+#include "FastNoiseLite/FastNoiseLite.h"
 #include "NoiseSampler.generated.h"
 
 /**

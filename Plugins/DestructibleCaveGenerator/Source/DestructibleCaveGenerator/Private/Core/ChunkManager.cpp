@@ -23,7 +23,6 @@ void UChunkManager::Initialize(ATerrainManager* InManager)
 	ChunkScheduler->SetChunkManager(this);
 	// 멤버 초기화
 	ChunkPool = NewObject<UChunkPool>(this);
-	MarchingCubes = NewObject<UMarchingCubes>(this);
 	if (ChunkPool)
 	{
 		ChunkPool->Initialize(InitialPoolSize, INT_MAX, 2, UTerrainChunk::StaticClass());
@@ -75,7 +74,7 @@ UTerrainChunk* UChunkManager::LoadChunk(const FIntVector& ChunkCoord, const UNoi
             ChunkDataMap.Add(ChunkCoord, ChunkData);
         }
 
-		ChunkActor->InitializeChunk(ChunkCoord,MarchingCubes, OwnerManager);
+		ChunkActor->InitializeChunk(ChunkCoord, &MarchingCubes, OwnerManager);
 
 		// LOD, 상태 등 초기화 (필요하다면)
 		ChunkActor->CurrentLOD = 0;

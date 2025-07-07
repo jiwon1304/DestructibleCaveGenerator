@@ -30,7 +30,7 @@ void UTerrainChunk::SetActive(bool bActive)
 	SetActorTickEnabled(bActive);*/
 }
 
-void UTerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  UMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager)
+void UTerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  FCaveMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager)
 {
 	ChunkCoordinate = InChunkCoord;
 	MarchingCubesGenerator = InMarchingCubesGenerator;
@@ -53,7 +53,6 @@ void UTerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
 	bIsPreparing=true;
 	CurrentLOD = LODLevel;
 
-
 	if (bNeedsRebuild)
 	{
 		LODMeshCache.Empty();
@@ -70,22 +69,7 @@ void UTerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
 
 	// 마칭 큐브를 사용해서 메시를 생성
 	FMultiMeshData MeshData;
-	//MarchingCubesGenerator->GenerateMesh(ChunkData, ChunkCoordinate, LODLevel, MeshData);
-	// 개별 보유 Marcher 사용 (생성자는 생성 시점에 초기화되어야 함)
-	//if (!Marcher.IsValid())
-	if (!Marcher)
-	{
-		Marcher = new UE::Geometry::FMarchingCubes();
-		//Marcher = MakeUnique<UE::Geometry::FMarchingCubes>();
-	}
-
-	//Marcher->Clear(); // 이전 결과가 있을 수 있으니 초기화
-	//1. 직진만 하는데 한 오브젝트에서 2번 호출될 수 있는지 확인
-	//2. 공유데이터 여부 확인
-	Marcher->Reset();
-	//임시로 이렇게 하고 바꿔야함
-	UMarchingCubes::GenerateMeshCPU(*Marcher, ChunkData, LODLevel,MeshData);
-	Marcher->Reset();
+	MarchingCubesGenerator->GenerateMesh(ChunkData, LODLevel, MeshData);
 	Lock.Unlock();
 	LODMeshCache.Add(LODLevel, MeshData);
 	bIsPreparing=false;
@@ -149,7 +133,6 @@ void UTerrainChunk::ResetChunk()
 	LODMeshCache.Empty();
 	/*ProceduralMesh->ClearAllMeshSections();
 	ProceduralMesh->SetMobility(EComponentMobility::Movable);*/
-	Marcher->Reset();
 	SetActive(false);
 }
 /*void UTerrainChunk::RebuildLOD(int32 LODLevel, const FChunkData& ChunkData)

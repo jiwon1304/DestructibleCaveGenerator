@@ -3,6 +3,9 @@
 #include "CoreMinimal.h"
 #include "CaveArrayBase.h"
 
+/**
+ * Size가 작을 때 (< 64 정도) 사용합니다.
+ */
 template <typename ElementType, int32 Size, int32 Margin>
 class TLinearArray3D : public TCaveArrayBase<ElementType, Size, Margin, TLinearArray3D<ElementType, Size, Margin>>
 {

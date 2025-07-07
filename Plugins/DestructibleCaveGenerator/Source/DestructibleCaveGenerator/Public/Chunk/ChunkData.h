@@ -9,7 +9,7 @@
 #include "ChunkData.generated.h"
 
 typedef uint8 mat_type;
-#define CHUNK_SIZE 15
+#define CHUNK_SIZE 16
 #define CHUNK_MARGIN 0
 #define CHUNK_DENSITY_MIN -1.f
 #define CHUNK_DENSITY_MAX 1.f

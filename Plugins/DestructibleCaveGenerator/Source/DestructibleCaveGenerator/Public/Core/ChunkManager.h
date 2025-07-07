@@ -12,9 +12,9 @@
 
 class UTerrainChunk;
 class UChunkScheduler;
+struct FMarchingCubes;
 DECLARE_LOG_CATEGORY_EXTERN(LogChunk, Warning, All);
 
-class UMarchingCubes;
 
 /**
  * Chunk load 방식에 대한 Type
@@ -208,8 +208,8 @@ private:
 	/**
 	 * UChunkData -> FMeshData 변환에 사용
 	 */
-	UPROPERTY()
-	UMarchingCubes* MarchingCubes = nullptr;
+	UPROPERTY(EditAnywhere)
+	FCaveMarchingCubes MarchingCubes;
 
 	/**
 	 * 비동기 관련 함수/변수

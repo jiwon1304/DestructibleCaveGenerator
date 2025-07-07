@@ -10,7 +10,7 @@
 
 class ATerrainManager;
 struct FChunkData;
-class UMarchingCubes;
+struct FMarchingCubes;
 /**
  * 실제 월드에 배치되는 청크 액터
  * 메시는 ProceduralMesh, 데이터는 ChunkData에 들어 있습니다.
@@ -38,16 +38,12 @@ public:
 	int32 CurrentLOD = 0;
 
 	// 청크 초기화
-	void InitializeChunk(const FIntVector& InChunkCoord,UMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager);
+	void InitializeChunk(const FIntVector& InChunkCoord, FCaveMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager);
 
 	/**
 	 * 메시에 이용될 데이터 (버텍스, 인덱스 등)을 생성합니다.
 	 */
 	void PrepareMesh(int32 LODLevel, const FChunkData* ChunkData);
-
-	// 메시 생성
-	//TUniquePtr<UE::Geometry::FMarchingCubes> Marcher;
-	UE::Geometry::FMarchingCubes* Marcher;
 
 	/**
 	* Procedural Mesh에서 사용되는 메시를 생성합니다. Game Thread에서만 실행해야 합니다.
@@ -93,8 +89,7 @@ public:
 
 private:
 	// 마칭 큐브 생성기
-	UPROPERTY()
-	UMarchingCubes* MarchingCubesGenerator;
+	FCaveMarchingCubes* MarchingCubesGenerator;
 
 	// LOD별 메시 데이터 캐시
 	UPROPERTY(VisibleAnywhere)

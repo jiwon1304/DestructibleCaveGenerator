@@ -1,30 +1,17 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "Generators/MarchingCubes.h"
 #include "Mesh/MarchingCubes.h"
-#include "Utils/VoxelUtils.h"
-#include "ProceduralMeshComponent.h"
+#include "Generators/MarchingCubes.h"
 #include "Chunk/ChunkData.h"
-#include "ProfileTimerSubsystem.h"
-UMarchingCubes::UMarchingCubes()
-{
-	//Marcher = MakeUnique<UE::Geometry::FMarchingCubes>();
-	/*Marcher = new UE::Geometry::FMarchingCubes();
-	Marcher->bParallelCompute = true;
-	Marcher->bEnableValueCaching = true;*/
-}
+#include "Mesh/Mesher/TransvoxelRegular.h"
 
-UMarchingCubes::~UMarchingCubes()
-{
-}
-
-void ConvertMeshShapeGeneratorToMeshData(const UE::Geometry::FMeshShapeGenerator& Generator,
-									 const FVector& ChunkWorldOrigin,
-									FMeshData& OutMeshData)
+void ConvertMeshShapeGeneratorToMeshData(const UE::Geometry::FMeshShapeGenerator* Generator,
+                                         const FVector& ChunkWorldOrigin,
+                                         FMeshData& OutMeshData)
 {
 	// 정점 변환
-	const TArray<FVector3d>& InVertices = Generator.Vertices;
+	const TArray<FVector3d>& InVertices = Generator->Vertices;
 	OutMeshData.Vertices.Reset(InVertices.Num());
 	for (const FVector3d& V : InVertices)
 	{
@@ -32,7 +19,7 @@ void ConvertMeshShapeGeneratorToMeshData(const UE::Geometry::FMeshShapeGenerator
 	}
 
 	// 삼각형 인덱스 복사
-	const TArray<UE::Geometry::FIndex3i>& InTriangles = Generator.Triangles;
+	const TArray<UE::Geometry::FIndex3i>& InTriangles = Generator->Triangles;
 	OutMeshData.Triangles.Reset(InTriangles.Num() * 3);
 	for (const UE::Geometry::FIndex3i& Tri : InTriangles)
 	{
@@ -78,11 +65,11 @@ void ConvertMeshShapeGeneratorToMeshData(const UE::Geometry::FMeshShapeGenerator
 	// 탄젠트는 현재 미생성
 	OutMeshData.Tangents.Empty();
 }
-void ConvertMeshShapeGeneratorToMultiMeshData(
-	const UE::Geometry::FMeshShapeGenerator& Generator,
-	const FChunkData* ChunkData,
-	FMultiMeshData& OutMultiMeshData)
-{
+// void ConvertMeshShapeGeneratorToMultiMeshData(
+// 	const UE::Geometry::FMeshShapeGenerator* Generator,
+// 	const FChunkData* ChunkData,
+// 	FMultiMeshData& OutMultiMeshData)
+// {
 	// const TArray<FVector3d>& InVertices = Generator.Vertices;
 	// const TArray<UE::Geometry::FIndex3i>& InTriangles = Generator.Triangles;
 	//
@@ -170,64 +157,148 @@ void ConvertMeshShapeGeneratorToMultiMeshData(
 	//
 	// 	OutMultiMeshData.MaterialMeshMap.Add(MatType, MoveTemp(MeshData));
 	// }
-}
+// }
 #define SUBMESH_SINGLE 1
-void UMarchingCubes::GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
-                                     const FChunkData* ChunkData,
-                                     int32 LODLevel,
-                                     FMultiMeshData& OutMultiMesh)
+
+void FCaveMarchingCubes::GenerateMesh(const FChunkData* ChunkData, int32 LODLevel, FMultiMeshData& OutMultiMesh)
 {
-	//PROFILE_SCOPE_TIME("GenerateMeshCPU")
-	const int32 ChunkSize = CHUNK_SIZE;
+	switch (Type)
+	{
+	case EMarchingCubesType::Legacy:
+		GenerateMeshLegacy(ChunkData, LODLevel, OutMultiMesh);
+		break;
+	case EMarchingCubesType::VoxelMesher:
+		GenerateMeshMesher(ChunkData, LODLevel, OutMultiMesh);
+	case EMarchingCubesType::TransVoxel:
+		GenerateMeshTransVoxel(ChunkData, LODLevel, OutMultiMesh);
+		break;
+	case EMarchingCubesType::GPU:
+		break;
+	default: ;
+	}
+}
 
-	//Marcher.Clear(); // 반드시 클리어
-
+void FCaveMarchingCubes::GenerateMeshLegacy(
+	const FChunkData* ChunkData,
+	int32 LODLevel,
+	FMultiMeshData& OutMultiMesh)
+{
+	
+	UE::Geometry::FMarchingCubes* Marcher = new UE::Geometry::FMarchingCubes();
+	Marcher->Reset();
+	
 	// 0~ChunkSize 범위로 정규화된 공간
 	FVector WorldMin = FVector::ZeroVector;
-	FVector WorldMax = FVector(ChunkSize-1);
-	
-	/*FVector WorldMin = ChunkWorldOrigin;
-	FVector WorldMax = ChunkWorldOrigin+FVector(ChunkSize)*VoxelSize;*/
-	
-	Marcher.Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
-	Marcher.CubeSize = 1.0;
-	Marcher.IsoValue = 0.0;
-	Marcher.bParallelCompute = false;
+	FVector WorldMax = FVector(CHUNK_SIZE-1);
+
+	Marcher->Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
+	Marcher->CubeSize = 1.0f;
+	Marcher->bParallelCompute = true;
 #ifndef SUBMESH_SINGLE
+	Marcher->IsoValue = 0.0;
 	ChunkDensityArray MaxDensity = ChunkData->GetMaxDensity();
-	Marcher.Implicit = [&MaxDensity](UE::Math::TVector<double> Pos) -> double
+	Marcher->Implicit = [&MaxDensity](UE::Math::TVector<double> Pos) -> double
 	{
 		FIntVector Coord = FIntVector(Pos);
 		return MaxDensity.Get(Coord);
 	};
 	
-	Marcher.Generate();
+	Marcher->Generate();
 	ConvertMeshShapeGeneratorToMultiMeshData(Marcher, ChunkData,OutMultiMesh);
-	Marcher.Reset();
+	Marcher->Reset();
 #else
 	// const TSet<uint8> MaterialTypes = ChunkData->CollectUsedMaterialTypes();
 	// for (uint8 MaterialType : MaterialTypes)
 	for (const auto& Pair : ChunkData->DensityMap)
 	{
-		Marcher.IsoValue += 0.3;
+		Marcher->IsoValue += 0.3;
 		mat_type MatType = Pair.Key;
 		const ChunkDensityArray& Array = Pair.Value;
-		Marcher.Implicit = [&Array](UE::Math::TVector<double> Pos) -> double
+		Marcher->Implicit = [&Array](UE::Math::TVector<double> Pos) -> double
 		{
 			FIntVector Coord = FIntVector(Pos);
 			return Array.Get(Coord);
 		};
 
-		Marcher.Generate();
+		Marcher->Generate();
 
 		FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
 		ConvertMeshShapeGeneratorToMeshData(Marcher,/*ChunkWorldOrigin*/FVector::Zero(), OutMesh);
-		Marcher.Reset();
+		Marcher->Reset();
 	}
 #endif
 }
 
-FMeshData UMarchingCubes::GenerateMeshGPU(const FChunkData* ChunkData, int32 LODLevel)
+void FCaveMarchingCubes::GenerateMeshMesher(const FChunkData* ChunkData, int32 LODLevel, FMultiMeshData& OutMultiMesh)
 {
-	return FMeshData();
+	// UE::Geometry::FCaveMarchingCubes* Marcher = new UE::Geometry::FCaveMarchingCubes();
+	FVoxelMesher* Marcher = new FVoxelMesher();
+	Marcher->Reset();
+	
+	// 0~ChunkSize 범위로 정규화된 공간
+	FVector WorldMin = FVector::ZeroVector;
+	FVector WorldMax = FVector(CHUNK_SIZE-1);
+
+	Marcher->Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
+	Marcher->CubeSize = static_cast<float>(1u << LODLevel);
+	Marcher->CubeSize = 1.f;
+	Marcher->bParallelCompute = true;
+	Marcher->bEnableValueCaching = true;
+
+	for (const auto& Pair : ChunkData->DensityMap)
+	{
+		Marcher->IsoValue += 0.3;
+		mat_type MatType = Pair.Key;
+		const ChunkDensityArray& Array = Pair.Value;
+		Marcher->Implicit = [&Array](UE::Geometry::FVector3i Pos) -> double
+		{
+			FIntVector Coord(Pos.X, Pos.Y, Pos.Z);
+			return Array.Get(Coord);
+		};
+
+		Marcher->Generate();
+
+		FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
+		ConvertMeshShapeGeneratorToMeshData(Marcher,/*ChunkWorldOrigin*/FVector::Zero(), OutMesh);
+		Marcher->Reset();
+	}
 }
+
+
+void FCaveMarchingCubes::GenerateMeshTransVoxel(
+	const FChunkData* ChunkData,
+	int32 LODLevel,
+	FMultiMeshData& OutMultiMesh)
+{
+	// UE::Geometry::FCaveMarchingCubes* Marcher = new UE::Geometry::FCaveMarchingCubes();
+	FTransvoxelRegular* Marcher = new FTransvoxelRegular();
+	Marcher->Reset();
+	
+	// 0~ChunkSize 범위로 정규화된 공간
+	FVector WorldMin = FVector::ZeroVector;
+	FVector WorldMax = FVector(CHUNK_SIZE-1);
+
+	Marcher->Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
+	Marcher->CubeSize = static_cast<float>(1u << LODLevel);
+	Marcher->bParallelCompute = true;
+	Marcher->bEnableValueCaching = true;
+
+	for (const auto& Pair : ChunkData->DensityMap)
+	{
+		Marcher->IsoValue += 0.3;
+		mat_type MatType = Pair.Key;
+		const ChunkDensityArray& Array = Pair.Value;
+		Marcher->Implicit = [&Array](UE::Geometry::FVector3i Pos) -> double
+		{
+			FIntVector Coord(Pos.X, Pos.Y, Pos.Z);
+			return Array.Get(Coord);
+		};
+
+		Marcher->Generate();
+
+		FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
+		ConvertMeshShapeGeneratorToMeshData(Marcher,/*ChunkWorldOrigin*/FVector::Zero(), OutMesh);
+		Marcher->Reset();
+	}
+}
+

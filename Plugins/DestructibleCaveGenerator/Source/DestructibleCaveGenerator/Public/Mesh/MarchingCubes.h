@@ -4,14 +4,9 @@
 
 #include "CoreMinimal.h"
 #include "ProceduralMeshComponent.h"
+#include "Chunk/ChunkData.h"
 #include "UObject/Object.h"
 #include "MarchingCubes.generated.h"
-
-
-namespace UE::Geometry
-{
-	class FMarchingCubes;
-}
 
 struct FChunkData;
 /**
@@ -49,51 +44,31 @@ struct DESTRUCTIBLECAVEGENERATOR_API FMultiMeshData
 	UPROPERTY(BlueprintReadWrite)
 	TMap<uint8, FMeshData> MaterialMeshMap;
 };
+
+UENUM(BlueprintType)
+enum class EMarchingCubesType : uint8
+{
+	Legacy			UMETA(DisplayName="FMarchingCubes"),
+	VoxelMesher		UMETA(DisplayName="VoxelMesher"),
+	TransVoxel		UMETA(DisplayName="TransVoxel"),
+	GPU				UMETA(DisplayName="GPU")
+};
+
 /**
  * 
  */
-UCLASS(BlueprintType)
-class DESTRUCTIBLECAVEGENERATOR_API UMarchingCubes : public UObject
+USTRUCT(BlueprintType)
+struct DESTRUCTIBLECAVEGENERATOR_API FCaveMarchingCubes
 {
 	GENERATED_BODY()
 
 public:
-	UMarchingCubes();
-	~UMarchingCubes();
-	//TUniquePtr<UE::Geometry::FMarchingCubes> Marcher;
-	//UE::Geometry::FMarchingCubes* Marcher=nullptr;
-	/**
-	 * ProceduralMeshComponent를 위한 데이터를 생성하는 CPU 코드
-	 */
-	// static void GenerateMesh(const FChunkData& ChunkData, FIntVector ChunkCoord,
-	//                          int32 LODLevel, FMeshData& MeshData);
+	void GenerateMesh(const FChunkData* ChunkData, int32 LODLevel, FMultiMeshData& OutMultiMesh);
 
-	/**
-	 * ProceduralMeshComponent를 위한 데이터를 생성하는 ComputeShader를 호출
-	 */
-	FMeshData GenerateMeshGPU(const FChunkData* ChunkData, int32 LODLevel = 0);
-	
-	// 임계값
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float IsoLevel = 0.3f;
-	
-	static void GenerateMeshCPU(UE::Geometry::FMarchingCubes& Marcher,
-	                            const FChunkData* ChunkData,
-	                            int32 LODLevel,
-	                            FMultiMeshData& OutMultiMesh);
+	UPROPERTY(EditAnywhere)
+	EMarchingCubesType Type;
 private:
-	// 마칭 큐브 테이블
-	//MarchingTable.h에 선언되어있음
-	//static const int32 EdgeTable[256];
-	//static const int32 TriTable[256][16];
-	
-	// 컴퓨트 셰이더 인터페이스
-	UPROPERTY()
-	class UComputeShaderInterface* ComputeShader;
-
-private:
-	// CPU 계산을 위한 함수들
-	// 정점 보간
-	//FVector InterpolateVertex(const FIntVector& P1, const FIntVector& P2, const float V1, const float V2) const;
-	
+	static void GenerateMeshLegacy(const FChunkData* ChunkData, int32 LODLevel, FMultiMeshData& OutMultiMesh);
+	static void GenerateMeshMesher(const FChunkData* ChunkData, int32 LODLevel, FMultiMeshData& OutMultiMesh);
+	static void GenerateMeshTransVoxel(const FChunkData* ChunkData, int32 LODLevel, FMultiMeshData& OutMultiMesh);
 };

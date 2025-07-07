@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "UObject/ObjectMacros.h"
 #include "UObject/Object.h"
-#include "FastNoiseLite.h"
+#include "FastNoiseLite/FastNoiseLite.h"
 #include "NoiseGenerator.generated.h"
 
 UENUM(BlueprintType)
