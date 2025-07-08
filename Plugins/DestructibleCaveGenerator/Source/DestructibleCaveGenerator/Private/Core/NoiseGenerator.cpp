@@ -9,10 +9,52 @@
 #include "Core/Noise/DensityFunction.h"
 #include "Math/UnitConversion.h"
 
+uint32 UNoiseGenerator::GetSettingsHash(const FNoiseSettings& InSettings) const
+{
+    uint32 Hash = FCrc::MemCrc32(&InSettings, sizeof(FNoiseSettings));
+    return Hash;
+}
+
+uint32 UNoiseGenerator::GetSettingsHash(const FDomainWarpSettings& InWarpSettings) const
+{
+    uint32 Hash = FCrc::MemCrc32(&InWarpSettings, sizeof(FDomainWarpSettings));
+    return Hash;
+}
+
+TSharedPtr<FastNoiseLite> UNoiseGenerator::GetNoiseInstance(const FNoiseSettings& InSettings) const
+{
+    const uint32 Hash = GetSettingsHash(InSettings);
+    if (NoiseInstances.Contains(Hash))
+    {
+        return NoiseInstances[Hash];
+    }
+
+    TSharedPtr<FastNoiseLite> NewInstance = MakeShared<FastNoiseLite>();
+    SetupFNL(*NewInstance, InSettings, false);
+    NoiseInstances.Add(Hash, NewInstance);
+    return NewInstance;
+}
+
+TSharedPtr<FastNoiseLite> UNoiseGenerator::GetDomainWarpInstance(const FDomainWarpSettings& InWarpSettings) const
+{
+    const uint32 Hash = GetSettingsHash(InWarpSettings);
+    if (DomainWarpInstances.Contains(Hash))
+    {
+        return DomainWarpInstances[Hash];
+    }
+
+    TSharedPtr<FastNoiseLite> NewInstance = MakeShared<FastNoiseLite>();
+    FNoiseSettings TempSettings; // SetupFNL requires FNoiseSettings
+    TempSettings.DomainWarp = InWarpSettings;
+    SetupFNL(*NewInstance, TempSettings, true);
+    DomainWarpInstances.Add(Hash, NewInstance);
+    return NewInstance;
+}
+
 void UNoiseGenerator::SetupFNL(FastNoiseLite& FNL, const FNoiseSettings& InSettings, bool bWarp) const
 {
-	if (!bWarp) {
-		// Main noise
+    if (!bWarp) {
+        // ... (original SetupFNL logic for main noise)
 		FNL.SetSeed(InSettings.Seed);
 		FNL.SetFrequency(InSettings.Frequency);
 		FNL.SetNoiseType(static_cast<FastNoiseLite::NoiseType>(InSettings.NoiseType));
@@ -34,7 +76,8 @@ void UNoiseGenerator::SetupFNL(FastNoiseLite& FNL, const FNoiseSettings& InSetti
 			FNL.SetCellularReturnType(static_cast<FastNoiseLite::CellularReturnType>(InSettings.CellularReturnType));
 			FNL.SetCellularJitter(InSettings.CellularJitter);
 		}
-	} else {
+    } else {
+        // ... (original SetupFNL logic for domain warp)
 		const FDomainWarpSettings& Warp = InSettings.DomainWarp;
 		FNL.SetSeed(Warp.DomainWarpSeed);
 		FNL.SetFrequency(Warp.DomainWarpFrequency);
@@ -42,26 +85,22 @@ void UNoiseGenerator::SetupFNL(FastNoiseLite& FNL, const FNoiseSettings& InSetti
 			                                                                 ? 0
 			                                                                 : static_cast<int>(Warp.DomainWarpType) - 1));
 		FNL.SetDomainWarpAmp(Warp.DomainWarpAmplitude);
-	}
+    }
 }
 
 float UNoiseGenerator::Generate3DNoise(const FVector& Position) const
 {
-	// 1. Domain Warp 적용
-	FVector Pos = Position;
-	if (Settings.DomainWarp.bEnableDomainWarp && Settings.DomainWarp.DomainWarpType != EDomainWarpType::None)
-	{
-		SetupFNL(FNLDomainWarp, Settings, true);
-		float x = Pos.X, y = Pos.Y, z = Pos.Z;
-		FNLDomainWarp.DomainWarp(x, y, z);
-		Pos.X = x; Pos.Y = y; Pos.Z = z;
-	}
+    FVector Pos = Position;
+    if (Settings.DomainWarp.bEnableDomainWarp && Settings.DomainWarp.DomainWarpType != EDomainWarpType::None)
+    {
+        TSharedPtr<FastNoiseLite> WarpInstance = GetDomainWarpInstance(Settings.DomainWarp);
+        float x = Pos.X, y = Pos.Y, z = Pos.Z;
+        WarpInstance->DomainWarp(x, y, z);
+        Pos.X = x; Pos.Y = y; Pos.Z = z;
+    }
 
-	// 2. FastNoiseLite 설정
-	SetupFNL(FNLNoise, Settings, false);
-
-	// 3. 샘플링
-	return FNLNoise.GetNoise(Pos.X, Pos.Y, Pos.Z);
+    TSharedPtr<FastNoiseLite> NoiseInstance = GetNoiseInstance(Settings);
+    return NoiseInstance->GetNoise(Pos.X, Pos.Y, Pos.Z);
 }
 
 float UNoiseGenerator::Generate2DNoise(const FVector2D& Position) const

@@ -206,14 +206,25 @@ private:
     /** Hybrid 방식으로 청크 데이터 채우기 */
     void FillChunkDataHybrid(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
 
-    // === FastNoiseLite 인스턴스들 ===
+    // === FastNoiseLite 인스턴스 캐시 ===
     
-    /** 메인 노이즈용 FastNoiseLite 인스턴스 */
-    mutable FastNoiseLite FNLNoise;
+    /** 메인 노이즈 인스턴스를 위한 TMap 캐시 */
+    mutable TMap<uint32, TSharedPtr<FastNoiseLite>> NoiseInstances;
     
-    /** DomainWarp용 FastNoiseLite 인스턴스 */
-    mutable FastNoiseLite FNLDomainWarp;
+    /** DomainWarp 인스턴스를 위한 TMap 캐시 */
+    mutable TMap<uint32, TSharedPtr<FastNoiseLite>> DomainWarpInstances;
 
-    /** FastNoiseLite 설정 */
-    void SetupFNL(FastNoiseLite& FNL, const FNoiseSettings& InSettings, bool bWarp = false) const;
+    /** FNoiseSettings로부터 해시를 생성 */
+    uint32 GetSettingsHash(const FNoiseSettings& InSettings) const;
+
+    /** FDomainWarpSettings로부터 해시를 생성 */
+    uint32 GetSettingsHash(const FDomainWarpSettings& InWarpSettings) const;
+
+    /** 캐시로부터 FastNoiseLite 인스턴스를 가져오거나 생성 */
+    TSharedPtr<FastNoiseLite> GetNoiseInstance(const FNoiseSettings& InSettings) const;
+
+    /** 캐시로부터 DomainWarp FastNoiseLite 인스턴스를 가져오거나 생성 */
+    TSharedPtr<FastNoiseLite> GetDomainWarpInstance(const FDomainWarpSettings& InWarpSettings) const;
+
+    void SetupFNL(FastNoiseLite& FNL, const FNoiseSettings& InSettings, bool bWarp) const;
 };
