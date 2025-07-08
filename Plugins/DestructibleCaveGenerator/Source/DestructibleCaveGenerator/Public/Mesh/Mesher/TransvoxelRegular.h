@@ -45,7 +45,6 @@ protected:
 	bool polygonize_cell(FRegularCell& Cell, int VertIndexArray[]) override;
 	void generate_parallel() override;
 	void generate_basic() override;
-	void initialize_cell_values_grid(FRegularCell& Cell, bool Shift) override;
 	void initialize_cell_values_nohash(FRegularCell& Cell, bool Shift) override;
 
 private:

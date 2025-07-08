@@ -1,7 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
-
 #include "Mesh/MarchingCubes.h"
+
 #include "Generators/MarchingCubes.h"
 #include "Chunk/ChunkData.h"
 #include "Mesh/Mesher/TransvoxelRegular.h"
@@ -18,6 +18,7 @@ void ConvertMeshShapeGeneratorToMeshData(const UE::Geometry::FMeshShapeGenerator
 		OutMeshData.Vertices.Add(FVector(V.X, V.Y, V.Z)+ChunkWorldOrigin);
 	}
 
+
 	// 삼각형 인덱스 복사
 	const TArray<UE::Geometry::FIndex3i>& InTriangles = Generator->Triangles;
 	OutMeshData.Triangles.Reset(InTriangles.Num() * 3);
@@ -28,41 +29,39 @@ void ConvertMeshShapeGeneratorToMeshData(const UE::Geometry::FMeshShapeGenerator
 		OutMeshData.Triangles.Add(Tri.C);
 	}
 
-	// 노멀은 직접 계산 (Generator.Normals는 사용 안 함)
-	
-	OutMeshData.Normals.SetNumZeroed(OutMeshData.Vertices.Num());
-	for (int32 i = 0; i < OutMeshData.Triangles.Num(); i += 3)
+	if (!Generator->Normals.IsEmpty())
 	{
-		const int32 I0 = OutMeshData.Triangles[i];
-		const int32 I1 = OutMeshData.Triangles[i + 1];
-		const int32 I2 = OutMeshData.Triangles[i + 2];
+		const TArray<FVector3f>& InNormals = Generator->Normals;
+		OutMeshData.Normals.Reset(InNormals.Num());
+		for (const FVector3f& N : InNormals)
+		{
+			OutMeshData.Normals.Add(FVector(N.X, N.Y, N.Z));
+		}
+	}
+	else
+	{
+		// 노멀은 직접 계산 (Generator.Normals는 사용 안 함)
+		OutMeshData.Normals.SetNumZeroed(OutMeshData.Vertices.Num());
+		for (int32 i = 0; i < OutMeshData.Triangles.Num(); i += 3)
+		{
+			const int32 I0 = OutMeshData.Triangles[i];
+			const int32 I1 = OutMeshData.Triangles[i + 1];
+			const int32 I2 = OutMeshData.Triangles[i + 2];
+			
+			const FVector& V0 = OutMeshData.Vertices[I0];
+			const FVector& V1 = OutMeshData.Vertices[I1];
+			const FVector& V2 = OutMeshData.Vertices[I2];
+			FVector Normal = FVector::CrossProduct(V2 - V0, V1 - V0).GetSafeNormal();
 		
-		const FVector& V0 = OutMeshData.Vertices[I0];
-		const FVector& V1 = OutMeshData.Vertices[I1];
-		const FVector& V2 = OutMeshData.Vertices[I2];
-		FVector Normal = FVector::CrossProduct(V2 - V0, V1 - V0).GetSafeNormal();
-
-		OutMeshData.Normals[I0] += Normal;
-		OutMeshData.Normals[I1] += Normal;
-		OutMeshData.Normals[I2] += Normal;
-		//FVector Normal = FVector::CrossProduct(V2 - V0, V1 - V0).GetUnsafeNormal();
-		//OutMeshData.Normals[OutMeshData.Triangles[i]] = OutMeshData.Normals[OutMeshData.Triangles[i+1]] = OutMeshData.Normals[OutMeshData.Triangles[i+2]] = Normal;
-		/*OutMeshData.Normals[OutMeshData.Triangles[i]] += Normal;
-		OutMeshData.Normals[OutMeshData.Triangles[i + 1]] += Normal;
-		OutMeshData.Normals[OutMeshData.Triangles[i + 2]] += Normal;*/
+			OutMeshData.Normals[I0] += Normal;
+			OutMeshData.Normals[I1] += Normal;
+			OutMeshData.Normals[I2] += Normal;
+		}
+		for (FVector& N : OutMeshData.Normals)
+		{
+			N.Normalize();
+		}
 	}
-	for (FVector& N : OutMeshData.Normals)
-	{
-		N.Normalize();
-	}
-
-	// UVs는 없으면 빈 배열
-	//OutMeshData.UVs.Init(FVector2D::ZeroVector, OutMeshData.Vertices.Num());
-
-	// 컬러는 기본값
-	//OutMeshData.Colors.Init(FLinearColor::White, OutMeshData.Vertices.Num());
-
-	// 탄젠트는 현재 미생성
 	OutMeshData.Tangents.Empty();
 }
 // void ConvertMeshShapeGeneratorToMultiMeshData(
@@ -250,6 +249,9 @@ void FCaveMarchingCubes::GenerateMeshLegacy(
 		Marcher->Implicit = [&Array](UE::Math::TVector<double> Pos) -> double
 		{
 			FIntVector Coord = FIntVector(Pos);
+			// Coord = AxisTransform::TransformToZ(Coord, AxisTransform::EAxisToZ::YPlus, Array.PaddedSize);
+			// Coord = AxisTransform::TransformFromZ(Coord, AxisTransform::EAxisToZ::YMinus, Array.PaddedSize);
+			
 			return Array.Get(Coord);
 		};
 
@@ -278,13 +280,13 @@ void FCaveMarchingCubes::GenerateMeshMesher(const FChunkData* ChunkData, int32 L
 		FVoxelMesher* Marcher = new FVoxelMesher();
 		Marcher->Reset();
 	
-		// 0~ChunkSize 범위로 정규화된 공간
-		FVector WorldMin = FVector::ZeroVector;
-		FVector WorldMax = FVector(CHUNK_SIZE-1);
+	// 0~ChunkSize 범위로 정규화된 공간
+	FVector WorldMin = FVector::ZeroVector;
+	FVector WorldMax = FVector(CHUNK_SIZE);
 
 		Marcher->Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
 		Marcher->CubeSize = 1.0f;
-		Marcher->bParallelCompute = true;
+		Marcher->bParallelCompute =	false;
 
 		Marcher->IsoValue += 0.3;
 		mat_type MatType = DensityArray[Index].Key;
@@ -326,8 +328,8 @@ void FCaveMarchingCubes::GenerateMeshTransVoxel(
 		Marcher->Reset();
 	
 		// 0~ChunkSize 범위로 정규화된 공간
-		FVector WorldMin = FVector::ZeroVector;
-		FVector WorldMax = FVector(CHUNK_SIZE-1);
+		FVector WorldMin = FVector(0);
+		FVector WorldMax = FVector(CHUNK_SIZE);
 
 		Marcher->Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
 		Marcher->CubeSize = 1.0f;

@@ -11,6 +11,13 @@
  * world coordinate에서 정확한 방향이 나옵니다.
  * z값이 [0, FullResolutionStep]인 cell들만 transition cell이 되고,
  * [FullResolutionStep, Chunksize]에서는 regular cell입니다.
+ *
+ * 내부 동작 과정
+ * ChunkData를 받음
+ * evaluate하고 
+ *
+ *
+ * 
  */
 class FTransvoxelTransition : public FTransvoxelRegular
 {
@@ -83,7 +90,6 @@ public:
 	} Direction;
 
 	/** Full-resolution face에서 sampling하는 간격입니다. */
-	int16 FullResolutionStep = 1; 
 	
 	FVector corner_pos(const FVoxelVector3i& IJK)
 	{
@@ -128,8 +134,9 @@ public:
 	}
 	
 	void initialize_cell(FTransitionCell& Cell, const FVoxelVector3i& Idx);
-	void shift_cell_x(FRegularCell& Cell, int XIdx) override;
-	bool polygonize_cell(FRegularCell& Cell, int VertIndexArray[]);
+	void shift_cell_z(FRegularCell& Cell, int XIdx);
+	void shift_cell_z(FTransitionCell& Cell, int XIdx);
+	bool polygonize_cell(FTransitionCell& Cell, int VertIndexArray[]);
 	void generate_parallel();
 	void generate_basic();
 	FMeshShapeGenerator& Generate() override;

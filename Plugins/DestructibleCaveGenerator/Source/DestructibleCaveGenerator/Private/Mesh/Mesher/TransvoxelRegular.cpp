@@ -10,15 +10,8 @@ void FTransvoxelRegular::initialize_cell(FRegularCell& Cell, const FVoxelVector3
 	Cell.i[5] = FVoxelVector3i(Idx.X + Step, Idx.Y + 0   , Idx.Z + Step);
 	Cell.i[6] = FVoxelVector3i(Idx.X + 0   , Idx.Y + Step, Idx.Z + Step);
 	Cell.i[7] = FVoxelVector3i(Idx.X + Step, Idx.Y + Step, Idx.Z + Step);
-
-	if (bEnableValueCaching)
-	{
-		initialize_cell_values_grid(Cell, false);
-	}
-	else
-	{
-		initialize_cell_values_nohash(Cell, false);
-	}
+	
+	initialize_cell_values_nohash(Cell, false);
 }
 
 void FTransvoxelRegular::shift_cell_x(FRegularCell& Cell, int XIdx)
@@ -31,14 +24,8 @@ void FTransvoxelRegular::shift_cell_x(FRegularCell& Cell, int XIdx)
 	Cell.i[0].X = XIdx; Cell.i[2].X = XIdx; Cell.i[4].X = XIdx; Cell.i[6].X = XIdx;
 	Cell.i[1].X = XIdx+Step; Cell.i[3].X = XIdx+Step; Cell.i[5].X = XIdx+Step; Cell.i[7].X = XIdx+Step;
 
-	if (bEnableValueCaching)
-	{
-		initialize_cell_values_grid(Cell, true);
-	}
-	else
-	{
-		initialize_cell_values_nohash(Cell, true);
-	}
+	initialize_cell_values_nohash(Cell, true);
+
 }
 
 bool FTransvoxelRegular::polygonize_cell(FRegularCell& Cell, int VertIndexArray[])
@@ -182,11 +169,7 @@ UE::Geometry::FMeshShapeGenerator& FTransvoxelRegular::Generate()
 
 	SetDimensions();
 	GridBounds = FVoxelAxisAlignedBox3i(FVoxelVector3i::Zero(), CellDimensions - FVoxelVector3i(1,1,1)); // grid bounds are inclusive
-
-	if (bEnableValueCaching)
-	{
-		BlockedCornerValuesGrid.Reset(CellDimensions.X + 1, CellDimensions.Y + 1, CellDimensions.Z + 1, FMathf::MaxReal);
-	}
+	
 	InitHashTables();
 	ResetMesh();
 
@@ -203,24 +186,6 @@ UE::Geometry::FMeshShapeGenerator& FTransvoxelRegular::Generate()
 	BuildMesh();
 
 	return *this;
-}
-
-void FTransvoxelRegular::initialize_cell_values_grid(FRegularCell& Cell, bool Shift)
-{
-	if (Shift)
-	{
-		Cell.f[1] = corner_value_grid(Cell.i[1]);
-		Cell.f[3] = corner_value_grid(Cell.i[3]);
-		Cell.f[5] = corner_value_grid(Cell.i[5]);
-		Cell.f[7] = corner_value_grid(Cell.i[7]);
-	}
-	else
-	{
-		for (int i = 0; i < 8; ++i)
-		{
-			Cell.f[i] = corner_value_grid(Cell.i[i]);
-		}
-	}
 }
 
 void FTransvoxelRegular::initialize_cell_values_nohash(FRegularCell& Cell, bool Shift)
