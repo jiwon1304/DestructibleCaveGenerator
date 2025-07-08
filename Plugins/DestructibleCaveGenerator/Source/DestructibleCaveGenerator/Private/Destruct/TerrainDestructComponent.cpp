@@ -11,10 +11,10 @@
 
 UTerrainDestructComponent::UTerrainDestructComponent()
 {
-	if (bAutoApplyOnBeginPlay)
-	{
-		ApplyDestruction();
-	}
+	// if (bAutoApplyOnBeginPlay)
+	// {
+	// 	ApplyDestruction();
+	// }
 	PrimaryComponentTick.bCanEverTick = true; // Tick 활성화
 	PrimaryComponentTick.bStartWithTickEnabled = true;
 	PrimaryComponentTick.TickInterval = 0.2f; // 0.2초마다 Tick (5 FPS)

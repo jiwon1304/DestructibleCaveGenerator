@@ -7,6 +7,7 @@
 #include "Containers/Queue.h"
 #include "UObject/Object.h"
 #include "Chunk/ChunkGenerationTask.h"
+#include "Container/ThreadSafeMap.h"
 #include "Mesh/MarchingCubes.h"
 #include "ChunkManager.generated.h"
 
@@ -65,10 +66,8 @@ public:
 	void MarkAsRebuildNeeded(const FIntVector& ChunkCoord);
 
 private:
-	
-
-	UPROPERTY()
-	TMap<FIntVector, UProceduralMeshComponent*> ProceduralMeshMap;
+	// UPROPERTY()
+	TThreadSafeMap<FIntVector, UProceduralMeshComponent*> ProceduralMeshMap;
 	UProceduralMeshComponent* CreateOrGetMeshComponent(const FIntVector& ChunkCoord);
 
 public:
@@ -85,7 +84,7 @@ public:
 	/**
 	 * 모두 로드가 된 청크
 	 */
-	TMap<FIntVector, UTerrainChunk*> ActiveChunks;
+	TThreadSafeMap<FIntVector, UTerrainChunk*> ActiveChunks;
 
 	/**
 	 * 액터 풀 사이즈. ChunkSizeLevel의 세제곱보다 커야 합니다.
@@ -170,7 +169,7 @@ private:
 	 * 청크 데이터(복셀 데이터) 저장
 	 * TODO : Octree
 	 */
-	TMap<FIntVector, FChunkData*> ChunkDataMap;
+	TThreadSafeMap<FIntVector, FChunkData*> ChunkDataMap;
 	
 	/**
 	 * 청크 풀링 관리를 위한 함수
@@ -178,9 +177,16 @@ private:
 
 	/**
 	 * 청크를 풀에서 가져옵니다. 만약 가능한 청크가 없으면 nullptr를 반환합니다.
+	 * game thread 전용입니다.
 	 */
 	UFUNCTION(BlueprintCallable)
 	UTerrainChunk* LoadChunk(const FIntVector& ChunkCoord, const UNoiseGenerator* NoiseGenerator);
+
+	/**
+	 * ChunkDataMap의 Lock이 걸려있어야함.
+	 */
+	UFUNCTION(BlueprintCallable)
+	void FillChunk(const FIntVector& ChunkCoord, UTerrainChunk* ChunkActor, const UNoiseGenerator* NoiseGenerator);
 	
 	// 청크를 풀로 반납합니다.
 	UFUNCTION(BlueprintCallable)
@@ -236,8 +242,8 @@ private:
 
 	/** 청크 생성 헬퍼 함수*/
 	TArray<FIntVector> GetRequiredChunks(const FVector& ReferenceLocation, bool SortByDistance = false) const;
-	void LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, UNoiseGenerator* Generator,
+	void LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, const UNoiseGenerator* Generator,
 	                         TArray<UTerrainChunk*>& ChunksToPrepareMesh);
-	void LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, UNoiseGenerator* Generator,
+	void LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, const UNoiseGenerator* Generator,
 	                         TArray<UTerrainChunk*>& ChunksToGenerateMesh, TArray<UTerrainChunk*>& ChunksToUpdateMesh);
 };

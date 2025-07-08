@@ -100,6 +100,7 @@ protected:
 
 private:
 	TMap<FString, FProfileTimerData> Timers;
+	FCriticalSection CriticalSection;
 	double TimeSinceLastAverage = 0.0;
 	const float AverageInterval = 1.0f; // 1초 간격
 private:

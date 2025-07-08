@@ -20,11 +20,19 @@ void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize, int32 InStepSize
 
     ChunkClass = InChunkClass;
     MaxPoolSize = InMaxSize;
-    MinPoolSize = 1;
+    MinPoolSize = 32; // > 3x3x3
     StepPerTick = InStepSize;
 
     TargetPoolSize = FMath::Clamp(FMath::RoundUpToPowerOfTwo(InitialSize), MinPoolSize, MaxPoolSize);
-    ResizeState = EChunkPoolResizeState::Expanding;
+    for (int i = 0; i < TargetPoolSize; i++)
+    {
+        if (UTerrainChunk* NewChunk = CreateNewChunk())
+        {
+            ReturnedChunks.Add(NewChunk);
+            ++CurrentPoolSize;
+        }
+    }
+    ResizeState = EChunkPoolResizeState::None;
 }
 
 void UChunkPool::RequestResize(int32 NewSize)
@@ -74,6 +82,7 @@ void UChunkPool::TickResize()
 
 UTerrainChunk* UChunkPool::RentChunk()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE_STR("UChunkPool::RentChunk")
     if (ReturnedChunks.Num() == 0)
     {
         // Ensure we always return a chunk: double the pool size and begin expansion
