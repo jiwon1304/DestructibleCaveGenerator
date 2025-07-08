@@ -14,7 +14,7 @@ UChunkPool::UChunkPool()
 {
 }
 
-void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize, int32 InStepSize, TSubclassOf<UTerrainChunk> InChunkClass)
+void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize, int32 InStepSize, TSubclassOf<ATerrainChunk> InChunkClass)
 {
     CleanupPool();
 
@@ -26,7 +26,7 @@ void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize, int32 InStepSize
     TargetPoolSize = FMath::Clamp(FMath::RoundUpToPowerOfTwo(InitialSize), MinPoolSize, MaxPoolSize);
     for (int i = 0; i < TargetPoolSize; i++)
     {
-        if (UTerrainChunk* NewChunk = CreateNewChunk())
+        if (ATerrainChunk* NewChunk = CreateNewChunk())
         {
             ReturnedChunks.Add(NewChunk);
             ++CurrentPoolSize;
@@ -55,7 +55,7 @@ void UChunkPool::TickResize()
     {
         if (Diff > 0)
         {
-            if (UTerrainChunk* NewChunk = CreateNewChunk())
+            if (ATerrainChunk* NewChunk = CreateNewChunk())
             {
                 ReturnedChunks.Add(NewChunk);
                 ++CurrentPoolSize;
@@ -65,8 +65,9 @@ void UChunkPool::TickResize()
         {
             if (ReturnedChunks.Num() > 0)
             {
-                UTerrainChunk* ChunkToDestroy = ReturnedChunks.Pop();
-                ChunkToDestroy->MarkAsGarbage();
+                ATerrainChunk* ChunkToDestroy = ReturnedChunks.Pop();
+                ChunkToDestroy->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+                ChunkToDestroy->Destroy();
                 --CurrentPoolSize;
             }
         }
@@ -80,7 +81,7 @@ void UChunkPool::TickResize()
     //UE_LOG(LogChunk, Warning, TEXT("Resized to %d"), CurrentPoolSize)
 }
 
-UTerrainChunk* UChunkPool::RentChunk()
+ATerrainChunk* UChunkPool::RentChunk()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE_STR("UChunkPool::RentChunk")
     if (ReturnedChunks.Num() == 0)
@@ -93,7 +94,7 @@ UTerrainChunk* UChunkPool::RentChunk()
         }
 
         // Create one chunk immediately for return
-        UTerrainChunk* NewChunk = CreateNewChunk();
+        ATerrainChunk* NewChunk = CreateNewChunk();
         if (NewChunk)
         {
             ++CurrentPoolSize;
@@ -106,12 +107,12 @@ UTerrainChunk* UChunkPool::RentChunk()
         return NewChunk;
     }
 
-    UTerrainChunk* Chunk = ReturnedChunks.Pop();
+    ATerrainChunk* Chunk = ReturnedChunks.Pop();
     RentedChunks.Add(Chunk);
     return Chunk;
 }
 
-void UChunkPool::ReturnChunk(UTerrainChunk* Chunk)
+void UChunkPool::ReturnChunk(ATerrainChunk* Chunk)
 {
     if (RentedChunks.Remove(Chunk) > 0)
     {
@@ -130,23 +131,22 @@ void UChunkPool::ReturnChunk(UTerrainChunk* Chunk)
 
 void UChunkPool::CleanupPool()
 {
-    for (UTerrainChunk* Chunk : ReturnedChunks)
+    for (ATerrainChunk* Chunk : ReturnedChunks)
     {
-        if (IsValid(Chunk))
+        if (Chunk && !Chunk->IsPendingKillPending())
         {
-            // GC에 맡기기 위해 더 이상 참조하지 않음
-            Chunk->Rename(nullptr, GetTransientPackage());
-            Chunk->MarkAsGarbage();
+            Chunk->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+            Chunk->Destroy();
         }
     }
     ReturnedChunks.Empty();
 
-    for (UTerrainChunk* Chunk : RentedChunks)
+    for (ATerrainChunk* Chunk : RentedChunks)
     {
-        if (IsValid(Chunk))
+        if (Chunk && !Chunk->IsPendingKillPending())
         {
-            Chunk->Rename(nullptr, GetTransientPackage());
-            Chunk->MarkAsGarbage();
+            Chunk->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+            Chunk->Destroy();
         }
     }
     RentedChunks.Empty();
@@ -157,11 +157,20 @@ void UChunkPool::CleanupPool()
 }
 
 
-UTerrainChunk* UChunkPool::CreateNewChunk()
+ATerrainChunk* UChunkPool::CreateNewChunk() const
 {
-    if (!ChunkClass)
+    /*UWorld* World = GEngine ? GEngine->GetWorldFromContextObjectChecked(this) : nullptr;
+    if (!World || !*ChunkClass)
         return nullptr;
+        */
+    UWorld* World = GetWorld(); // 더 안전하고 보편적
+    if (!World || !*ChunkClass)
+    {
+        UE_LOG(LogTemp, Error, TEXT("UChunkPool::CreateNewChunk: Invalid World or ChunkClass"));
+        return nullptr;
+    }
+    FActorSpawnParameters SpawnParams;
+    SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-    UTerrainChunk* NewChunk = NewObject<UTerrainChunk>(this, ChunkClass); // 또는 Outer로 this 사용 가능
-    return NewChunk;
+    return World->SpawnActor<ATerrainChunk>(ChunkClass, FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
 }

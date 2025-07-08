@@ -11,7 +11,7 @@
 #include "Mesh/MarchingCubes.h"
 #include "ChunkManager.generated.h"
 
-class UTerrainChunk;
+class ATerrainChunk;
 class UChunkScheduler;
 struct FMarchingCubes;
 DECLARE_LOG_CATEGORY_EXTERN(LogChunk, Warning, All);
@@ -66,13 +66,8 @@ public:
 	void MarkAsRebuildNeeded(const FIntVector& ChunkCoord);
 
 private:
-	// UPROPERTY()
-	TThreadSafeMap<FIntVector, UProceduralMeshComponent*> ProceduralMeshMap;
-	UProceduralMeshComponent* CreateOrGetMeshComponent(const FIntVector& ChunkCoord);
 
 public:
-	void UploadMesh(UTerrainChunk* Chunk);
-	void ClearMesh(const FIntVector& ChunkCoord);
 	UPROPERTY()
 	UChunkScheduler* ChunkScheduler = nullptr;
 	/**
@@ -84,7 +79,7 @@ public:
 	/**
 	 * 모두 로드가 된 청크
 	 */
-	TThreadSafeMap<FIntVector, UTerrainChunk*> ActiveChunks;
+	TThreadSafeMap<FIntVector, ATerrainChunk*> ActiveChunks;
 
 	/**
 	 * 액터 풀 사이즈. ChunkSizeLevel의 세제곱보다 커야 합니다.
@@ -180,13 +175,13 @@ private:
 	 * game thread 전용입니다.
 	 */
 	UFUNCTION(BlueprintCallable)
-	UTerrainChunk* LoadChunk(const FIntVector& ChunkCoord, const UNoiseGenerator* NoiseGenerator);
+	ATerrainChunk* LoadChunk(const FIntVector& ChunkCoord, const UNoiseGenerator* NoiseGenerator);
 
 	/**
 	 * ChunkDataMap의 Lock이 걸려있어야함.
 	 */
 	UFUNCTION(BlueprintCallable)
-	void FillChunk(const FIntVector& ChunkCoord, UTerrainChunk* ChunkActor, const UNoiseGenerator* NoiseGenerator);
+	void FillChunk(const FIntVector& ChunkCoord, ATerrainChunk* ChunkActor, const UNoiseGenerator* NoiseGenerator);
 	
 	// 청크를 풀로 반납합니다.
 	UFUNCTION(BlueprintCallable)
@@ -203,9 +198,9 @@ public:
 public:
 	// 청크 검색 (Octree 기반)
 	UFUNCTION(BlueprintCallable)
-	TArray<UTerrainChunk*> GetChunksInRadius(const FVector& Center, float Radius);
+	TArray<ATerrainChunk*> GetChunksInRadius(const FVector& Center, float Radius);
 	UFUNCTION(BlueprintCallable)
-	TArray<UTerrainChunk*> GetChunksInBox(const FBox& Box);
+	TArray<ATerrainChunk*> GetChunksInBox(const FBox& Box);
 
 private:
 	// Octree for spatial partitioning
@@ -223,9 +218,9 @@ private:
 
 	// 비동기 태스크 관리
 	/**
-	 * UTerrainChunk::PrepareMesh()를 호출하는 Queue
+	 * ATerrainChunk::PrepareMesh()를 호출하는 Queue
 	 */
-	TQueue<UE::Tasks::TTask<UTerrainChunk*>> PrepareMeshTasks; // TTask<void> = FTask
+	TQueue<UE::Tasks::TTask<ATerrainChunk*>> PrepareMeshTasks; // TTask<void> = FTask
 
 	/**
 	 * 실제 청크 생성 구현부
@@ -243,7 +238,7 @@ private:
 	/** 청크 생성 헬퍼 함수*/
 	TArray<FIntVector> GetRequiredChunks(const FVector& ReferenceLocation, bool SortByDistance = false) const;
 	void LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, const UNoiseGenerator* Generator,
-	                         TArray<UTerrainChunk*>& ChunksToPrepareMesh);
+	                         TArray<ATerrainChunk*>& ChunksToPrepareMesh);
 	void LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, const UNoiseGenerator* Generator,
-	                         TArray<UTerrainChunk*>& ChunksToGenerateMesh, TArray<UTerrainChunk*>& ChunksToUpdateMesh);
+	                         TArray<ATerrainChunk*>& ChunksToGenerateMesh, TArray<ATerrainChunk*>& ChunksToUpdateMesh);
 };

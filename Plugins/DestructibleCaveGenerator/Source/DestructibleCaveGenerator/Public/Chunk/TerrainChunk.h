@@ -16,16 +16,16 @@ struct FMarchingCubes;
  * 메시는 ProceduralMesh, 데이터는 ChunkData에 들어 있습니다.
  */
 UCLASS(BlueprintType)
-class DESTRUCTIBLECAVEGENERATOR_API UTerrainChunk : public UObject
+class DESTRUCTIBLECAVEGENERATOR_API ATerrainChunk : public AActor
 {
 	GENERATED_BODY()
 
 public:
-	UTerrainChunk();
+	ATerrainChunk();
 
 	// 메시
-	/*UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
-	class UProceduralMeshComponent* ProceduralMesh;*/
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	class UProceduralMeshComponent* ProceduralMesh;
 
 	// 청크 데이터 : ChunkCoordinate로 UChunkManager를 통해 접근할것
 	// FChunkData* ChunkData;
@@ -51,6 +51,8 @@ public:
 	*/
 	/*void GenerateMesh();
 	void ClearMesh() const;*/
+	void UploadMesh();
+	void ClearMesh();
 	// 청크 활성화/비활성화
 	UFUNCTION(BlueprintCallable)
 	void SetActive(bool bActive);
@@ -76,7 +78,9 @@ public:
 	 *Material
 	 */
 	// 청크 메시 생성 시 사용될 매니저 참조
-	TWeakObjectPtr<ATerrainManager> Manager;
+	UPROPERTY()
+	ATerrainManager* Manager=nullptr;
+	//TWeakObjectPtr<ATerrainManager> Manager;
 
 	// MaterialType 별로 Chunk 고유 머티리얼 오버라이드
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Material")

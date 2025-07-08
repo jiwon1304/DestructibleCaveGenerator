@@ -9,17 +9,17 @@
 #include "Kismet/GameplayStatics.h"
 
 
-
 #define PREPARE_TASK
-void UChunkScheduler::PrepareNewChunks(TArray<UTerrainChunk*>& ChunksToGenerateMesh, const FVector& PlayerLocation)
+
+void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateMesh, const FVector& PlayerLocation)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::PrepareNewChunks);
 	PROFILE_BEGIN("PrepareNewChunks")
 	// 0. 완료된 Task 처리
 #ifdef PREPARE_TASK
-	TArray<UE::Tasks::TTask<UTerrainChunk*>> CompletedTasks;
-	TArray<UE::Tasks::TTask<UTerrainChunk*>> TempQueue;
-	UE::Tasks::TTask<UTerrainChunk*> TaskDone;
+	TArray<UE::Tasks::TTask<ATerrainChunk*>> CompletedTasks;
+	TArray<UE::Tasks::TTask<ATerrainChunk*>> TempQueue;
+	UE::Tasks::TTask<ATerrainChunk*> TaskDone;
 	while (NewMeshTasks.Dequeue(TaskDone))
 	{
 		if (TaskDone.IsCompleted())
@@ -38,9 +38,9 @@ void UChunkScheduler::PrepareNewChunks(TArray<UTerrainChunk*>& ChunksToGenerateM
 		FScopeLock LockRender(&RenderQueueLock);
 		FScopeLock LockBackground(&BackgroundQueueLock);
 		// 1.확실히 Completed된 상태 Gen큐에 삽입
-		for (UE::Tasks::TTask<UTerrainChunk*>& Task : CompletedTasks)
+		for (UE::Tasks::TTask<ATerrainChunk*>& Task : CompletedTasks)
 		{
-			if (UTerrainChunk* ChunkDone = Task.GetResult())
+			if (ATerrainChunk* ChunkDone = Task.GetResult())
 			{
 				const float Priority = EvaluatePriority(ChunkDone);
 				const double Cost = EstimateCost(ChunkDone);
@@ -55,10 +55,10 @@ void UChunkScheduler::PrepareNewChunks(TArray<UTerrainChunk*>& ChunksToGenerateM
 		}
 	}
 	//2. Prepare 태스크로 처리
-	for (UTerrainChunk* Chunk : ChunksToGenerateMesh)
+	for (ATerrainChunk* Chunk : ChunksToGenerateMesh)
 	{
 		//Chunk->SetActorRelativeScale3D(FVector(ChunkManager->VoxelSize));
-		UE::Tasks::TTask<UTerrainChunk*> Task =
+		UE::Tasks::TTask<ATerrainChunk*> Task =
 			UE::Tasks::Launch(UE_SOURCE_LOCATION,
 			                  [ChunkManager = this->ChunkManager, Chunk]
 			                  {
@@ -67,7 +67,7 @@ void UChunkScheduler::PrepareNewChunks(TArray<UTerrainChunk*>& ChunksToGenerateM
 					                  Chunk->PrepareMesh(0, ChunkData);
 					                  return Chunk;
 				                  }
-				                  return static_cast<UTerrainChunk*>(nullptr);
+				                  return static_cast<ATerrainChunk*>(nullptr);
 			                  });
 		NewMeshTasks.Enqueue(MoveTemp(Task));
 	}
@@ -75,7 +75,7 @@ void UChunkScheduler::PrepareNewChunks(TArray<UTerrainChunk*>& ChunksToGenerateM
 	if (ChunksToGenerateMesh.IsEmpty() || !ChunkManager)
 		return;
 	const FVector Scale = FVector(ChunkManager->VoxelSize);
-	for (UTerrainChunk* Chunk : ChunksToGenerateMesh)
+	for (ATerrainChunk* Chunk : ChunksToGenerateMesh)
 	{
 		if (Chunk && !IsChunkDestroyed(Chunk))
 		{
@@ -85,7 +85,7 @@ void UChunkScheduler::PrepareNewChunks(TArray<UTerrainChunk*>& ChunksToGenerateM
 
 	ParallelFor(ChunksToGenerateMesh.Num(), [&](int32 Index)
 	{
-		UTerrainChunk* Chunk = ChunksToGenerateMesh[Index];
+		ATerrainChunk* Chunk = ChunksToGenerateMesh[Index];
 		if (!Chunk || IsChunkDestroyed(Chunk))
 			return;
 		
@@ -114,10 +114,9 @@ void UChunkScheduler::PrepareNewChunks(TArray<UTerrainChunk*>& ChunksToGenerateM
 	});
 #endif
 	PROFILE_END("PrepareNewChunks")
-
 }
 
-void UChunkScheduler::PrepareExistingChunks(TArray<UTerrainChunk*>& ChunksToUpdateMesh, const FVector& PlayerLocation)
+void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpdateMesh, const FVector& PlayerLocation)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::PrepareExistingChunks);
 	if (ChunksToUpdateMesh.IsEmpty() || !ChunkManager)
@@ -125,7 +124,7 @@ void UChunkScheduler::PrepareExistingChunks(TArray<UTerrainChunk*>& ChunksToUpda
 	PROFILE_BEGIN("PrepareExistingChunks")
 	ParallelFor(ChunksToUpdateMesh.Num(), [&](const int32 Index)
 	{
-		UTerrainChunk* Chunk = ChunksToUpdateMesh[Index];
+		ATerrainChunk* Chunk = ChunksToUpdateMesh[Index];
 		if (!Chunk || IsChunkDestroyed(Chunk)) return;
 
 		const float Priority = EvaluatePriority(Chunk);
@@ -180,8 +179,8 @@ void UChunkScheduler::PrepareExistingChunks(TArray<UTerrainChunk*>& ChunksToUpda
 		//Prepare를 경우에 따라 전부 태스크로 하는 가능성
 		/*else
 		{
-			UE::Tasks::TTask<UTerrainChunk*> Task = UE::Tasks::Launch(
-				UE_SOURCE_LOCATION, [this, Chunk]() -> UTerrainChunk*
+			UE::Tasks::TTask<ATerrainChunk*> Task = UE::Tasks::Launch(
+				UE_SOURCE_LOCATION, [this, Chunk]() -> ATerrainChunk*
 				{
 					FChunkData ChunkData;
 					if (ChunkManager->GetChunkData(Chunk->ChunkCoordinate, ChunkData))
@@ -194,7 +193,7 @@ void UChunkScheduler::PrepareExistingChunks(TArray<UTerrainChunk*>& ChunksToUpda
 
 			UE::Tasks::Launch(UE_SOURCE_LOCATION, [Task = MoveTemp(Task), this, Priority, Cost]() mutable
 			{
-				UTerrainChunk* Result = Task.GetResult();
+				ATerrainChunk* Result = Task.GetResult();
 				if (Result)
 				{
 					FScopeLock Lock(&RenderQueueLock);
@@ -213,7 +212,7 @@ void UChunkScheduler::PrepareExistingChunks(TArray<UTerrainChunk*>& ChunksToUpda
 		{
 			//Task.Chunk->ProceduralMesh->bUseAsyncCooking = false;
 			//Task.Chunk->GenerateMesh();
-			ChunkManager->UploadMesh(Task.Chunk);
+			Task.Chunk->UploadMesh();
 			//Task.Chunk->ProceduralMesh->bUseAsyncCooking = true;
 		}
 		It.RemoveCurrent();
@@ -274,16 +273,18 @@ void UChunkScheduler::UpdateCameraViewProjection(UWorld* WorldContext)
 
 	ViewProjectionMatrix = ViewMatrix * ProjectionMatrix;*/
 }
+
 int32 UChunkScheduler::GetChunkCoordDistance(const FIntVector& A, const FIntVector& B) const
 {
 	return FMath::Abs(A.X - B.X) + FMath::Abs(A.Y - B.Y) + FMath::Abs(A.Z - B.Z); // Manhattan
 }
 
-int32 UChunkScheduler::GetDistanceFromCamera(const UTerrainChunk* Chunk) const
+int32 UChunkScheduler::GetDistanceFromCamera(const ATerrainChunk* Chunk) const
 {
 	if (!Chunk) return INT32_MAX;
 	return GetChunkCoordDistance(Chunk->ChunkCoordinate, CachedCameraChunkCoord);
 }
+
 void UChunkScheduler::ProcessGenQueue_Render()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::ProcessGenQueue_Render);
@@ -293,8 +294,8 @@ void UChunkScheduler::ProcessGenQueue_Render()
 	const double MaxDuration_Stage1 = 0.002; // 프러스텀 우선 2ms
 	const double MaxDuration_Stage2 = 0.001; // 나머지 2ms
 
-	TMap<UTerrainChunk*, FChunkTask> FrustumMap;
-	TMap<UTerrainChunk*, FChunkTask> NonFrustumMap;
+	TMap<ATerrainChunk*, FChunkTask> FrustumMap;
+	TMap<ATerrainChunk*, FChunkTask> NonFrustumMap;
 	{
 		FScopeLock Lock(&RenderQueueLock);
 		for (auto It = GenQueue_RenderMap.CreateIterator(); It; ++It)
@@ -309,7 +310,7 @@ void UChunkScheduler::ProcessGenQueue_Render()
 			if (EstimateCost(Task.Chunk) == 0)
 			{
 				//Task.Chunk->ClearMesh();
-				ChunkManager->ClearMesh(Task.Chunk->ChunkCoordinate);
+				Task.Chunk->ClearMesh();
 				It.RemoveCurrent();
 				continue;
 			}
@@ -335,11 +336,11 @@ void UChunkScheduler::ProcessGenQueue_Render()
 	NonFrustumMap.GenerateValueArray(SortedNonFrustumChunks);
 	SortedNonFrustumChunks.Sort(SortByDistance);
 
-	
+
 	double Elapsed = FPlatformTime::Seconds() - StartTime;
 	TArray<FChunkTask> RemainingFrustumChunks;
 	TArray<FChunkTask> RemainingNonFrustumChunks;
-	
+
 	for (FChunkTask& Task : SortedFrustumChunks)
 	{
 		if (Elapsed >= MaxDuration_Stage1)
@@ -348,7 +349,7 @@ void UChunkScheduler::ProcessGenQueue_Render()
 			continue;
 		}
 		if (Task.Chunk && !IsChunkDestroyed(Task.Chunk))
-			ChunkManager->UploadMesh(Task.Chunk);
+			Task.Chunk->UploadMesh();
 
 		Elapsed = FPlatformTime::Seconds() - StartTime;
 	}
@@ -361,7 +362,7 @@ void UChunkScheduler::ProcessGenQueue_Render()
 			continue;
 		}
 		if (Task.Chunk && !IsChunkDestroyed(Task.Chunk))
-			ChunkManager->UploadMesh(Task.Chunk);
+			Task.Chunk->UploadMesh();
 
 		Elapsed = FPlatformTime::Seconds() - StartTime;
 	}
@@ -406,8 +407,9 @@ void UChunkScheduler::ProcessGenQueue_Background()
 			break;
 		if (!IsChunkDestroyed(Task.Chunk))
 		{
-			/*if (Task.EstimatedCost == 0) ChunkManager->RemoveMeshSection(Task.Chunk);
-			else*/ ChunkManager->UploadMesh(Task.Chunk);
+			if (Task.EstimatedCost == 0) Task.Chunk->ClearMesh();
+			else
+			Task.Chunk->UploadMesh();
 		}
 		GenQueue_BackgroundMap.Remove(Task.Chunk);
 	}
@@ -425,8 +427,8 @@ void UChunkScheduler::ProcessGenQueue_Background()
 			break;
 		if (!IsChunkDestroyed(Task.Chunk))
 		{
-			/*if (Task.EstimatedCost == 0) ChunkManager->RemoveMeshSection(Task.Chunk);
-			else */ChunkManager->UploadMesh(Task.Chunk);
+			if (Task.EstimatedCost == 0) Task.Chunk->ClearMesh();
+			else Task.Chunk->UploadMesh();
 		}
 		FScopeLock Lock(&BackgroundQueueLock);
 		GenQueue_BackgroundMap.Remove(Task.Chunk);
@@ -438,7 +440,7 @@ void UChunkScheduler::ProcessGenQueue_Background()
 /*const float VIEW_ANGLE_THRESHOLD = 0.5f; // 약 60도
 // 시야 밖이라도 렌더링을 준비해야 하는 근접 거리
 const float CLOSE_DISTANCE_THRESHOLD = 1500.f; // VoxelSize 100 기준 약 1.5 청크 거리*/
-float UChunkScheduler::EvaluatePriority(UTerrainChunk* Chunk) const
+float UChunkScheduler::EvaluatePriority(ATerrainChunk* Chunk) const
 {
 	if (!Chunk) return FLT_MAX;
 	return GetDistanceFromCamera(Chunk);
@@ -462,7 +464,8 @@ float UChunkScheduler::EvaluatePriority(UTerrainChunk* Chunk) const
     
 	return FinalPriority;*/
 }
-bool UChunkScheduler::IsInViewFrustum(UTerrainChunk* Chunk) const
+
+bool UChunkScheduler::IsInViewFrustum(ATerrainChunk* Chunk) const
 {
 	if (!Chunk)
 	{
@@ -472,14 +475,15 @@ bool UChunkScheduler::IsInViewFrustum(UTerrainChunk* Chunk) const
 	//저거 곱한걸 미리 가지고 있게 할까?
 	//Chunk->GetActorBounds(false, Origin, BoxExtent);
 
-	FVector Origin =ChunkManager->ChunkToWorldLocation(Chunk->ChunkCoordinate);
-	FVector Extent =FVector(CHUNK_SIZE*ChunkManager->VoxelSize);
+	FVector Origin = ChunkManager->ChunkToWorldLocation(Chunk->ChunkCoordinate);
+	FVector Extent = FVector(CHUNK_SIZE * ChunkManager->VoxelSize);
 	// 엔진의 최적화된 교차 검사 함수 사용
 	return ViewFrustum.IntersectBox(Origin, Extent);
 }
+
 //필요한가?
 /*
-bool UChunkScheduler::ShouldBeInRenderQueue(UTerrainChunk* Chunk) const
+bool UChunkScheduler::ShouldBeInRenderQueue(ATerrainChunk* Chunk) const
 {
 	if (!Chunk) return false;
 
@@ -505,20 +509,20 @@ bool UChunkScheduler::ShouldBeInRenderQueue(UTerrainChunk* Chunk) const
 */
 
 
-bool UChunkScheduler::NeedsPhysicsInteraction(UTerrainChunk* Chunk, const FVector& PlayerLocation) const
+bool UChunkScheduler::NeedsPhysicsInteraction(ATerrainChunk* Chunk, const FVector& PlayerLocation) const
 {
 	if (!Chunk) return false;
-	return GetDistanceFromCamera(Chunk)<=1;
+	return GetDistanceFromCamera(Chunk) <= 1;
 	/*const float PhysicsRange = 1000.f; // example threshold
 	return FVector::DistSquared(Chunk->GetActorLocation(), PlayerLocation) < FMath::Square(PhysicsRange);*/
 }
 
-double UChunkScheduler::EstimateCost(UTerrainChunk* Chunk) const
+double UChunkScheduler::EstimateCost(ATerrainChunk* Chunk) const
 {
 	return Chunk ? static_cast<double>(Chunk->GetVerticesNum()) : DBL_MAX;
 }
 
-bool UChunkScheduler::IsChunkDestroyed(UTerrainChunk* Chunk) const
+bool UChunkScheduler::IsChunkDestroyed(ATerrainChunk* Chunk) const
 {
 	return !IsValid(Chunk)/* || Chunk->kill()*/;
 }

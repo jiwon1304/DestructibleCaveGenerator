@@ -32,7 +32,7 @@ ATerrainManager::ATerrainManager()
 
 	//Procedural 부착용
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-
+	
 	/*TerrainMeshComponent = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TerrainMeshComponent"));
 	SetRootComponent(TerrainMeshComponent);
 	// 최적화 옵션 (선택)
@@ -42,6 +42,11 @@ ATerrainManager::ATerrainManager()
 	TerrainMeshComponent->bUseComplexAsSimpleCollision = false;
 	TerrainMeshComponent->bUseAsyncCooking = true;
 	TerrainMeshComponent->SetMobility(EComponentMobility::Static); // 이건 나중에 액터 위치 변경할때 풀어야함.*/
+}
+
+ATerrainManager::~ATerrainManager()
+{
+	UE_LOG(LogChunk, Error, TEXT("~ATerrainManager"));
 }
 
 // Called when the game starts or when spawned
@@ -110,7 +115,7 @@ void ATerrainManager::UpdateLOD()
 {
 	// if (ChunkManager && LODCalculator)
 	// {
-	// 	for (UTerrainChunk* Chunk : ChunkManager->ChunkPool->RentedChunks)
+	// 	for (ATerrainChunk* Chunk : ChunkManager->ChunkPool->RentedChunks)
 	// 	{
 	// 		// 메시를 새로 생성 필요
 	// 		if (Chunk->ChunkState == EChunkState::LoadingMesh)
@@ -314,7 +319,7 @@ void ATerrainManager::RefreshTerrain(bool bForceRegeneration)
 	{
 		// 모든 활성화된 청크들을 재생성 대상으로 마킹
 		TArray<FIntVector> AllChunks;
-		for (UTerrainChunk* Chunk : ChunkManager->ChunkPool->GetRentedChunks())
+		for (ATerrainChunk* Chunk : ChunkManager->ChunkPool->GetRentedChunks())
 		{
 			if (Chunk)
 			{

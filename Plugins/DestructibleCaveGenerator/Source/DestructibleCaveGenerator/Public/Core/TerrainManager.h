@@ -17,7 +17,7 @@ class DESTRUCTIBLECAVEGENERATOR_API ATerrainManager : public AActor
 
 public:
 	ATerrainManager();
-
+	~ATerrainManager();
 	// 청크 관리자
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	class UChunkManager* ChunkManager;
