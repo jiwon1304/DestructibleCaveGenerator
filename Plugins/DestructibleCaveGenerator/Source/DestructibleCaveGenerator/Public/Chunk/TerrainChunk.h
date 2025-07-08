@@ -79,8 +79,8 @@ public:
 	 */
 	// 청크 메시 생성 시 사용될 매니저 참조
 	UPROPERTY()
-	ATerrainManager* Manager=nullptr;
-	//TWeakObjectPtr<ATerrainManager> Manager;
+	//ATerrainManager* Manager=nullptr;
+	TWeakObjectPtr<ATerrainManager> Manager=nullptr;
 
 	// MaterialType 별로 Chunk 고유 머티리얼 오버라이드
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Material")

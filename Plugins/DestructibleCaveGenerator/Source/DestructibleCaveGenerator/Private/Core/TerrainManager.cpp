@@ -31,7 +31,7 @@ ATerrainManager::ATerrainManager()
 	CavePresetManager = CreateDefaultSubobject<UCavePresetManager>(TEXT("CavePresetManager"));
 
 	//Procedural 부착용
-	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	//RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	
 	/*TerrainMeshComponent = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TerrainMeshComponent"));
 	SetRootComponent(TerrainMeshComponent);
@@ -53,6 +53,7 @@ ATerrainManager::~ATerrainManager()
 void ATerrainManager::BeginPlay()
 {
 	Super::BeginPlay();
+	//AddToRoot();
 	if (MaterialList.IsEmpty())
 	{
 		MaterialList.Add(UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface));
@@ -70,7 +71,11 @@ void ATerrainManager::BeginPlay()
 		ModifierManager->Initialize(this);
 	}
 }
-
+void ATerrainManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	Super::EndPlay(EndPlayReason);
+	UE_LOG(LogTemp, Warning, TEXT("ATerrainManager::EndPlay. Reason = %d"), (int32)EndPlayReason);
+}
 // Called every frame
 void ATerrainManager::Tick(float DeltaTime)
 {
@@ -128,6 +133,16 @@ void ATerrainManager::UpdateLOD()
 	// 	// 거리 기반으로 LOD 계산 및 적용
 	// 	// 예시: ChunkManager->UpdateChunksLOD(ReferenceLocation, RenderDistance, LODCalculator);
 	// }
+}
+void ATerrainManager::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+
+	check(ChunkManager);  // 필수 컴포넌트 누락 확인
+	check(NoiseGenerator);
+	check(LODCalculator);
+	check(ModifierManager);
+	check(CavePresetManager);
 }
 
 void ATerrainManager::SaveChunkToDisk(const FIntVector& ChunkCoord)

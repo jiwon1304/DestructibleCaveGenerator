@@ -14,9 +14,9 @@ void UTerrainSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UTerrainSubsystem::Deinitialize()
 {
-	if (TerrainManager)
+	if (IsValid(TerrainManager))
 	{
-		TerrainManager->RemoveFromRoot();
+		//TerrainManager->RemoveFromRoot();
 		TerrainManager = nullptr;
 	}
 
