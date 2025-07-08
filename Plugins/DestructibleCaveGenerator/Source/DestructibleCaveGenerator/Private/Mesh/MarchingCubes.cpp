@@ -183,17 +183,17 @@ void FCaveMarchingCubes::GenerateMeshLegacy(
 	int32 LODLevel,
 	FMultiMeshData& OutMultiMesh)
 {
+	// UE::Geometry::FMarchingCubes* Marcher = new UE::Geometry::FMarchingCubes();
+	// Marcher->Reset();
+	//
+	// // 0~ChunkSize 범위로 정규화된 공간
+	// FVector WorldMin = FVector::ZeroVector;
+	// FVector WorldMax = FVector(CHUNK_SIZE-1);
+	//
+	// Marcher->Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
+	// Marcher->CubeSize = 1.0f;
+	// Marcher->bParallelCompute = true;
 	
-	UE::Geometry::FMarchingCubes* Marcher = new UE::Geometry::FMarchingCubes();
-	Marcher->Reset();
-	
-	// 0~ChunkSize 범위로 정규화된 공간
-	FVector WorldMin = FVector::ZeroVector;
-	FVector WorldMax = FVector(CHUNK_SIZE-1);
-
-	Marcher->Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
-	Marcher->CubeSize = 1.0f;
-	Marcher->bParallelCompute = true;
 #ifndef SUBMESH_SINGLE
 	Marcher->IsoValue = 0.0;
 	ChunkDensityArray MaxDensity = ChunkData->GetMaxDensity();
@@ -209,11 +209,44 @@ void FCaveMarchingCubes::GenerateMeshLegacy(
 #else
 	// const TSet<uint8> MaterialTypes = ChunkData->CollectUsedMaterialTypes();
 	// for (uint8 MaterialType : MaterialTypes)
-	for (const auto& Pair : ChunkData->DensityMap)
+	// for (const auto& Pair : ChunkData->DensityMap)
+	// {
+	// 	Marcher->IsoValue += 0.3;
+	// 	mat_type MatType = Pair.Key;
+	// 	const ChunkDensityArray& Array = Pair.Value;
+	// 	Marcher->Implicit = [&Array](UE::Math::TVector<double> Pos) -> double
+	// 	{
+	// 		FIntVector Coord = FIntVector(Pos);
+	// 		return Array.Get(Coord);
+	// 	};
+	//
+	// 	Marcher->Generate();
+	//
+	// 	FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
+	// 	ConvertMeshShapeGeneratorToMeshData(Marcher,/*ChunkWorldOrigin*/FVector::Zero(), OutMesh);
+	// 	Marcher->Reset();
+	// }
+
+	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
+	FCriticalSection MeshMapSection;
+
+	ParallelFor(DensityArray.Num(), [&](int32 Index)
 	{
+		UE::Geometry::FMarchingCubes* Marcher = new UE::Geometry::FMarchingCubes();
+		Marcher->Reset();
+	
+		// 0~ChunkSize 범위로 정규화된 공간
+		FVector WorldMin = FVector::ZeroVector;
+		FVector WorldMax = FVector(CHUNK_SIZE-1);
+
+		Marcher->Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
+		Marcher->CubeSize = 1.0f;
+		Marcher->bParallelCompute = true;
+
 		Marcher->IsoValue += 0.3;
-		mat_type MatType = Pair.Key;
-		const ChunkDensityArray& Array = Pair.Value;
+		mat_type MatType = DensityArray[Index].Key;
+		const ChunkDensityArray& Array = DensityArray[Index].Value;
+
 		Marcher->Implicit = [&Array](UE::Math::TVector<double> Pos) -> double
 		{
 			FIntVector Coord = FIntVector(Pos);
@@ -222,46 +255,60 @@ void FCaveMarchingCubes::GenerateMeshLegacy(
 
 		Marcher->Generate();
 
-		FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
-		ConvertMeshShapeGeneratorToMeshData(Marcher,/*ChunkWorldOrigin*/FVector::Zero(), OutMesh);
-		Marcher->Reset();
-	}
+		FMeshData TempMeshData;
+		ConvertMeshShapeGeneratorToMeshData(Marcher, FVector::Zero(), TempMeshData);
+		{
+			FScopeLock Lock(&MeshMapSection);
+			FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
+			// TempMeshData의 내용을 OutMesh에 머지하는 로직 필요 (Add, Append 등)
+			OutMesh = TempMeshData; // 예시 함수, 실제로는 직접 구현 필요
+		}
+		delete Marcher;
+	});
 #endif
 }
 
 void FCaveMarchingCubes::GenerateMeshMesher(const FChunkData* ChunkData, int32 LODLevel, FMultiMeshData& OutMultiMesh)
 {
-	// UE::Geometry::FCaveMarchingCubes* Marcher = new UE::Geometry::FCaveMarchingCubes();
-	FVoxelMesher* Marcher = new FVoxelMesher();
-	Marcher->Reset();
-	
-	// 0~ChunkSize 범위로 정규화된 공간
-	FVector WorldMin = FVector::ZeroVector;
-	FVector WorldMax = FVector(CHUNK_SIZE-1);
+	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
+	FCriticalSection MeshMapSection;
 
-	Marcher->Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
-	Marcher->CubeSize = static_cast<float>(1u << LODLevel);
-	Marcher->CubeSize = 1.f;
-	Marcher->bParallelCompute = true;
-	Marcher->bEnableValueCaching = true;
-
-	for (const auto& Pair : ChunkData->DensityMap)
+	ParallelFor(DensityArray.Num(), [&](int32 Index)
 	{
+		FVoxelMesher* Marcher = new FVoxelMesher();
+		Marcher->Reset();
+	
+		// 0~ChunkSize 범위로 정규화된 공간
+		FVector WorldMin = FVector::ZeroVector;
+		FVector WorldMax = FVector(CHUNK_SIZE-1);
+
+		Marcher->Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
+		Marcher->CubeSize = 1.0f;
+		Marcher->bParallelCompute = true;
+
 		Marcher->IsoValue += 0.3;
-		mat_type MatType = Pair.Key;
-		const ChunkDensityArray& Array = Pair.Value;
+		mat_type MatType = DensityArray[Index].Key;
+		const ChunkDensityArray& Array = DensityArray[Index].Value;
+
 		Marcher->Implicit = [&Array](UE::Geometry::FVector3i Pos) -> double
 		{
 			FIntVector Coord(Pos.X, Pos.Y, Pos.Z);
 			return Array.Get(Coord);
 		};
 
+
 		Marcher->Generate();
 
-		FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
-		ConvertMeshShapeGeneratorToMeshData(Marcher,/*ChunkWorldOrigin*/FVector::Zero(), OutMesh);
-		Marcher->Reset();
-	}
+		FMeshData TempMeshData;
+		ConvertMeshShapeGeneratorToMeshData(Marcher, FVector::Zero(), TempMeshData);
+		{
+			FScopeLock Lock(&MeshMapSection);
+			FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
+			// TempMeshData의 내용을 OutMesh에 머지하는 로직 필요 (Add, Append 등)
+			OutMesh = TempMeshData; // 예시 함수, 실제로는 직접 구현 필요
+		}
+		delete Marcher;
+	});
 }
 
 
@@ -270,35 +317,44 @@ void FCaveMarchingCubes::GenerateMeshTransVoxel(
 	int32 LODLevel,
 	FMultiMeshData& OutMultiMesh)
 {
-	// UE::Geometry::FCaveMarchingCubes* Marcher = new UE::Geometry::FCaveMarchingCubes();
-	FTransvoxelRegular* Marcher = new FTransvoxelRegular();
-	Marcher->Reset();
-	
-	// 0~ChunkSize 범위로 정규화된 공간
-	FVector WorldMin = FVector::ZeroVector;
-	FVector WorldMax = FVector(CHUNK_SIZE-1);
+	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
+	FCriticalSection MeshMapSection;
 
-	Marcher->Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
-	Marcher->CubeSize = static_cast<float>(1u << LODLevel);
-	Marcher->bParallelCompute = true;
-	Marcher->bEnableValueCaching = true;
-
-	for (const auto& Pair : ChunkData->DensityMap)
+	ParallelFor(DensityArray.Num(), [&](int32 Index)
 	{
+		FTransvoxelRegular* Marcher = new FTransvoxelRegular();
+		Marcher->Reset();
+	
+		// 0~ChunkSize 범위로 정규화된 공간
+		FVector WorldMin = FVector::ZeroVector;
+		FVector WorldMax = FVector(CHUNK_SIZE-1);
+
+		Marcher->Bounds = UE::Geometry::TAxisAlignedBox3<double>(WorldMin, WorldMax);
+		Marcher->CubeSize = 1.0f;
+		Marcher->bParallelCompute = true;
+
 		Marcher->IsoValue += 0.3;
-		mat_type MatType = Pair.Key;
-		const ChunkDensityArray& Array = Pair.Value;
+		mat_type MatType = DensityArray[Index].Key;
+		const ChunkDensityArray& Array = DensityArray[Index].Value;
+
 		Marcher->Implicit = [&Array](UE::Geometry::FVector3i Pos) -> double
 		{
 			FIntVector Coord(Pos.X, Pos.Y, Pos.Z);
 			return Array.Get(Coord);
 		};
 
+
 		Marcher->Generate();
 
-		FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
-		ConvertMeshShapeGeneratorToMeshData(Marcher,/*ChunkWorldOrigin*/FVector::Zero(), OutMesh);
-		Marcher->Reset();
-	}
+		FMeshData TempMeshData;
+		ConvertMeshShapeGeneratorToMeshData(Marcher, FVector::Zero(), TempMeshData);
+		{
+			FScopeLock Lock(&MeshMapSection);
+			FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
+			// TempMeshData의 내용을 OutMesh에 머지하는 로직 필요 (Add, Append 등)
+			OutMesh = TempMeshData; // 예시 함수, 실제로는 직접 구현 필요
+		}
+		delete Marcher;
+	});
 }
 
