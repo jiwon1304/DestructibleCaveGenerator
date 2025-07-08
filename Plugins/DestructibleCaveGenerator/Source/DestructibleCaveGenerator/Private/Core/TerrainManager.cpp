@@ -54,6 +54,7 @@ void ATerrainManager::BeginPlay()
 {
 	Super::BeginPlay();
 	//AddToRoot();
+	TimeBudgetState.Initialize(TimeBudgetConfig);
 	if (MaterialList.IsEmpty())
 	{
 		MaterialList.Add(UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface));
@@ -110,6 +111,7 @@ void ATerrainManager::Tick(float DeltaTime)
 	// 거리 기반 LOD 업데이트
 	UpdateLOD();
 
+	if (bLogTimeBudget)TimeBudgetState.LogSectionTimes();
 	if (bDrawBounds)
 	{
 		DrawDebugBounds();

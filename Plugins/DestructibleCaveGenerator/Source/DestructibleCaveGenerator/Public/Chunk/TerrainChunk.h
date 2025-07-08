@@ -51,7 +51,7 @@ public:
 	*/
 	/*void GenerateMesh();
 	void ClearMesh() const;*/
-	void UploadMesh();
+	void UploadMesh(bool bEnableWireframe=false);
 	void ClearMesh();
 	// 청크 활성화/비활성화
 	UFUNCTION(BlueprintCallable)

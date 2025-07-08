@@ -72,7 +72,7 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
 	bIsPreparing=false;
 }
 
-void ATerrainChunk::UploadMesh()
+void ATerrainChunk::UploadMesh(bool bEnableWireframe)
 {
 	ProceduralMesh->ClearAllMeshSections();
 	const FMultiMeshData* MultiMeshDataPtr = GetCurrentLODMeshData();
@@ -108,7 +108,8 @@ void ATerrainChunk::UploadMesh()
 
 		if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
 		{
-			ProceduralMesh->SetMaterial(SectionIndex, Material);
+			if (bEnableWireframe)ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
+			else ProceduralMesh->SetMaterial(SectionIndex, Material);
 		}
 	}
 }
@@ -117,6 +118,8 @@ void ATerrainChunk::ClearMesh()
 {
 	ProceduralMesh->bUseAsyncCooking=false;
 	ProceduralMesh->ClearAllMeshSections();
+	ProceduralMesh->ClearCollisionConvexMeshes();
+	//ProceduralMesh->CleanUpOverrideMaterials();
 	ProceduralMesh->bUseAsyncCooking=true;
 }
 
@@ -124,7 +127,8 @@ void ATerrainChunk::ClearMesh()
 void ATerrainChunk::ResetChunk()
 {
 	LODMeshCache.Empty();
-	ProceduralMesh->ClearAllMeshSections();
+	ClearMesh();
+	//ProceduralMesh->ClearAllMeshSections();
 	ProceduralMesh->SetMobility(EComponentMobility::Movable);
 	bIsPreparing=false;
 	bNeedsRebuild=false;

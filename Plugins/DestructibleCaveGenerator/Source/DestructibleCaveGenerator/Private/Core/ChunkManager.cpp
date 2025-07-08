@@ -21,7 +21,7 @@ void UChunkManager::Initialize(ATerrainManager* InManager)
 	OwnerManager = InManager;
 	//OwnerManager->GetRootComponent()->SetWorldScale3D(FVector(VoxelSize));
 	ChunkScheduler = NewObject<UChunkScheduler>(this);
-	ChunkScheduler->SetChunkManager(this);
+	ChunkScheduler->SetTerrainManger(OwnerManager);
 	// 멤버 초기화
 	ChunkPool = NewObject<UChunkPool>(this);
 	if (ChunkPool)

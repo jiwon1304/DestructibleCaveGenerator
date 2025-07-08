@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Core/NoiseGenerator.h"
+#include "Scheduler/TimeBudgetSystem.h"
 #include "TerrainManager.generated.h"
 
 class ATerrainChunk;
@@ -33,6 +34,11 @@ public:
 	//지형 런타임 변형
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	class UModifierManager* ModifierManager;
+	
+	UPROPERTY(EditAnywhere, Category = "Performance|TimeBudget")
+	FTimeBudgetConfig TimeBudgetConfig;
+
+	FTimeBudgetState TimeBudgetState;
 public:
 	
 	// === 새로운 CavePreset 시스템 ===
@@ -118,7 +124,8 @@ public:
 	
 	UPROPERTY(EditAnywhere)
 	bool bDrawBounds = false;
-
+	UPROPERTY(EditAnywhere)
+	bool bLogTimeBudget = false;
 	// === 이벤트 ===
 	
 	/** 지형 새로고침 시 호출되는 이벤트 */

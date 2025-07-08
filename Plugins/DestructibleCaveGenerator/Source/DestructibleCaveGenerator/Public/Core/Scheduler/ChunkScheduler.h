@@ -3,9 +3,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/ChunkManager.h"
 #include "UObject/Object.h"
 #include "ChunkScheduler.generated.h"
 
+class ATerrainManager;
 class UChunkManager;
 class ATerrainChunk;
 
@@ -37,7 +39,7 @@ class DESTRUCTIBLECAVEGENERATOR_API UChunkScheduler : public UObject
 
 public:
 	UChunkScheduler() = default;
-	void SetChunkManager(UChunkManager* InManager) { ChunkManager = InManager; }
+	void SetTerrainManger(ATerrainManager* InManager);
 
 	void PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateMesh, const FVector& PlayerLocation);
 	void PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpdateMesh, const FVector& PlayerLocation);
@@ -64,7 +66,8 @@ private:
 	double EstimateCost(ATerrainChunk* Chunk) const;
 	UPROPERTY()
 	UChunkManager* ChunkManager;
-
+	UPROPERTY()
+	ATerrainManager* TerrainManager;
 private:
 	//특정 카메라 기준 우선순위 판단
 	FVector CachedCameraLocation;
@@ -95,4 +98,5 @@ private:
 	FCriticalSection PhysicsQueueLock;
 	FCriticalSection RenderQueueLock;
 	FCriticalSection BackgroundQueueLock;
+
 };

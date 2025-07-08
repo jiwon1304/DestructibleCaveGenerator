@@ -6,10 +6,18 @@
 #include "ProfileTimerSubsystem.h"
 #include "Chunk/TerrainChunk.h"
 #include "Core/ChunkManager.h"
+#include "Core/TerrainManager.h"
+#include "Core/Scheduler/TimeBudgetSystem.h"
 #include "Kismet/GameplayStatics.h"
 
 
 #define PREPARE_TASK
+
+void UChunkScheduler::SetTerrainManger(ATerrainManager* InManager)
+{
+	TerrainManager = InManager;
+	ChunkManager=InManager->ChunkManager; 
+}
 
 void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateMesh, const FVector& PlayerLocation)
 {
@@ -235,7 +243,7 @@ void UChunkScheduler::ProcessGenQueue()
 	CachedCameraForward = InCameraForward;
 }*/
 
-void UChunkScheduler::UpdateCameraViewProjection(UWorld* WorldContext)
+/*void UChunkScheduler::UpdateCameraViewProjection(UWorld* WorldContext)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::UpdateCameraViewProjection);
 	APlayerController* PC = UGameplayStatics::GetPlayerController(WorldContext, 0);
@@ -264,16 +272,68 @@ void UChunkScheduler::UpdateCameraViewProjection(UWorld* WorldContext)
 
 	// 4. 결합된 행렬로 FConvexVolume (프러스텀) 생성
 	GetViewFrustumBounds(ViewFrustum, ViewProjectionMatrix, true);
-	/*// View Matrix (right-handed coordinate)
+	/#1#/ View Matrix (right-handed coordinate)
 	const FMatrix ViewMatrix = FInverseRotationMatrix(ViewRotation) * FTranslationMatrix(-ViewLocation);
 
 	// Projection Matrix: FMinimalViewInfo 기반 구성
 	FMinimalViewInfo POV = PC->PlayerCameraManager->GetCameraCacheView();
 	const FMatrix ProjectionMatrix = POV.CalculateProjectionMatrix();
 
-	ViewProjectionMatrix = ViewMatrix * ProjectionMatrix;*/
-}
+	ViewProjectionMatrix = ViewMatrix * ProjectionMatrix;#1#
+}*/
+void UChunkScheduler::UpdateCameraViewProjection(UWorld* WorldContext)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::UpdateCameraViewProjection);
+	APlayerController* PC = UGameplayStatics::GetPlayerController(WorldContext, 0);
+	if (!PC || !PC->PlayerCameraManager) return;
 
+	// 1. View 정보 가져오기 (이전과 동일)
+	const FVector ViewLocation = PC->PlayerCameraManager->GetCameraLocation();
+	const FRotator ViewRotation = PC->PlayerCameraManager->GetCameraRotation();
+    
+	// --- 뷰 행렬 생성 방식 변경 ---
+    
+	// 2. 카메라의 Up 벡터와 Forward 벡터를 명확하게 구합니다.
+	const FVector ForwardVector = ViewRotation.Vector();
+	const FVector UpVector = ViewRotation.Quaternion().GetUpVector(); // 쿼터니언에서 Up 벡터를 얻는 것이 가장 안정적입니다.
+
+	// 3. FLookAtMatrix를 사용하여 뷰 행렬 생성 (가장 중요!)
+	// 파라미터: (카메라 위치, 바라볼 지점, 카메라의 Up 방향)
+	const FMatrix ViewMatrix = FLookAtMatrix(ViewLocation, ViewLocation + ForwardVector, UpVector);
+    
+	// --- 이하 로직은 동일 ---
+    
+	// 4. Projection Matrix 계산
+	const FMinimalViewInfo ViewInfo = PC->PlayerCameraManager->GetCameraCacheView();
+	const FMatrix ProjectionMatrix = ViewInfo.CalculateProjectionMatrix();
+
+	// 5. View-Projection Matrix 결합
+	const FMatrix ViewProjectionMatrix = ViewMatrix * ProjectionMatrix;
+
+	// 6. 결합된 행렬로 FConvexVolume (프러스텀) 생성
+	GetViewFrustumBounds(ViewFrustum, ViewProjectionMatrix, true);
+
+	// 캐싱하는 변수들도 업데이트
+	CachedCameraLocation = ViewLocation;
+	CachedCameraForward = ForwardVector;
+	if (ChunkManager)
+	{
+		CachedCameraChunkCoord = ChunkManager->WorldToChunkCoord(CachedCameraLocation);
+	}
+	//디버깅용
+	/*
+	const FVector Forward = ViewRotation.Vector();
+	const FVector Up = ViewRotation.Quaternion().GetUpVector();
+	const FVector Right = ViewRotation.Quaternion().GetRightVector();
+	const float ArrowLength = 200.f; // 화살표 길이
+	// Forward 벡터 (빨간색)
+	DrawDebugDirectionalArrow(GetWorld(), ViewLocation, ViewLocation + Forward * ArrowLength, 50.f, FColor::Red, false, -1.f, 0, 5.f);
+	// Up 벡터 (녹색)
+	DrawDebugDirectionalArrow(GetWorld(), ViewLocation, ViewLocation + Up * ArrowLength, 50.f, FColor::Green, false, -1.f, 0, 5.f);
+	// Right 벡터 (파란색)
+	DrawDebugDirectionalArrow(GetWorld(), ViewLocation, ViewLocation + Right * ArrowLength, 50.f, FColor::Blue, false, -1.f, 0, 5.f);
+*/
+}
 int32 UChunkScheduler::GetChunkCoordDistance(const FIntVector& A, const FIntVector& B) const
 {
 	return FMath::Abs(A.X - B.X) + FMath::Abs(A.Y - B.Y) + FMath::Abs(A.Z - B.Z); // Manhattan
@@ -291,8 +351,8 @@ void UChunkScheduler::ProcessGenQueue_Render()
 	//FScopeLock Lock(&RenderQueueLock);
 	PROFILE_BEGIN("ProcessGenQueue_Render")
 	double StartTime = FPlatformTime::Seconds();
-	const double MaxDuration_Stage1 = 0.002; // 프러스텀 우선 2ms
-	const double MaxDuration_Stage2 = 0.001; // 나머지 2ms
+	//const double MaxDuration_Stage1 = 0.002; // 프러스텀 우선 2ms
+	//const double MaxDuration_Stage2 = 0.001; // 나머지 2ms
 
 	TMap<ATerrainChunk*, FChunkTask> FrustumMap;
 	TMap<ATerrainChunk*, FChunkTask> NonFrustumMap;
@@ -337,26 +397,30 @@ void UChunkScheduler::ProcessGenQueue_Render()
 	SortedNonFrustumChunks.Sort(SortByDistance);
 
 
-	double Elapsed = FPlatformTime::Seconds() - StartTime;
+	//double Elapsed = FPlatformTime::Seconds() - StartTime;
 	TArray<FChunkTask> RemainingFrustumChunks;
 	TArray<FChunkTask> RemainingNonFrustumChunks;
-
+	TerrainManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_RenderFrustum);
 	for (FChunkTask& Task : SortedFrustumChunks)
 	{
-		if (Elapsed >= MaxDuration_Stage1)
+		//if (Elapsed >= MaxDuration_Stage1)
+		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_RenderFrustum))
 		{
 			RemainingFrustumChunks.Add(Task);
 			continue;
 		}
 		if (Task.Chunk && !IsChunkDestroyed(Task.Chunk))
-			Task.Chunk->UploadMesh();
+			Task.Chunk->UploadMesh(/*true*/);
 
-		Elapsed = FPlatformTime::Seconds() - StartTime;
+		//Elapsed = FPlatformTime::Seconds() - StartTime;
 	}
-	//StartTime = FPlatformTime::Seconds();
+	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_RenderFrustum);
+
+	TerrainManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_RenderNonFrustum);
 	for (FChunkTask& Task : SortedNonFrustumChunks)
 	{
-		if (Elapsed >= (MaxDuration_Stage1 + MaxDuration_Stage2))
+		//if (Elapsed >= (MaxDuration_Stage1 + MaxDuration_Stage2))
+		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_RenderNonFrustum))
 		{
 			RemainingNonFrustumChunks.Add(Task);
 			continue;
@@ -364,8 +428,9 @@ void UChunkScheduler::ProcessGenQueue_Render()
 		if (Task.Chunk && !IsChunkDestroyed(Task.Chunk))
 			Task.Chunk->UploadMesh();
 
-		Elapsed = FPlatformTime::Seconds() - StartTime;
+		//Elapsed = FPlatformTime::Seconds() - StartTime;
 	}
+	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_RenderNonFrustum);
 	{
 		FScopeLock Lock(&RenderQueueLock);
 		for (const FChunkTask& Task : RemainingFrustumChunks)
@@ -387,8 +452,8 @@ void UChunkScheduler::ProcessGenQueue_Background()
 
 	//FScopeLock Lock(&BackgroundQueueLock);
 	PROFILE_BEGIN("ProcessGenQueue_Background")
-	const double MaxDuration_Stage1 = 0.001; // 용량 적은 청크
-	const double MaxDuration_Stage2 = 0.002; // 나머지 청크
+	//const double MaxDuration_Stage1 = 0.001; // 용량 적은 청크
+	//const double MaxDuration_Stage2 = 0.002; // 나머지 청크
 
 	TArray<FChunkTask> AllTasks;
 	GenQueue_BackgroundMap.GenerateValueArray(AllTasks);
@@ -398,12 +463,12 @@ void UChunkScheduler::ProcessGenQueue_Background()
 		return A.EstimatedCost < B.EstimatedCost;
 	});
 
-	double StartTime = FPlatformTime::Seconds();
-
+	//double StartTime = FPlatformTime::Seconds();
+	TerrainManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_BackgroundLow);
 	for (int32 i = 0; i < AllTasks.Num(); ++i)
 	{
 		FChunkTask& Task = AllTasks[i];
-		if ((FPlatformTime::Seconds() - StartTime) >= MaxDuration_Stage1)
+		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_BackgroundLow))
 			break;
 		if (!IsChunkDestroyed(Task.Chunk))
 		{
@@ -413,17 +478,20 @@ void UChunkScheduler::ProcessGenQueue_Background()
 		}
 		GenQueue_BackgroundMap.Remove(Task.Chunk);
 	}
+	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_BackgroundLow);
+
 
 	AllTasks.Sort([](const FChunkTask& A, const FChunkTask& B)
 	{
 		return A.Priority < B.Priority;
 	});
 
-	StartTime = FPlatformTime::Seconds();
+	//StartTime = FPlatformTime::Seconds();
+	TerrainManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_BackgroundHigh);
 	for (int32 i = 0; i < AllTasks.Num(); ++i)
 	{
 		FChunkTask& Task = AllTasks[i];
-		if ((FPlatformTime::Seconds() - StartTime) >= MaxDuration_Stage2)
+		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_BackgroundHigh))
 			break;
 		if (!IsChunkDestroyed(Task.Chunk))
 		{
@@ -433,6 +501,7 @@ void UChunkScheduler::ProcessGenQueue_Background()
 		FScopeLock Lock(&BackgroundQueueLock);
 		GenQueue_BackgroundMap.Remove(Task.Chunk);
 	}
+	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_BackgroundHigh);
 	PROFILE_END("ProcessGenQueue_Background")
 }
 
@@ -471,14 +540,29 @@ bool UChunkScheduler::IsInViewFrustum(ATerrainChunk* Chunk) const
 	{
 		return false;
 	}
-	//이걸 어케 바꾸지
-	//저거 곱한걸 미리 가지고 있게 할까?
-	//Chunk->GetActorBounds(false, Origin, BoxExtent);
+	if (!Chunk || !ChunkManager)
+	{
+		return false;
+	}
 
-	FVector Origin = ChunkManager->ChunkToWorldLocation(Chunk->ChunkCoordinate);
+	// 1. 박스의 반경(Extent) 계산
+	// ChunkManager->VoxelSize: 복셀 하나의 크기
+	// CHUNK_SIZE: 한 청크에 들어가는 복셀 개수 (예: 32)
+	const float HalfSize = CHUNK_SIZE * ChunkManager->VoxelSize * 0.5f;
+	const FVector BoxExtent(HalfSize);
+
+	// 2. 박스의 중심(Center) 좌표 계산
+	// ChunkToWorldLocation이 청크의 최소점(Min Corner)을 반환한다고 가정
+	const FVector BoxMinCorner = ChunkManager->ChunkToWorldLocation(Chunk->ChunkCoordinate);
+	const FVector BoxCenter = BoxMinCorner + BoxExtent; // 중심점 = 최소점 + 반경
+
+	// 3. 정확한 중심점과 반경으로 교차 검사
+	return ViewFrustum.IntersectBox(BoxCenter, BoxExtent);
+	
+	/*FVector Origin = ChunkManager->ChunkToWorldLocation(Chunk->ChunkCoordinate);
 	FVector Extent = FVector(CHUNK_SIZE * ChunkManager->VoxelSize);
 	// 엔진의 최적화된 교차 검사 함수 사용
-	return ViewFrustum.IntersectBox(Origin, Extent);
+	return ViewFrustum.IntersectBox(Origin, Extent);*/
 }
 
 //필요한가?
