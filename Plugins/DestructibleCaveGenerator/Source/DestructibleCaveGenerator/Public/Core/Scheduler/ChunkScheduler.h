@@ -24,6 +24,15 @@ struct FChunkTask
 
 	UPROPERTY()
 	double EstimatedCost = 0.0;
+
+	FChunkTask() = default;
+	FChunkTask(ATerrainChunk* InChunk, float InPriority, double InCost)
+		: Chunk(InChunk), Priority(InPriority), EstimatedCost(InCost) {}
+
+	bool operator==(const FChunkTask& Other) const
+	{
+		return Chunk == Other.Chunk;
+	}
 };
 UENUM(BlueprintType)
 enum class EChunkUpdateReason : uint8
@@ -76,27 +85,14 @@ private:
 	FConvexVolume ViewFrustum;
 	FIntVector CachedCameraChunkCoord;
 	TQueue<UE::Tasks::TTask<ATerrainChunk*>> NewMeshTasks;
+	TMap<ATerrainChunk*, UE::Tasks::TTask<FChunkTask>> UpdateMeshTaskMap;
 	bool IsChunkDestroyed(ATerrainChunk* Chunk) const;
 	/*
 	UPROPERTY()
 	TArray<FChunkTask> PrepareQueue;*/
 
-	//피직스는 바로 Gen 들어감
-	//UPROPERTY()
-	TMap<ATerrainChunk*, FChunkTask> GenQueue_PhysicsMap;
-	//TArray<FChunkTask> GenQueue_Physics;
-
-	//UPROPERTY()
-	TMap<ATerrainChunk*, FChunkTask> GenQueue_RenderMap;
-	//TArray<FChunkTask> GenQueue_Render;
-
-	//UPROPERTY()
-	TMap<ATerrainChunk*, FChunkTask> GenQueue_BackgroundMap;
-	
-	//TArray<FChunkTask> GenQueue_Background;
-
-	FCriticalSection PhysicsQueueLock;
-	FCriticalSection RenderQueueLock;
-	FCriticalSection BackgroundQueueLock;
+	TQueue<FChunkTask,EQueueMode::Mpsc> GenQueue_Physics;
+	TQueue<FChunkTask,EQueueMode::Mpsc> GenQueue_Render;
+	TQueue<FChunkTask,EQueueMode::Mpsc> GenQueue_Background;
 
 };

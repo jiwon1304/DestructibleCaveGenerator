@@ -168,6 +168,7 @@ void FCaveMarchingCubes::GenerateMesh(const FChunkData* ChunkData, int32 LODLeve
 		break;
 	case EMarchingCubesType::VoxelMesher:
 		GenerateMeshMesher(ChunkData, LODLevel, OutMultiMesh);
+		break;
 	case EMarchingCubesType::TransVoxel:
 		GenerateMeshTransVoxel(ChunkData, LODLevel, OutMultiMesh);
 		break;
@@ -182,6 +183,7 @@ void FCaveMarchingCubes::GenerateMeshLegacy(
 	int32 LODLevel,
 	FMultiMeshData& OutMultiMesh)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(GenerateMeshLegacy)
 	// UE::Geometry::FMarchingCubes* Marcher = new UE::Geometry::FMarchingCubes();
 	// Marcher->Reset();
 	//
@@ -231,6 +233,7 @@ void FCaveMarchingCubes::GenerateMeshLegacy(
 
 	ParallelFor(DensityArray.Num(), [&](int32 Index)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(GenerateMeshLegacy-Parellel)
 		UE::Geometry::FMarchingCubes* Marcher = new UE::Geometry::FMarchingCubes();
 		Marcher->Reset();
 	

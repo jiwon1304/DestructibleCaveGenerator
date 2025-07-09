@@ -43,15 +43,18 @@ void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  FCaveMarchi
 	ProceduralMesh->SetMobility(EComponentMobility::Static); // 이건 나중에 액터 위치 변경할때 풀어야함.
 }
 
+//나중에 적용 안하고 반환만 하게 한 후에 밖에서 적용하도록?
 void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::PrepareMesh)
-	FScopeLock Lock(&MeshDataLock); // 이 함수 전체를 Lock
+	if (ChunkState != ETerrainChunkState::NeedsPrepare) return;
 	if (!MarchingCubesGenerator) return;
-	bIsPreparing=true;
-	CurrentLOD = LODLevel;
-
-	if (bNeedsRebuild)
+	SetChunkState(ETerrainChunkState::Preparing);
+	PrepareTaskGeneration = (PrepareTaskGeneration+1)%100000;
+	const int32 MyGeneration = PrepareTaskGeneration;
+	//만약 LOD를 바꿔야 한다면 다른 State 추가
+	//ChangeLOD 등의 State 시에는 반환만
+	/*if (bNeedsRebuild)
 	{
 		LODMeshCache.Empty();
 		bNeedsRebuild=false;
@@ -63,19 +66,28 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
 		{
 			return;
 		}
-	}
+	}*/
 
 	// 마칭 큐브를 사용해서 메시를 생성
 	FMultiMeshData MeshData;
+	//여기 매개변수로 this 넘겨서 PrepareTaskGeneration 추적하게 하면 중도 중단 가능
 	MarchingCubesGenerator->GenerateMesh(ChunkData, LODLevel, MeshData);
-	Lock.Unlock();
-	LODMeshCache.Add(LODLevel, MeshData);
-	bIsPreparing=false;
+	if (/*LODMeshCache.IsEmpty()||*/ChunkState == ETerrainChunkState::Preparing&&PrepareTaskGeneration==MyGeneration)
+	{
+		FScopeLock Lock(&MeshDataLock); // 이 함수 전체를 Lock
+		SetChunkState(ETerrainChunkState::NeedsUpload);
+		CurrentLOD = LODLevel;
+		LODMeshCache.Empty();
+		LODMeshCache.Add(LODLevel, MeshData);
+	}
 }
 
 void ATerrainChunk::UploadMesh(bool bEnableWireframe)
 {
-	ProceduralMesh->ClearAllMeshSections();
+	TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::UploadMesh)
+	if (ChunkState != ETerrainChunkState::NeedsUpload) return;
+	SetChunkState(ETerrainChunkState::Uploading);
+	
 	const FMultiMeshData* MultiMeshDataPtr = GetCurrentLODMeshData();
 	if (!MultiMeshDataPtr)
 	{
@@ -83,6 +95,7 @@ void ATerrainChunk::UploadMesh(bool bEnableWireframe)
 	}
 	FScopeLock Lock(&MeshDataLock);
 
+	//ProceduralMesh->ClearAllMeshSections();
 	int SubMesh = 0;
 	for (const auto& Pair : MultiMeshDataPtr->MaterialMeshMap)
 	{
@@ -93,7 +106,7 @@ void ATerrainChunk::UploadMesh(bool bEnableWireframe)
 		int32 SectionIndex = SubMesh++;
 		if (MeshData.Vertices.IsEmpty() || MeshData.Triangles.IsEmpty())
 		{
-			//ProceduralMesh->ClearMeshSection(SectionIndex);
+			ProceduralMesh->ClearMeshSection(SectionIndex);
 			continue;
 		}
 		ProceduralMesh->CreateMeshSection_LinearColor(
@@ -113,6 +126,7 @@ void ATerrainChunk::UploadMesh(bool bEnableWireframe)
 			else ProceduralMesh->SetMaterial(SectionIndex, Material);
 		}
 	}
+	SetChunkState(ETerrainChunkState::Complete);
 }
 
 void ATerrainChunk::ClearMesh()
@@ -131,9 +145,9 @@ void ATerrainChunk::ResetChunk()
 	ClearMesh();
 	//ProceduralMesh->ClearAllMeshSections();
 	ProceduralMesh->SetMobility(EComponentMobility::Movable);
-	bIsPreparing=false;
-	bNeedsRebuild=false;
-	
+
+	SetChunkState(ETerrainChunkState::Idle);
+	PrepareTaskGeneration=0;
 	SetActive(false);
 }
 /*void ATerrainChunk::RebuildLOD(int32 LODLevel, const FChunkData& ChunkData)
@@ -141,10 +155,6 @@ void ATerrainChunk::ResetChunk()
 	LODMeshCache.Remove(LODLevel);
 	PrepareMesh(LODLevel, ChunkData);
 }*/
-void ATerrainChunk::MarkRebuildNeeded()
-{
-	bNeedsRebuild = true;
-}
 //추후 ChunkManager로 옮겨도 될듯
 UMaterialInterface* ATerrainChunk::GetMaterial(uint8 MaterialType) const
 {

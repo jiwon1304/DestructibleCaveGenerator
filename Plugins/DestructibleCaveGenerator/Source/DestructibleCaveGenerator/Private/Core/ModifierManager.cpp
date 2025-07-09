@@ -43,14 +43,17 @@ void UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Stren
 		ATerrainChunk* Chunk = AffectedChunks[Index];
 		if (!Chunk)
 			return;
-
+		auto ChunkState = Chunk->GetChunkState();
+		//Complete 시에만 부술지, 아니면 Idle/Filling 아니면 다 부술지 생각해봐야함
+		if (ChunkState < ETerrainChunkState::NeedsUpload)return;
 		FChunkData* ChunkData = ChunkManager->GetChunkData(Chunk->ChunkCoordinate);
 		if (!ChunkData)
 			return;
 	
 		if (ChunkData->ModifyVoxelsByShape(ShapeComponent, ChunkManager->VoxelSize, Chunk->ChunkCoordinate, Strength))
 		{
-			Chunk->MarkRebuildNeeded();
+			//Chunk->MarkRebuildNeeded();
+			Chunk->SetChunkState(ETerrainChunkState::Modified);
 			LocalCount++;
 		}
 
@@ -76,5 +79,6 @@ void UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Stren
 			}
 		}
 	}
+	UE_LOG(LogTemp, Log, TEXT("TotalModifiedCount = %d"), TotalModifiedCount);
 	PROFILE_END("DigWithShape");
 }

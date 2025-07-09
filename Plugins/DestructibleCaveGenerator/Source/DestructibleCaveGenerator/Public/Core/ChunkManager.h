@@ -40,6 +40,18 @@ enum class EChunkLoadMode : uint8
 	// 비동기로 로드. FRunnable을 이용해서 GPU에 command를 전송
 	GPURunnable,
 };
+struct FChunkFillResult
+{
+	ATerrainChunk* ChunkActor = nullptr; // 데이터가 적용될 액터
+	FChunkData* GeneratedData = nullptr; // 생성된 노이즈 데이터
+	FIntVector ChunkCoord;               // 청크 좌표
+
+	// 기본 생성자 (TArray 초기화를 위해 필요)
+	FChunkFillResult() = default;
+
+	FChunkFillResult(ATerrainChunk* InActor, FChunkData* InData, const FIntVector& InCoord)
+		: ChunkActor(InActor), GeneratedData(InData), ChunkCoord(InCoord) {}
+};
 
 /**
  * 
@@ -176,12 +188,6 @@ private:
 	 */
 	UFUNCTION(BlueprintCallable)
 	ATerrainChunk* LoadChunk(const FIntVector& ChunkCoord, const UNoiseGenerator* NoiseGenerator);
-
-	/**
-	 * ChunkDataMap의 Lock이 걸려있어야함.
-	 */
-	UFUNCTION(BlueprintCallable)
-	void FillChunk(const FIntVector& ChunkCoord, ATerrainChunk* ChunkActor, const UNoiseGenerator* NoiseGenerator);
 	
 	// 청크를 풀로 반납합니다.
 	UFUNCTION(BlueprintCallable)
@@ -238,5 +244,12 @@ private:
 	/** 청크 생성 헬퍼 함수*/
 	TArray<FIntVector> GetRequiredChunks(const FVector& ReferenceLocation, bool SortByDistance = false) const;
 	void LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, const UNoiseGenerator* Generator,
-	                         TArray<ATerrainChunk*>& ChunksToGenerateMesh, TArray<ATerrainChunk*>& ChunksToUpdateMesh);
+		TArray<ATerrainChunk*>& ChunksToGenerateMesh, TArray<ATerrainChunk*>& ChunksToUpdateMesh);
+	void LaunchChunkDataTasks(const TArray<TPair<const FIntVector, ATerrainChunk*>>& ChunksToFill,const UNoiseGenerator* Generator);
+	void ProcessPendingChunkFillTasks(TArray<ATerrainChunk*>& ChunksToGenerateMesh);
+	void FinalizeGeneratedChunks(const TArray<FChunkFillResult>& GenerationResults, TArray<ATerrainChunk*>& OutChunksToGenerateMesh);
+	
+	TArray<UE::Tasks::TTask<FChunkFillResult>> PendingChunkFillTasks;
+
+
 };

@@ -11,6 +11,27 @@
 class ATerrainManager;
 struct FChunkData;
 struct FMarchingCubes;
+UENUM(BlueprintType)
+enum class ETerrainChunkState : uint8
+{
+	//풀에서 가져온 직후
+	Idle UMETA(DisplayName = "Idle"),
+	//노이즈 넣는중, 다른 작업 하면 절대 안됨
+	Filling UMETA(DisplayName = "Filling"),
+	//변경된 상태. 해당 상태일 때 LoadAndUnload에서 수집하여 NeedsPrepare로 상태 변경하여 넘겨줌
+	Modified UMETA(DisplayName = "Modified"),
+	//Filling 종료시, 혹은 메시 변경 시 진입
+	NeedsPrepare UMETA(DisplayName = "NeedsPrepare"),
+	//태스크에서 prepare를 할 때 사용 예정.
+	//두 Prepare 간 PrepareTaskGeneration 비교
+	Preparing UMETA(DisplayName = "Preparing"),
+	//Preparing 종료 시 진입
+	NeedsUpload UMETA(DisplayName = "NeedsUpload"),
+	//어짜피 GameThread에서 진행되어 의미는 없지만 업로드 중일 때
+	Uploading UMETA(DisplayName = "Uploading"),
+	//전부 완료된 상태
+	Complete UMETA(DisplayName = "Complete")
+};
 /**
  * 실제 월드에 배치되는 청크 액터
  * 메시는 ProceduralMesh, 데이터는 ChunkData에 들어 있습니다.
@@ -20,7 +41,12 @@ class DESTRUCTIBLECAVEGENERATOR_API ATerrainChunk : public AActor
 {
 	GENERATED_BODY()
 
+	//UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	//ETerrainChunkState ChunkState = ETerrainChunkState::Idle;
+	std::atomic<ETerrainChunkState> ChunkState = ETerrainChunkState::Idle;
 public:
+	ETerrainChunkState GetChunkState() const { return ChunkState; }
+	void SetChunkState(ETerrainChunkState NewState) { ChunkState = NewState; }
 	ATerrainChunk();
 
 	// 메시
@@ -43,6 +69,7 @@ public:
 	/**
 	 * 메시에 이용될 데이터 (버텍스, 인덱스 등)을 생성합니다.
 	 */
+	std::atomic<int32> PrepareTaskGeneration = 0; // 증가하는 generation
 	void PrepareMesh(int32 LODLevel, const FChunkData* ChunkData);
 
 	/**
@@ -63,16 +90,6 @@ public:
 
 	//청크 재생성(수정 시 사용)
 	//void RebuildLOD(int32 LODLevel, const FChunkData& ChunkData);
-
-	//청크 변경 체크(ChunkManager에서 한 번에 처리)
-	//두개를 Enum 등으로 State 표현하게 바꿀까
-	
-	UPROPERTY()
-	bool bNeedsRebuild = false;
-	UPROPERTY()
-	bool bIsPreparing = false;
-	
-	void MarkRebuildNeeded();
 
 	/**
 	 *Material

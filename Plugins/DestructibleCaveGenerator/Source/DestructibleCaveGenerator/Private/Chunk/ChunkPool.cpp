@@ -104,11 +104,13 @@ ATerrainChunk* UChunkPool::RentChunk()
         {
             UE_LOG(LogTemp, Error, TEXT("Failed to create chunk during RentChunk"));
         }
+        NewChunk->SetChunkState(ETerrainChunkState::Idle);
         return NewChunk;
     }
 
     ATerrainChunk* Chunk = ReturnedChunks.Pop();
     RentedChunks.Add(Chunk);
+    Chunk->SetChunkState(ETerrainChunkState::Idle);
     return Chunk;
 }
 
