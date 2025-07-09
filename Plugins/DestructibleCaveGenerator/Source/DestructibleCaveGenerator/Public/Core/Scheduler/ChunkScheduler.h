@@ -65,7 +65,7 @@ private:
 	void ProcessGenQueue_Render();
 	void ProcessGenQueue_Background();
 
-	float EvaluatePriority(ATerrainChunk* Chunk) const;
+	float EvaluatePriority(const ATerrainChunk* Chunk) const;
 	bool IsInViewFrustum(ATerrainChunk* Chunk) const;
 
 	//bool ShouldBeInRenderQueue(ATerrainChunk* Chunk) const;
