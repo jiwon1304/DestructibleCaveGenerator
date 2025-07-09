@@ -25,7 +25,7 @@ public:
 
 	// 메시
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
-	class UProceduralMeshComponent* ProceduralMesh;
+	class UCustomProceduralMeshComponent* ProceduralMesh;
 
 	// 청크 데이터 : ChunkCoordinate로 UChunkManager를 통해 접근할것
 	// FChunkData* ChunkData;

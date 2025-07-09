@@ -7,13 +7,14 @@
 #include "Chunk/ChunkData.h"
 #include "Core/ChunkManager.h"
 #include "Core/TerrainManager.h"
+#include "Mesh/CustomProceduralMeshComponent.h"
 
 
 // Sets default values
 ATerrainChunk::ATerrainChunk()
 {
 	// 프로시저럴 메시 컴포넌트 생성 및 등록
-	ProceduralMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("ProceduralMesh"));
+	ProceduralMesh = CreateDefaultSubobject<UCustomProceduralMeshComponent>(TEXT("ProceduralMesh"));
 	SetRootComponent(ProceduralMesh); // 또는 다른 RootComp에 Attach
 
 	// 청크 데이터와 마칭 큐브 생성기는 nullptr로 초기화
