@@ -71,6 +71,10 @@ void ATerrainManager::BeginPlay()
 	{
 		ModifierManager->Initialize(this);
 	}
+	if (NoiseGenerator)
+	{
+		NoiseGenerator->Initialize();
+	}
 }
 void ATerrainManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {

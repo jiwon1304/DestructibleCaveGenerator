@@ -141,6 +141,8 @@ class UNoiseGenerator : public UObject
     GENERATED_BODY()
 
 public:
+    //쓰레드 세이프할 수 있도록 각 Setting별 인스턴스 미리 생성
+    void Initialize();
     /** Material 지정 */
     void SetMaterials(const TArray<UMaterialInterface*>& InMaterials) { Materials = InMaterials; }
     
@@ -186,6 +188,7 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="Noise")
     float Generate3DNoise(const FVector& Position) const;
+    float Generate3DNoise(const TSharedPtr<FastNoiseLite>& InNoiseInstance, const FVector& Position) const;
 
     UFUNCTION(BlueprintCallable, Category="Noise")
     float Generate2DNoise(const FVector2D& Position) const;
@@ -213,6 +216,10 @@ private:
     
     /** DomainWarp 인스턴스를 위한 TMap 캐시 */
     mutable TMap<uint32, TSharedPtr<FastNoiseLite>> DomainWarpInstances;
+    
+    /*// 각 TMap에 대한 잠금
+    mutable FCriticalSection NoiseInstancesCS;
+    mutable FCriticalSection DomainWarpInstancesCS;*/
 
     /** FNoiseSettings로부터 해시를 생성 */
     uint32 GetSettingsHash(const FNoiseSettings& InSettings) const;

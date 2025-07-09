@@ -238,7 +238,5 @@ private:
 	/** 청크 생성 헬퍼 함수*/
 	TArray<FIntVector> GetRequiredChunks(const FVector& ReferenceLocation, bool SortByDistance = false) const;
 	void LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, const UNoiseGenerator* Generator,
-	                         TArray<ATerrainChunk*>& ChunksToPrepareMesh);
-	void LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, const UNoiseGenerator* Generator,
 	                         TArray<ATerrainChunk*>& ChunksToGenerateMesh, TArray<ATerrainChunk*>& ChunksToUpdateMesh);
 };

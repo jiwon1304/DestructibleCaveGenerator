@@ -8,7 +8,11 @@
 #include "Core/Noise/CavePreset.h"
 #include "Core/Noise/DensityFunction.h"
 #include "Math/UnitConversion.h"
-
+//TSharedPtr<FastNoiseLite> NoiseInstance;
+void UNoiseGenerator::Initialize()
+{
+	/*TSharedPtr<FastNoiseLite>NoiseInstance =  */GetNoiseInstance(Settings);
+}
 uint32 UNoiseGenerator::GetSettingsHash(const FNoiseSettings& InSettings) const
 {
     uint32 Hash = FCrc::MemCrc32(&InSettings, sizeof(FNoiseSettings));
@@ -28,7 +32,7 @@ TSharedPtr<FastNoiseLite> UNoiseGenerator::GetNoiseInstance(const FNoiseSettings
     {
         return NoiseInstances[Hash];
     }
-
+	//병렬 처리 시 이 구간에 오면 안됨
     TSharedPtr<FastNoiseLite> NewInstance = MakeShared<FastNoiseLite>();
     SetupFNL(*NewInstance, InSettings, false);
     NoiseInstances.Add(Hash, NewInstance);
@@ -37,6 +41,7 @@ TSharedPtr<FastNoiseLite> UNoiseGenerator::GetNoiseInstance(const FNoiseSettings
 
 TSharedPtr<FastNoiseLite> UNoiseGenerator::GetDomainWarpInstance(const FDomainWarpSettings& InWarpSettings) const
 {
+	//FScopeLock Lock(&DomainWarpInstancesCS);
     const uint32 Hash = GetSettingsHash(InWarpSettings);
     if (DomainWarpInstances.Contains(Hash))
     {
@@ -90,17 +95,32 @@ void UNoiseGenerator::SetupFNL(FastNoiseLite& FNL, const FNoiseSettings& InSetti
 
 float UNoiseGenerator::Generate3DNoise(const FVector& Position) const
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::Generate3DNoise)
     FVector Pos = Position;
-    if (Settings.DomainWarp.bEnableDomainWarp && Settings.DomainWarp.DomainWarpType != EDomainWarpType::None)
+	//일단 무시
+    /*if (Settings.DomainWarp.bEnableDomainWarp && Settings.DomainWarp.DomainWarpType != EDomainWarpType::None)
     {
         TSharedPtr<FastNoiseLite> WarpInstance = GetDomainWarpInstance(Settings.DomainWarp);
         float x = Pos.X, y = Pos.Y, z = Pos.Z;
         WarpInstance->DomainWarp(x, y, z);
         Pos.X = x; Pos.Y = y; Pos.Z = z;
-    }
+    }*/
 
     TSharedPtr<FastNoiseLite> NoiseInstance = GetNoiseInstance(Settings);
     return NoiseInstance->GetNoise(Pos.X, Pos.Y, Pos.Z);
+}
+float UNoiseGenerator::Generate3DNoise(const TSharedPtr<FastNoiseLite>& InNoiseInstance, const FVector& Position) const
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::Generate3DNoise_Simple)
+
+	if (!InNoiseInstance.IsValid())
+	{
+		// 유효하지 않은 인스턴스가 들어온 경우 에러를 로그하고 0을 반환
+		UE_LOG(LogTemp, Warning, TEXT("Generate3DNoise called with an invalid NoiseInstance."));
+		return 0.f;
+	}
+
+	return InNoiseInstance->GetNoise(Position.X, Position.Y, Position.Z);
 }
 
 float UNoiseGenerator::Generate2DNoise(const FVector2D& Position) const
@@ -108,6 +128,7 @@ float UNoiseGenerator::Generate2DNoise(const FVector2D& Position) const
 	// 2D 노이즈는 Z=0으로 3D 노이즈를 호출
 	return Generate3DNoise(FVector(Position.X, Position.Y, 0.f));
 }
+
 
 void UNoiseGenerator::SetGenerationMode(ENoiseGenerationMode NewMode)
 {
@@ -174,6 +195,27 @@ void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& Chu
 
 void UNoiseGenerator::FillChunkDataLegacy(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::FillChunkDataLegacy)
+	const bool bUseNoiseRouter = (NoiseRouter && NoiseRouter->LayerFunctions.Contains("FinalDensity"));
+
+	// 루프에 진입하기 전에 필요한 NoiseInstance를 지역 변수에 단 한 번만 가져옴
+	TSharedPtr<FastNoiseLite> LocalNoiseInstance = nullptr;
+	if (!bUseNoiseRouter)
+	{
+		//미리 생성되어 있어야 함
+		const TSharedPtr<FastNoiseLite>* FoundInstance = NoiseInstances.Find(GetSettingsHash(Settings));
+		if (FoundInstance)
+		{
+			LocalNoiseInstance = *FoundInstance;
+		}
+		else
+		{
+			// 병렬 처리 중에 이 경로로 들어오면 안 됩니다.
+			// 만약 들어왔다면, Init 단계에서 인스턴스가 생성되지 않았다는 의미입니다.
+			ensureAlwaysMsgf(false, TEXT("Noise instance for legacy mode was not pre-cached!"));
+			return; // 또는 에러 처리
+		}
+	}
 	for (int32 idx = 0; idx < Materials.Num(); ++idx)
 	{
 		ChunkDensityArray Densities;
@@ -190,14 +232,15 @@ void UNoiseGenerator::FillChunkDataLegacy(FChunkData* ChunkData, const FIntVecto
 			float NoiseValue = 0.f;
 
 			// DensityFunction 시스템이 연결되어 있다면 FDensityContext 기반 평가 사용
-			if (NoiseRouter && NoiseRouter->LayerFunctions.Contains("FinalDensity"))
+			if (bUseNoiseRouter)
 			{
 				FDensityContext Context(GridPos.X, GridPos.Z, GridPos.Y);
 				NoiseValue += NoiseRouter->EvaluateNoiseLayer("FinalDensity", Context);
 			}
 			else
 			{
-				NoiseValue += Generate3DNoise(FVector(GridPos + FIntVector(7*idx,3*idx,12345*idx)));
+				NoiseValue += Generate3DNoise(LocalNoiseInstance,FVector(GridPos + FIntVector(7*idx,3*idx,12345*idx)));
+				//NoiseValue += Generate3DNoise(FVector(GridPos + FIntVector(7*idx,3*idx,12345*idx)));
 			}
 									
 			Densities.Set(Pair.Key, NoiseValue);
