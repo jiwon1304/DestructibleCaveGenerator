@@ -19,7 +19,7 @@ public:
 	void Initialize(class ATerrainManager* InTerrainManager);
 
 	/** ShapeComponent 기반 파괴 (Sphere, Box, Capsule 등 다형 지원) */
-	void DigWithShape(UShapeComponent* ShapeComponent, float Strength);
+	int32 DigWithShape(UShapeComponent* ShapeComponent, float Strength);
 
 	/** 향후 AddTerrain, SmoothTerrain 등으로 확장 가능 */
 	/*void AddTerrainSphere(const FVector& Center, float Radius, float Strength);

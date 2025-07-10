@@ -19,9 +19,10 @@ UTerrainDestructComponent::UTerrainDestructComponent()
 	PrimaryComponentTick.bStartWithTickEnabled = true;
 	PrimaryComponentTick.TickInterval = 0.05f; // 0.2초마다 Tick (5 FPS)
 
-	bTickApplyEnabled = true;
+	//bTickApplyEnabled = true;
 	// 기본 컴포넌트를 SphereComponent로 생성 (에디터에서 변경 가능)
 	ShapeComponent = CreateDefaultSubobject<USphereComponent>(TEXT("ShapeComponent"));
+	static_cast<USphereComponent*>(ShapeComponent)->SetSphereRadius(300.f);
 	ShapeComponent->SetupAttachment(this); // 부모는 SceneComponent
 	
 }
@@ -39,6 +40,7 @@ void UTerrainDestructComponent::BeginPlay()
 void UTerrainDestructComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	//DrawDebugSphere(GetWorld(), ShapeComponent->GetComponentLocation(), static_cast<USphereComponent*>(ShapeComponent)->GetScaledSphereRadius(), 16, FColor::Red, false, 5.0f);
 
 	if (bTickApplyEnabled)
 	{
@@ -46,12 +48,12 @@ void UTerrainDestructComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 	}
 }
 
-void UTerrainDestructComponent::ApplyDestruction()
+int32 UTerrainDestructComponent::ApplyDestruction()
 {
 	if (!ShapeComponent)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("ATerrainDestructActor: ShapeComponent is missing"));
-		return;
+		return 0;
 	}
 
 
@@ -68,12 +70,13 @@ void UTerrainDestructComponent::ApplyDestruction()
 	}
 	if (ModifierManager)
 	{
-		ModifierManager->DigWithShape(ShapeComponent, Strength);
+		return ModifierManager->DigWithShape(ShapeComponent, Strength);
 	}
 	else
 	{
 		UE_LOG(LogTemp, Warning, TEXT("ATerrainDestructActor: Failed to find ModifierManager"));
 	}
+	return 0;
 }
 void UTerrainDestructComponent::OnRegister()
 {

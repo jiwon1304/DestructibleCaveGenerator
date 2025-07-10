@@ -15,15 +15,15 @@ void UModifierManager::Initialize(class ATerrainManager* InTerrainManager)
 	TerrainManager = InTerrainManager;
 }
 
-void UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Strength)
+int32 UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Strength)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UModifierManager::DigWithShape)
 	if (!TerrainManager || !ShapeComponent)
-		return;
+		return 0;
 
 	UChunkManager* ChunkManager = TerrainManager->ChunkManager;
 	if (!ChunkManager)
-		return;
+		return 0;
 	PROFILE_BEGIN("DigWithShape");
 	// 1. Shape의 AABB 계산
 	const FBoxSphereBounds Bounds = ShapeComponent->CalcBounds(ShapeComponent->GetComponentTransform());
@@ -31,7 +31,7 @@ void UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Stren
 	// 2. 해당 범위에 영향을 받는 Chunk 목록 가져오기
 	TArray<ATerrainChunk*> AffectedChunks = ChunkManager->GetChunksInBox(ShapeBox);
 	if (AffectedChunks.Num() == 0)
-		return;
+		return 0;
 
 	int TotalModifiedCount = 0;
 	TArray<int32> ModifiedCountThd;
@@ -81,4 +81,5 @@ void UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Stren
 	}
 	UE_LOG(LogTemp, Log, TEXT("TotalModifiedCount = %d"), TotalModifiedCount);
 	PROFILE_END("DigWithShape");
+	return TotalModifiedCount;
 }
