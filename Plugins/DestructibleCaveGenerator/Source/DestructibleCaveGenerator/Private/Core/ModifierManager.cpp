@@ -45,7 +45,7 @@ int32 UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Stre
 			return;
 		auto ChunkState = Chunk->GetChunkState();
 		//Complete 시에만 부술지, 아니면 Idle/Filling 아니면 다 부술지 생각해봐야함
-		if (ChunkState < ETerrainChunkState::NeedsUpload)return;
+		if (ChunkState < ETerrainChunkState::Modified)return;
 		FChunkData* ChunkData = ChunkManager->GetChunkData(Chunk->ChunkCoordinate);
 		if (!ChunkData)
 			return;

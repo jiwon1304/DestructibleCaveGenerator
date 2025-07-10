@@ -80,7 +80,7 @@ void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateM
 void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpdateMesh, const FVector& PlayerLocation)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::PrepareExistingChunks);
-	if (ChunksToUpdateMesh.IsEmpty() || !ChunkManager)
+	if (/*ChunksToUpdateMesh.IsEmpty() || */!ChunkManager)
 		return;
 	PROFILE_BEGIN("PrepareExistingChunks")
 	ChunksToUpdateMesh.Sort([this](const ATerrainChunk& A, const ATerrainChunk& B)
@@ -141,7 +141,7 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 	for (ATerrainChunk* Chunk : ChunksToUpdateMesh)
 	{
 		if (!Chunk || IsChunkDestroyed(Chunk)) continue;
-		if (UpdateMeshTaskMap.Contains(Chunk)) continue; // already running
+		//if (UpdateMeshTaskMap.Contains(Chunk)) continue; // already running
 
 		const float Priority = EvaluatePriority(Chunk);
 		const double Cost = EstimateCost(Chunk);
