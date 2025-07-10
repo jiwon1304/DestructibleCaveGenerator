@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "BoxTypes.h"
 #include "IntBoxTypes.h"
+#include "Chunk/ChunkData.h" // 언젠가 빼야함. CHUNK_MARGIN 매크로를 template로 받게 하기
 #include "Generators/MeshShapeGenerator.h"
 #include "Spatial/BlockedDenseGrid3.h"
 #include "Util/IndexUtil.h"
@@ -13,6 +14,7 @@
 /**
  * UE의 FMarchingCubes를 그대로 가져와서 voxel에 맞게 재구성
  * normal을 계산하기 위해서 padding을 추가 가능
+ * TODO : Vertex 저장하는 Hashing 제거하기 (chunk가 충분히 작기 때문에 무시 가능)
  */
 struct FVoxelMesher : public UE::Geometry::FMeshShapeGenerator
 {
@@ -39,35 +41,23 @@ public:
 	/** bounding-box we will mesh inside of. We use the min-corner and
 	 *  the width/height/depth, but do not clamp vertices to stay within max-corner,
 	 *  we may spill one cell over
-	 *  Extra voxel for calculating normals
-	 */
-	FVoxelAlignedBox3d Bounds;
+	 *  if {(0,0,0), (16,16,16)}, the vertices are within 0 <= xyz <= 16
+	 *  Vertices for normal, which is only used internally, can be over Bounds
+	*/
+	FVoxelAxisAlignedBox3i Bounds;
 
 	/**
 	 *  Length of edges of cubes that are marching.
 	 *  currently, # of cells along axis = (int)(bounds_dimension / CellSize) + 1
 	 */
-	double CubeSize = 1.f;
+	int CubeSize = 1;
 
 	/**
 	 *  Use multi-threading? Generally a good idea unless problem is very small or
 	 *  you are multi-threading at a higher level (which may be more efficient)
 	 */
 	bool bParallelCompute = true;
-
-	/**
-	 * If true, code will assume that Implicit() is expensive enough that it is worth it to cache
-	 * evaluations when possible. For something simple like evaluation of an SDF defined by a discrete
-	 * grid, this is generally not worth the overhead.
-	 */
-	// Cache 안함
-	// bool bEnableValueCaching = true;
-
-	/**
-	 * Max number of cells on any dimension; if exceeded, CubeSize will be automatically increased to fix
-	 */
-	int SafetyMaxDimension = 4096;
-
+	
 	/** if this function returns true, we should abort calculation */
 	TFunction<bool(void)> CancelF = []() { return false; };
 
@@ -77,15 +67,15 @@ public:
 	 * Outputs
 	 */
 
-	// [0, CellDimensions)가 Cell의 크기
-	// [0, CellDimensions) 범위의 triangle까지만 사용
-	FVoxelVector3i CellDimensions;
+	// [CellMinDimensions, CellMaxDimensions) 범위의 triangle까지만 사용
+	FVoxelVector3i CellMinDimensions;
+	FVoxelVector3i CellMaxDimensions;
 
 
 	FVoxelMesher()
 	{
-		Bounds = FVoxelAlignedBox3d(FVector::Zero(), 8);
-		CubeSize = 0.25;
+		Bounds = FVoxelAxisAlignedBox3i(FVoxelVector3i::Zero(), FVoxelVector3i(16,16,16));
+		CubeSize = 1;
 	}
 
 	virtual ~FVoxelMesher()
@@ -94,13 +84,13 @@ public:
 
 	bool Validate()
 	{
-		return CubeSize > 0 && FMath::IsFinite(CubeSize) && !Bounds.IsEmpty() && FMath::IsFinite(Bounds.MaxDim());
+		return CubeSize > 0;
 	}
 
 	/**
 	*  Run MC algorithm and generate Output mesh
 	*/
-	FMeshShapeGenerator& Generate() override
+	virtual FMeshShapeGenerator& Generate() override
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(Geometry_MCMesh_Generate);
 
@@ -110,12 +100,7 @@ public:
 		}
 
 		SetDimensions();
-		// GridBounds = FVoxelAxisAlignedBox3i(FVoxelVector3i::Zero(), CellDimensions - FVoxelVector3i(1,1,1)); // grid bounds are inclusive
 
-		// if (bEnableValueCaching)
-		// {
-			// BlockedCornerValuesGrid.Reset(CellDimensions.X + 1, CellDimensions.Y + 1, CellDimensions.Z + 1, FMathf::MaxReal);
-		// }
 		InitHashTables();
 		ResetMesh();
 
@@ -134,70 +119,7 @@ public:
 		return *this;
 	}
 
-
-	FMeshShapeGenerator& GenerateContinuation(TArrayView<const FVector3d> Seeds)
-	{
-		TRACE_CPUPROFILER_EVENT_SCOPE(Geometry_MCMesh_GenerateContinuation);
-
-		if (!ensure(Validate()))
-		{
-			return *this;
-		}
-
-		SetDimensions();
-		GridBounds = FVoxelAxisAlignedBox3i(FVoxelVector3i::Zero(), CellDimensions - FVoxelVector3i(1,1,1)); // grid bounds are inclusive
-
-		InitHashTables();
-		ResetMesh();
-
-		if (LastGridBounds != GridBounds)
-		{
-			// if (bEnableValueCaching)
-			// {
-				// BlockedCornerValuesGrid.Reset(CellDimensions.X + 1, CellDimensions.Y + 1, CellDimensions.Z + 1, FMathf::MaxReal);
-			// }
-			if (bParallelCompute)
-			{
-				BlockedDoneCells.Reset(CellDimensions.X, CellDimensions.Y, CellDimensions.Z, 0);
-			}
-		}
-		else
-		{
-			// if (bEnableValueCaching)
-			// {
-				// BlockedCornerValuesGrid.Resize(CellDimensions.X + 1, CellDimensions.Y + 1, CellDimensions.Z + 1);
-			// }
-			if (bParallelCompute)
-			{
-				BlockedDoneCells.Resize(CellDimensions.X, CellDimensions.Y, CellDimensions.Z);
-			}
-		}
-
-		if (bParallelCompute) 
-		{
-			generate_continuation_parallel(Seeds);
-		} 
-		else 
-		{
-			generate_continuation(Seeds);
-		}
-
-		// finalize mesh
-		BuildMesh();
-
-		LastGridBounds = GridBounds;
-
-		return *this;
-	}
-
-
 protected:
-
-
-	FVoxelAxisAlignedBox3i GridBounds;
-	FVoxelAxisAlignedBox3i LastGridBounds;
-
-
 	// we pass Cells around, this makes code cleaner
 	struct FGridCell
 	{
@@ -207,78 +129,36 @@ protected:
 	};
 
 
-	void SetDimensions()
+	virtual void SetDimensions()
 	{
-		int NX = (int)(Bounds.Width() / CubeSize);
-		int NY = (int)(Bounds.Height() / CubeSize);
-		int NZ = (int)(Bounds.Depth() / CubeSize);
+		int NX = (Bounds.Width() / CubeSize);
+		int NY = (Bounds.Height() / CubeSize);
+		int NZ = (Bounds.Depth() / CubeSize);
 
 		if (bExtraVoxel)
 		{
-			NX += 2;
-			NY += 2;
-			NZ += 2;
+			CellMaxDimensions = FVoxelVector3i(NX, NY, NZ);
+			CellMinDimensions = FVoxelVector3i(-1,-1,-1);
 		}
-		
-		int MaxDim = FMath::Max3(NX, NY, NZ);
-		if (!ensure(MaxDim <= SafetyMaxDimension))
+		else
 		{
-			CubeSize = Bounds.MaxDim() / double(SafetyMaxDimension - 1);
-			NX = (int)(Bounds.Width() / CubeSize);
-			NY = (int)(Bounds.Height() / CubeSize);
-			NZ = (int)(Bounds.Depth() / CubeSize);
+			CellMaxDimensions = FVoxelVector3i(NX-1, NY-1, NZ-1);
+			CellMinDimensions = FVoxelVector3i::Zero();
 		}
-		CellDimensions = FVoxelVector3i(NX, NY, NZ);
 	}
 
-	void corner_pos(const FVoxelVector3i& IJK, FVoxelVector3i& Pos)
+	virtual void corner_pos(const FVoxelVector3i& IJK, FVoxelVector3i& Pos)
 	{
 		Pos.X = Bounds.Min.X + CubeSize * IJK.X;
 		Pos.Y = Bounds.Min.Y + CubeSize * IJK.Y;
 		Pos.Z = Bounds.Min.Z + CubeSize * IJK.Z;
-
-		if (bExtraVoxel)
-		{
-			Pos.X -= 1;
-			Pos.Y -= 1;
-			Pos.Z -= 1;
-		}
 	}
-	FVoxelVector3i corner_pos(const FVoxelVector3i& IJK)
+	virtual FVoxelVector3i corner_pos(const FVoxelVector3i& IJK)
 	{
-		if(!bExtraVoxel)
-		{
-			return FVoxelVector3i(Bounds.Min.X + CubeSize * IJK.X,
-				Bounds.Min.Y + CubeSize * IJK.Y,
-				Bounds.Min.Z + CubeSize * IJK.Z);
-		}
-		else
-		{
-			return FVoxelVector3i(Bounds.Min.X + CubeSize * IJK.X - 1,
-				Bounds.Min.Y + CubeSize * IJK.Y - 1,
-				Bounds.Min.Z + CubeSize * IJK.Z - 1);
-		}
+		return FVoxelVector3i(Bounds.Min.X + CubeSize * IJK.X,
+			Bounds.Min.Y + CubeSize * IJK.Y,
+			Bounds.Min.Z + CubeSize * IJK.Z);
 	}
-	FVoxelVector3i cell_index(const FVoxelVector& Pos)
-	{
-		if(!bExtraVoxel)
-		{
-			return FVoxelVector3i(
-				(int)((Pos.X - Bounds.Min.X) / CubeSize),
-				(int)((Pos.Y - Bounds.Min.Y) / CubeSize),
-				(int)((Pos.Z - Bounds.Min.Z) / CubeSize));
-		}
-		else
-		{
-			return FVoxelVector3i(
-				(int)((Pos.X - Bounds.Min.X) / CubeSize),
-				(int)((Pos.Y - Bounds.Min.Y) / CubeSize),
-				(int)((Pos.Z - Bounds.Min.Z) / CubeSize));
-		}
-	}
-
-
-
 
 
 	//
@@ -325,7 +205,7 @@ protected:
 	// Hash table for edge vertices
 	//
 
-	const int64 NumEdgeVertexSections = 64;
+	const int64 NumEdgeVertexSections = 16;
 	TArray<TMap<int64, int>> EdgeVertexSections;
 	TArray<FCriticalSection> EdgeVertexSectionLocks;
 	
@@ -352,137 +232,31 @@ protected:
 	}
 
 
-	int edge_vertex_id(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2)
-	{
-		int64 hash = edge_hash(Idx1, Idx2);
-
-		int foundvid = FindVertexID(hash);
-		if (foundvid != IndexConstants::InvalidID)
-		{
-			return foundvid;
-		}
-
-		// ok this is a bit messy. We do not want to lock the entire hash table 
-		// while we do find_iso. However it is possible that during this time we
-		// are unlocked we have re-entered with the same edge. So when we
-		// re-acquire the lock we need to check again that we have not already
-		// computed this edge, otherwise we will end up with duplicate vertices!
-
-		FVoxelVector3i pa = FVoxelVector3i::Zero(), pb = FVoxelVector3i::Zero();
-		corner_pos(Idx1, pa);
-		corner_pos(Idx2, pb);
-		FVoxelVector Pos = FVoxelVector::Zero();
-		find_iso(pa, pb, F1, F2, Pos);
-
-		return AppendOrFindVertexID(hash, Pos);
-	}
-
-
-
-
-
-
-
-
-	//
-	// store corner values in pre-allocated grid that has
-	// FMathf::MaxReal as sentinel. 
-	// (note this is float grid, not double...)
-	//
-
-	// implicit evaluation이 빠르기 때문에 필요없음
-	// FVoxelBlockedDenseGrid3f BlockedCornerValuesGrid;
-
-	double corner_value_grid_parallel(const FVoxelVector3i& Idx)
-	{
-		// note: it's possible to have a race here, where multiple threads might both
-		// GetValue, see that the value is invalid, and compute and set it. Since Implicit(V)
-		// is (intended to be) determinstic, they will compute the same value, so this doesn't cause an error, 
-		// it just wastes a bit of computation time. Since it is common for multiple corners to be
-		// in the same grid-block, and locking is on the block level, it is (or was in some testing)
-		// better to not lock the entire block while Implicit(V) computed, at the cost of
-		// some wasted evals in some cases.
-
-		// float CurrentValue = BlockedCornerValuesGrid.GetValueThreadSafe(Idx.X, Idx.Y, Idx.Z);
-		// if (CurrentValue != FMathf::MaxReal)
-		// {
-			// return (double)CurrentValue;
-		// }
-
-		FVoxelVector3i V = corner_pos(Idx);
-		// CurrentValue = (float)Implicit(V);
-
-		// BlockedCornerValuesGrid.SetValueThreadSafe(IdxForCache.X, IdxForCache.Y, IdxForCache.Z, CurrentValue);
-
-		// return (double)CurrentValue;
-		return Implicit(V);
-	}
-	double corner_value_grid(const FVoxelVector3i& Idx)
-	{
-		if (bParallelCompute)
-		{
-			return corner_value_grid_parallel(Idx);
-		}
-
-		// float CurrentValue = BlockedCornerValuesGrid.GetValue(Idx.X, Idx.Y, Idx.Z);
-		// if (CurrentValue != FMathf::MaxReal)
-		// {
-			// return (double)CurrentValue;
-		// }
-
-		FVoxelVector3i V = corner_pos(Idx);
-		// CurrentValue = (float)Implicit(V);
-
-		// BlockedCornerValuesGrid.SetValue(Idx.X, Idx.Y, Idx.Z, CurrentValue);
-
-		// return (double)CurrentValue;
-		return Implicit(V);
-	}
-
-	// virtual void initialize_cell_values_grid(FGridCell& Cell, bool Shift)
-	// {
-		// if (Shift)
-		// {
-			// Cell.f[1] = corner_value_grid(Cell.i[1]);
-			// Cell.f[2] = corner_value_grid(Cell.i[2]);
-			// Cell.f[5] = corner_value_grid(Cell.i[5]);
-			// Cell.f[6] = corner_value_grid(Cell.i[6]);
-		// }
-		// else
-		// {
-			// for (int i = 0; i < 8; ++i)
-			// {
-				// Cell.f[i] = corner_value_grid(Cell.i[i]);
-			// }
-		// }
-	// }
-
-
-
+	virtual int edge_vertex_id(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2);
 	//
 	// explicitly compute corner values as necessary
 	//
 	//
 
-	double corner_value_nohash(const FVoxelVector3i& Idx) 
+	virtual double corner_value(const FVoxelVector3i& Idx) 
 	{
 		FVoxelVector3i V = corner_pos(Idx);
 		return Implicit(V);
 	}
-	virtual void initialize_cell_values_nohash(FGridCell& Cell, bool Shift)
+	virtual void initialize_cell_values(FGridCell& Cell, bool Shift)
 	{
 		if (Shift)
 		{
-			Cell.f[1] = corner_value_nohash(Cell.i[1]);
-			Cell.f[2] = corner_value_nohash(Cell.i[2]);
-			Cell.f[5] = corner_value_nohash(Cell.i[5]);
-			Cell.f[6] = corner_value_nohash(Cell.i[6]);
+			Cell.f[1] = corner_value(Cell.i[1]);
+			Cell.f[2] = corner_value(Cell.i[2]);
+			Cell.f[5] = corner_value(Cell.i[5]);
+			Cell.f[6] = corner_value(Cell.i[6]);
 		}
 		else
 		{
 			for (int i = 0; i < 8; ++i)
 			{
-				Cell.f[i] = corner_value_nohash(Cell.i[i]);
+				Cell.f[i] = corner_value(Cell.i[i]);
 			}
 		}
 	}
@@ -502,15 +276,8 @@ protected:
 		Cell.i[5] = FVoxelVector3i(Idx.X + 1, Idx.Y + 1, Idx.Z + 0);
 		Cell.i[6] = FVoxelVector3i(Idx.X + 1, Idx.Y + 1, Idx.Z + 1);
 		Cell.i[7] = FVoxelVector3i(Idx.X + 0, Idx.Y + 1, Idx.Z + 1);
-
-		// if (bEnableValueCaching)
-		// {
-			// initialize_cell_values_grid(Cell, false);
-		// }
-		// else
-		// {
-			initialize_cell_values_nohash(Cell, false);
-		// }
+		
+		initialize_cell_values(Cell, false);
 	}
 
 
@@ -526,15 +293,8 @@ protected:
 
 		Cell.i[0].X = XIdx; Cell.i[1].X = XIdx+1; Cell.i[2].X = XIdx+1; Cell.i[3].X = XIdx;
 		Cell.i[4].X = XIdx; Cell.i[5].X = XIdx+1; Cell.i[6].X = XIdx+1; Cell.i[7].X = XIdx;
-
-		// if (bEnableValueCaching)
-		// {
-			// initialize_cell_values_grid(Cell, true);
-		// }
-		// else
-		// {
-			initialize_cell_values_nohash(Cell, true);
-		// }
+		
+		initialize_cell_values(Cell, true);
 	}
 
 
@@ -558,21 +318,22 @@ protected:
 		parallel_mesh_access = true;
 
 		// [TODO] maybe shouldn't alway use Z axis here?
-		ParallelFor(CellDimensions.Z, [this](int32 ZIdx)
+		ParallelFor(CellMaxDimensions.Z - CellMinDimensions.Z + 1, [this](int32 ZIdx)
 		{
+			ZIdx += CellMinDimensions.Z;
 			FGridCell Cell;
 			int vertTArray[12];
-			for (int yi = 0; yi <= CellDimensions.Y; ++yi)
+			for (int yi = CellMinDimensions.Y; yi <= CellMaxDimensions.Y; ++yi)
 			{
 				if (CancelF())
 				{
 					return;
 				}
 				// compute full cell at x=0, then slide along x row, which saves half of value computes
-				FVoxelVector3i Idx(0, yi, ZIdx);
+				FVoxelVector3i Idx(CellMinDimensions.X, yi, ZIdx);
 				initialize_cell(Cell, Idx);
 				polygonize_cell(Cell, vertTArray);
-				for (int XIdx = 1; XIdx <= CellDimensions.X; ++XIdx)
+				for (int XIdx = CellMinDimensions.X + 1; XIdx <= CellMaxDimensions.X; ++XIdx)
 				{
 					shift_cell_x(Cell, XIdx);
 					polygonize_cell(Cell, vertTArray);
@@ -592,21 +353,21 @@ protected:
 		FGridCell Cell;
 		int vertTArray[12];
 
-		// -1 to CellDimensions
-		// (-1 to CellDimensions + 1 with cell size)
-		for (int ZIdx = 0; ZIdx < CellDimensions.Z; ++ZIdx)
+		// when bExtraVoxel is true, sampling zIdx = 0 will get voxel at z = -1
+		// also, CellDimensions.Z has ChunkSize + 2
+		for (int ZIdx = CellMinDimensions.Z; ZIdx <= CellMaxDimensions.Z; ++ZIdx)
 		{
-			for (int yi = 0; yi < CellDimensions.Y; ++yi)
+			for (int yi = CellMinDimensions.Y; yi <= CellMaxDimensions.Y; ++yi)
 			{
 				if (CancelF())
 				{
 					return;
 				}
 				// compute full Cell at x=0, then slide along x row, which saves half of value computes
-				FVoxelVector3i Idx(0, yi, ZIdx);
+				FVoxelVector3i Idx(CellMinDimensions.X, yi, ZIdx);
 				initialize_cell(Cell, Idx);
 				polygonize_cell(Cell, vertTArray);
-				for (int XIdx = 1; XIdx < CellDimensions.X; ++XIdx)
+				for (int XIdx = CellMinDimensions.X + 1; XIdx <= CellMaxDimensions.X; ++XIdx)
 				{
 					shift_cell_x(Cell, XIdx);
 					polygonize_cell(Cell, vertTArray);
@@ -615,187 +376,6 @@ protected:
 			}
 		}
 	}
-
-
-
-
-	/**
-	*  fully sequential version, no threading
-	*/
-	void generate_continuation(TArrayView<const FVector3d> Seeds)
-	{
-		FGridCell Cell;
-		int vertTArray[12];
-
-		BlockedDoneCells.Reset(CellDimensions.X, CellDimensions.Y, CellDimensions.Z, 0);
-
-		TArray<FVoxelVector3i> stack;
-
-		for (FVector3d seed : Seeds)
-		{
-			FVoxelVector3i seed_idx = cell_index(seed);
-			if (!BlockedDoneCells.IsValidIndex(seed_idx) || BlockedDoneCells.GetValue(seed_idx.X, seed_idx.Y, seed_idx.Z) == 1)
-			{
-				continue;
-			}
-			stack.Add(seed_idx);
-			BlockedDoneCells.SetValue(seed_idx.X, seed_idx.Y, seed_idx.Z, 1);
-
-			while ( stack.Num() > 0 )
-			{
-				FVoxelVector3i Idx = stack[stack.Num()-1]; 
-				stack.RemoveAt(stack.Num()-1);
-				if (CancelF())
-				{
-					return;
-				}
-
-				initialize_cell(Cell, Idx);
-				if ( polygonize_cell(Cell, vertTArray) )
-				{     // found crossing
-					for ( FVoxelVector3i o : IndexUtil::GridOffsets6 )
-					{
-						FVoxelVector3i nbr_idx = Idx + o;
-						if (GridBounds.Contains(nbr_idx) && BlockedDoneCells.GetValue(nbr_idx.X, nbr_idx.Y, nbr_idx.Z) == 0)
-						{
-							stack.Add(nbr_idx);
-							BlockedDoneCells.SetValue(nbr_idx.X, nbr_idx.Y, nbr_idx.Z, 1);
-						}
-					}
-				}
-			}
-		}
-	}
-
-
-
-
-	/**
-	*  parallel seed evaluation
-	*/
-	void generate_continuation_parallel(TArrayView<const FVector3d> Seeds)
-	{
-		// Parallel marching cubes based on continuation (ie surface-following / front propagation) 
-		// can have quite poor multithreaded performance depending on the ordering of the region-growing.
-		// For example processing each seed point in parallel can result in one thread that
-		// takes significantly longer than others, if the seed point distribution is such
-		// that a large part of the surface is only reachable from one seed (or gets
-		// "cut off" by a thin area, etc). So we want to basically do front-marching in
-		// parallel passes. However this can result in a large number of very short passes
-		// if the front ends up with many small regions, etc. So, in the implementation below,
-		// each "seed cell" is allowed to process up to N neighbour cells before terminating, at 
-		// which point any cells remaining on the active front are added as seed cells for the next pass.
-		// This seems to provide good utilization, however more profiling may be needed.
-		// (In particular, if the active cell list is large, some blocks of the ParallelFor
-		//  may still end up doing much more work than others)
-
-
-		// set this flag so that append vertex/triangle operations will lock the mesh
-		parallel_mesh_access = true;
-
-		// maximum number of cells to process in each ParallelFor iteration
-		static constexpr int MaxNeighboursPerActiveCell = 100;
-
-		// list of active cells on the MC front to process in the next pass
-		TArray<FVoxelVector3i> ActiveCells;
-
-		// initially push list of seed-point cells onto the ActiveCells list
-		for (FVector3d Seed : Seeds)
-		{
-			FVoxelVector3i seed_idx = cell_index(Seed);
-			if ( BlockedDoneCells.IsValidIndex(seed_idx) && set_cell_if_not_done(seed_idx) )
-			{
-				ActiveCells.Add(seed_idx);
-			}
-		}
-
-		// new active cells will be accumulated in each parallel-pass
-		TArray<FVoxelVector3i> NewActiveCells;
-		FCriticalSection NewActiveCellsLock;
-
-		while (ActiveCells.Num() > 0)
-		{
-			// process all active cells
-			ParallelFor(ActiveCells.Num(), [&](int32 Idx)
-			{
-				FVoxelVector3i InitialCellIndex = ActiveCells[Idx];
-				if (CancelF())
-				{
-					return;
-				}
-
-				FGridCell TempCell;
-				int TempArray[12];
-
-				// we will process up to MaxNeighboursPerActiveCell new cells in each ParallelFor iteration
-				TArray<FVoxelVector3i, TInlineAllocator<64>> LocalStack;
-				LocalStack.Add(InitialCellIndex);
-				int32 CellsProcessed = 0;
-
-				while (LocalStack.Num() > 0 && CellsProcessed++ < MaxNeighboursPerActiveCell)
-				{
-					FVoxelVector3i CellIndex = LocalStack.Pop(EAllowShrinking::No);
-
-					initialize_cell(TempCell, CellIndex);
-					if (polygonize_cell(TempCell, TempArray))
-					{
-						// found crossing
-						for (FVoxelVector3i GridOffset : IndexUtil::GridOffsets6)
-						{
-							FVoxelVector3i NbrCellIndex = CellIndex + GridOffset;
-							if (GridBounds.Contains(NbrCellIndex))
-							{
-								if (set_cell_if_not_done(NbrCellIndex) == true)
-								{ 
-									LocalStack.Add(NbrCellIndex);
-								}
-							}
-						}
-					}
-				}
-
-				// if stack is not empty, ie hit MaxNeighboursPerActiveCell, add remaining cells to next-pass Active list
-				if (LocalStack.Num() > 0)
-				{
-					NewActiveCellsLock.Lock();
-					NewActiveCells.Append(LocalStack);
-					NewActiveCellsLock.Unlock();
-				}
-
-			});
-
-			ActiveCells.Reset();
-			if (NewActiveCells.Num() > 0)
-			{
-				Swap(ActiveCells, NewActiveCells);
-			}
-		}
-
-		parallel_mesh_access = false;
-	}
-
-
-	FVoxelBlockedDenseGrid3i BlockedDoneCells;
-
-	bool set_cell_if_not_done(const FVoxelVector3i& Idx)
-	{
-		bool was_set = false;
-		{
-			BlockedDoneCells.ProcessValueThreadSafe(Idx.X, Idx.Y, Idx.Z, [&](int& CellValue) 
-			{
-				if (CellValue == 0)
-				{
-					CellValue = 1;
-					was_set = true;
-				}
-			});
-		}
-		return was_set;
-	}
-
-
-
-
 
 	/**
 	*  find edge crossings and generate triangles for this cell
@@ -872,7 +452,7 @@ protected:
 	};
 	std::atomic<int32> VertexCounter;
 
-	int64 NumVertexSections = 64;
+	int64 NumVertexSections = 16;
 	TArray<FCriticalSection> VertexSectionLocks;
 	TArray<TArray<FIndexedVertex>> VertexSectionLists;
 	int GetVertexSectionIndex(int64 hash)
@@ -902,7 +482,7 @@ protected:
 	}
 
 
-	int64 NumTriangleSections = 64;
+	int64 NumTriangleSections = 16; // for small chunk size 
 	TArray<FCriticalSection> TriangleSectionLocks;
 	TArray<TArray<FVoxelIndex3i>> TriangleSectionLists;
 	int GetTriangleSectionIndex(int64 hash)
@@ -989,7 +569,7 @@ protected:
 	    TArray<FVector3f> FilteredNormals;
 	    for (int32 k = 0; k < NumVertices; ++k)
 	    {
-	        if (Bounds.Contains(VertexBuffer[k]))
+	        if (Bounds.Contains(static_cast<UE::Geometry::FVector3i>(VertexBuffer[k])))
 	        {
 	            int32 NewIndex = FilteredVertices.Num();
 	            FilteredVertices.Add(VertexBuffer[k]);
@@ -999,10 +579,44 @@ protected:
 	    }
 
 	    // 2. Output: vertex, normal, triangle 모두 remapped index로만 추가
+	    constexpr float BlendBias = 0.5f;
+	    constexpr float BlendExponent = 1.0f;
 	    for (int32 i = 0; i < FilteredVertices.Num(); ++i)
 	    {
 	        int32 vid = AppendVertex(FilteredVertices[i]);
 	        AppendNormal(FilteredNormals[i], vid);
+
+	    	// --- Triplanar Mapping ---
+	    	const FVector3d& Pos = FilteredVertices[i];
+	    	const FVector3f& Normal = FilteredNormals[i];
+
+	    	// 각 축에 대해 투영된 UV 계산
+	    	FVector2f UvX(Pos.Y, Pos.Z); // X축 투영
+	    	FVector2f UvY(Pos.X, Pos.Z); // Y축 투영
+	    	FVector2f UvZ(Pos.X, Pos.Y); // Z축 투영
+
+	    	// Normal의 절댓값을 사용해 축별 가중치 계산
+	    	// 모든 축이 같은 가중치를 가지면 AbsNormal의 xyz가 모두 같을 때 일 때 동일한 uv가 발생.
+	    	FVector3f AbsNormal = Normal.GetAbs();
+	    	float Exponent = 1.3f;
+	    	FVector3f Weights = FVector3f(
+				FMath::Pow(AbsNormal.X, Exponent * 0.5f),
+				FMath::Pow(AbsNormal.Y, Exponent),
+				FMath::Pow(AbsNormal.Z, Exponent * Exponent)
+			);
+	    	float Sum = Weights.X + Weights.Y + Weights.Z;
+	    	Weights /= Sum;
+	    	
+	    	// Triplanar UV 혼합
+	    	FVector2f TriplanarUV =
+				UvX * Weights.X +
+				UvY * Weights.Y +
+				UvZ * Weights.Z;
+
+	    	TriplanarUV /= CHUNK_SIZE;
+
+	    	// 필요시 스케일/오프셋 적용 가능
+	    	AppendUV(TriplanarUV, vid);
 	    }
 
 	    for (const TArray<FVoxelIndex3i>& TriangleList : TriangleSectionLists)
@@ -1019,6 +633,8 @@ protected:
 	            // Bounds를 벗어난 vertex가 포함된 triangle은 skip
 	        }
 	    }
+
+		
 	}
 
 
@@ -1376,3 +992,4 @@ protected:
 		{-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}
 	};
 };
+
