@@ -28,10 +28,11 @@ protected:
 	0 ------- 1
 	
 	좌표계 방향
-	  z
-	  |    y
-	  |  / 
-	  |/_____ x
+	z
+	| 
+	|   y 
+	| /
+	*------ x
 	*/
 	// struct FRegularCell
 	// {
@@ -45,8 +46,9 @@ protected:
 	bool polygonize_cell(FRegularCell& Cell, int VertIndexArray[]) override;
 	void generate_parallel() override;
 	void generate_basic() override;
-	void initialize_cell_values_nohash(FRegularCell& Cell, bool Shift) override;
+	void initialize_cell_values(FRegularCell& Cell, bool Shift) override;
+	void SetDimensions() override;
 
-private:
+protected:
 	int Step = 1;
 };

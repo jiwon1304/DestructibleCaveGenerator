@@ -79,7 +79,9 @@ bool UProfileTimerSubsystem::Tick(float DeltaTime)
 
 void UProfileTimerSubsystem::UpdateAndDraw()
 {
-	for (auto& Elem : Timers)
+	// 멀티쓰레드 환경에서 아래의 for문을 돌면서 Timers를 수정하는 경우가 있음.
+	auto TimerDup = Timers;
+	for (auto& Elem : TimerDup)
 	{
 		FProfileTimerData& Data = Elem.Value;
 		if (Data.SampleCount > 0)

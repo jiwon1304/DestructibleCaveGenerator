@@ -51,6 +51,7 @@ enum class EMarchingCubesType : uint8
 	Legacy			UMETA(DisplayName="FMarchingCubes"),
 	VoxelMesher		UMETA(DisplayName="VoxelMesher"),
 	TransVoxel		UMETA(DisplayName="TransVoxel"),
+	Transition		UMETA(DisplayName="Transition"),
 	GPU				UMETA(DisplayName="GPU")
 };
 
@@ -71,4 +72,5 @@ private:
 	static void GenerateMeshLegacy(const FChunkData* ChunkData, int32 LODLevel, FMultiMeshData& OutMultiMesh);
 	static void GenerateMeshMesher(const FChunkData* ChunkData, int32 LODLevel, FMultiMeshData& OutMultiMesh);
 	static void GenerateMeshTransVoxel(const FChunkData* ChunkData, int32 LODLevel, FMultiMeshData& OutMultiMesh);
+	static void GenerateMeshTransition(const FChunkData* ChunkData, int32 LODLevel, FMultiMeshData& OutMultiMesh);
 };

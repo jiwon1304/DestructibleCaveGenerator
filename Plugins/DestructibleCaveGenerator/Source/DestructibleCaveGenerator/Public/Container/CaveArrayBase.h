@@ -17,6 +17,9 @@ public:
 	// Set 함수: (X, Y, Z)에 Value 저장
 	FORCEINLINE void Set(const int16 X, const int16 Y, const int16 Z, ElementType Value)
 	{
+		ensure(X >= 0 && X < PaddedSize);
+		ensure(Y >= 0 && Y < PaddedSize);
+		ensure(Z >= 0 && Z < PaddedSize);
 		const Derived* Self = static_cast<const Derived*>(this);
 		uint32 Index = (Margin == 0)
 			? Self->EncodeFunc(static_cast<uint_fast16_t>(X), static_cast<uint_fast16_t>(Y), static_cast<uint_fast16_t>(Z))
@@ -27,6 +30,9 @@ public:
 	// Get 함수: (X, Y, Z)의 값을 반환
 	FORCEINLINE ElementType Get(const int16 X, const int16 Y, const int16 Z) const
 	{
+		ensure(X >= 0 && X < PaddedSize);
+		ensure(Y >= 0 && Y < PaddedSize);
+		ensure(Z >= 0 && Z < PaddedSize);
 		const Derived* Self = static_cast<const Derived*>(this);
 		uint32 Index = (Margin == 0)
 			? Self->EncodeFunc(static_cast<uint_fast16_t>(X), static_cast<uint_fast16_t>(Y), static_cast<uint_fast16_t>(Z))

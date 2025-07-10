@@ -9,50 +9,47 @@
  * Transition Block을 만드는 클래스입니다.
  * 내부에서는 +z 방향이 full-res -> half-res 방향이기 때문에 BlockDirection을 해당 방향으로 해야
  * world coordinate에서 정확한 방향이 나옵니다.
- * z값이 [0, FullResolutionStep]인 cell들만 transition cell이 되고,
- * [FullResolutionStep, Chunksize]에서는 regular cell입니다.
- *
- * 내부 동작 과정
- * ChunkData를 받음
- * evaluate하고 
+ * transition cell로 이루어진 하나의 layer만 나옵니다.
+ * normal을 위해서 [-1, 2] 까지 샘플링합니다.
  *
  *
- * 
+ *	z ----->
+ *	-1			0			1			2							4
+ *
+ *	Full		Full		Dup			Half						Half
+ *
+ *	(Normal)	Vertex		Vertex		Vertex						(Normal)
+ *
  */
 class FTransvoxelTransition : public FTransvoxelRegular
 {
 protected:
-	// 6 --- 7 --- 8		B --------- C
-	// |	  |		|		|			|
-	// 3 --- 4 --- 5		|			|
-	// |	  |  	|		|			|
-	// 0 --- 1 --- 2		9 --------- A
-	//
+	//               HalfResStep
+	//	   B --------------------------- C
+ 	//	  /|						    /|
+	//	 / |						   / |
+	//	6 ------------ 7 ------------ 8  |
+	//	|  |		   |			  |  |
+	//	|  |		   |			  |  |
+	//	|  |		   |			  |  |
+	//	|  |		   |			  |  |
+	//	3 ------------ 4 ------------ 5  |
+	//	|  |		   |			  |	 |
+	//	|  9 --------  | ------------ |- A
+	//	| /			   |			  | / Full-Res
+	//	|/			   |			  |/
+	//	0 ------------ 1 ------------ 2 
+	//     Full-Res        Full-Res
 	// y
-	// |
-	// + -- x
+	// | 
+	// |   z 
+	// | /
+	// *------ x
 	// assume transition direction is +z
 	struct FTransitionCell
 	{
-		union
-		{
-			struct
-			{
-				FVoxelVector3i FullResIndices[9];
-				FVoxelVector3i HalfResIndices[4];
-			};
-			FVoxelVector3i i[13]; // index
-		};
-		
-		union
-		{
-			struct
-			{
-				Real FullResSamples[9];
-				Real HalfResSamples[4];
-			};
-			Real f[13]; // float
-		};
+		FVoxelVector3i i[13]; // index
+		Real f[13]; // float
 
 		FRegularCell ToRegularCell() const
 		{
@@ -77,7 +74,14 @@ protected:
 
 			return Cell;
 		}
+
+		FTransitionCell() 
+		{
+			std::memset(i, 0, sizeof(i));
+			std::memset(f, 0, sizeof(f));
+		}
 	};
+
 public:
 	enum class EWorldZMapping : uint8
 	{
@@ -87,62 +91,88 @@ public:
 		WorldX_Minus, // world -X == local +Z
 		WorldY_Minus, // world -Y == local +Z
 		WorldZ_Minus  // world -Z == local +Z
-	} Direction;
+	} Direction = EWorldZMapping::WorldZ_Plus;
 
 	/** Full-resolution face에서 sampling하는 간격입니다. */
+
+	void initialize_cell(FTransitionCell& Cell, const FVoxelVector3i& Idx);
+
+	// Shift by HalfResStep
+	void shift_cell_x(FTransitionCell& Cell, int XIdx);
+	bool polygonize_cell(FTransitionCell& Cell, int VertIndexArray[]);
+	void generate_parallel();
+	void generate_basic();
+	FMeshShapeGenerator& Generate() override;
+	void initialize_cell_values(FTransitionCell& Cell, bool Shift);
+
+	void SetDimensions() override;
+
 	
-	FVector corner_pos(const FVoxelVector3i& IJK)
+	
+private:
+	int32 FullResStep = FTransvoxelRegular::Step;
+	int32 HalfResStep = 2 * FullResStep;
+
+	void initialize_cell_half_z(FRegularCell& Cell, const FVoxelVector3i& Idx);
+	void shift_cell_x_half_z(FRegularCell& Cell, int XIdx);
+
+	virtual void initialize_cell_values(FGridCell& Cell, bool Shift) override;
+	virtual double corner_value(const FVoxelVector3i& Idx) override
 	{
+		FVoxelVector3i V = corner_pos(Idx);
+		return Implicit(V);
+	}
+
+	virtual void corner_pos(const FVoxelVector3i& IJK, FVoxelVector3i& Pos)
+	{
+		Pos = corner_pos(IJK);
+	}
+	virtual FVoxelVector3i corner_pos(const FVoxelVector3i& IJK)
+	{
+		// return FVoxelVector3i(Bounds.Min.X + CubeSize * IJK.X,
+			// Bounds.Min.Y + CubeSize * IJK.Y,
+			// Bounds.Min.Z + CubeSize * IJK.Z);
+
 		switch (Direction)
 		{
 		case EWorldZMapping::WorldX_Plus: // world +X == local +Z
-			return FVector(
-				Bounds.Min.X + CubeSize * IJK.Z,
+			return FVoxelVector3i(
+				Bounds.Min.Z + CubeSize * IJK.Z,
 				Bounds.Min.Y + CubeSize * IJK.Y,
-				Bounds.Min.Z + CubeSize * IJK.X);
+				Bounds.Min.X + CubeSize * IJK.X);
 		case EWorldZMapping::WorldY_Plus: // world +Y == local +Z
-			return FVector(
+			return FVoxelVector3i(
 				Bounds.Min.X + CubeSize * IJK.X,
-				Bounds.Min.Y + CubeSize * IJK.Z,
-				Bounds.Min.Z + CubeSize * IJK.Y);
+				Bounds.Min.Z + CubeSize * IJK.Z,
+				Bounds.Min.Y + CubeSize * IJK.Y);
 		case EWorldZMapping::WorldZ_Plus: // world +Z == local +Z
-			return FVector(
+			return FVoxelVector3i(
 				Bounds.Min.X + CubeSize * IJK.X,
 				Bounds.Min.Y + CubeSize * IJK.Y,
 				Bounds.Min.Z + CubeSize * IJK.Z);
 		case EWorldZMapping::WorldX_Minus: // world -X == local +Z
-			return FVector(
-				Bounds.Max.X - CubeSize * IJK.Z,
+			return FVoxelVector3i(
+				Bounds.Max.Z - CubeSize * IJK.Z,
 				Bounds.Min.Y + CubeSize * IJK.Y,
-				Bounds.Min.Z + CubeSize * IJK.X);
+				Bounds.Min.X + CubeSize * IJK.X);
 		case EWorldZMapping::WorldY_Minus: // world -Y == local +Z
-			return FVector(
+			return FVoxelVector3i(
 				Bounds.Min.X + CubeSize * IJK.X,
-				Bounds.Max.Y - CubeSize * IJK.Z,
-				Bounds.Min.Z + CubeSize * IJK.Y);
+				Bounds.Max.Z - CubeSize * IJK.Z,
+				Bounds.Min.Y + CubeSize * IJK.Y);
 		case EWorldZMapping::WorldZ_Minus: // world -Z == local +Z
-			return FVector(
+			return FVoxelVector3i(
 				Bounds.Min.X + CubeSize * IJK.X,
 				Bounds.Min.Y + CubeSize * IJK.Y,
 				Bounds.Max.Z - CubeSize * IJK.Z);
 		default:
-			return FVector(
+			return FVoxelVector3i(
 				Bounds.Min.X + CubeSize * IJK.X,
 				Bounds.Min.Y + CubeSize * IJK.Y,
 				Bounds.Min.Z + CubeSize * IJK.Z);
 		}
 	}
-	
-	void initialize_cell(FTransitionCell& Cell, const FVoxelVector3i& Idx);
-	void shift_cell_z(FRegularCell& Cell, int XIdx);
-	void shift_cell_z(FTransitionCell& Cell, int XIdx);
-	bool polygonize_cell(FTransitionCell& Cell, int VertIndexArray[]);
-	void generate_parallel();
-	void generate_basic();
-	FMeshShapeGenerator& Generate() override;
-	void initialize_cell_values_grid(FRegularCell& Cell, bool Shift);
-	void initialize_cell_values_nohash(FRegularCell& Cell, bool Shift);
 
-private:
-	int32 FullResStep = 1;
+	int edge_vertex_id(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2) override;
+	
 };

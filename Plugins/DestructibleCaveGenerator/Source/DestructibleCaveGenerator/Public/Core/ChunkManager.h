@@ -108,7 +108,7 @@ public:
 	/**
 	 * 실시간으로 청크 업데이트를 할 때의 범위 
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (EditCondition = "bUpdateStreaming", ClampMin = 1))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (EditCondition = "bUpdateStreaming", ClampMin = 0))
 	int32 RenderDistance = 1;
 
 	/**
