@@ -367,6 +367,9 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
 #pragma endregion
 void UChunkManager::UpdateChunksScheduled(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
 {
+	//앞으로 이동
+	//1프레임 지연되는 대신 Wait하는 병목이 사라질듯
+	ChunkScheduler->ProcessGenQueue();
 	TArray<FIntVector> RequiredChunks = GetRequiredChunks(ReferenceLocation, true);
 
 	TArray<ATerrainChunk*> ChunksToGenerateMesh;
@@ -374,7 +377,6 @@ void UChunkManager::UpdateChunksScheduled(const FVector& ReferenceLocation, UNoi
 	LoadAndUnloadChunks(RequiredChunks, NoiseGenerator, ChunksToGenerateMesh, ChunksToUpdateMesh);
 	ChunkScheduler->PrepareNewChunks(ChunksToGenerateMesh, ReferenceLocation);
 	ChunkScheduler->PrepareExistingChunks(ChunksToUpdateMesh, ReferenceLocation);
-	ChunkScheduler->ProcessGenQueue();
 }
 
 TArray<FIntVector> UChunkManager::GetRequiredChunks(const FVector& ReferenceLocation, bool SortByDistance) const

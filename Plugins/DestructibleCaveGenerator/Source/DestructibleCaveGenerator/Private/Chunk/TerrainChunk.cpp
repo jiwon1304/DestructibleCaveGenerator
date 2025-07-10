@@ -169,7 +169,7 @@ UMaterialInterface* ATerrainChunk::GetMaterial(uint8 MaterialType) const
 int32 ATerrainChunk::GetVerticesNum(int32 LODLevel) const
 {
 	const FMultiMeshData* MeshDataPtr = LODMeshCache.Find(LODLevel);
-	if (!MeshDataPtr)
+	if (!MeshDataPtr||MeshDataPtr->MaterialMeshMap.IsEmpty())
 		return 0;
 
 	int32 VerticesNum = 0;

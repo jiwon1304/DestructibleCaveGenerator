@@ -506,6 +506,8 @@ bool UChunkScheduler::NeedsPhysicsInteraction(ATerrainChunk* Chunk, const FVecto
 
 double UChunkScheduler::EstimateCost(ATerrainChunk* Chunk) const
 {
+	if (!Chunk || !IsValid(Chunk) || IsChunkDestroyed(Chunk))
+		return DBL_MAX;
 	return Chunk ? static_cast<double>(Chunk->GetVerticesNum()) : DBL_MAX;
 }
 
