@@ -337,61 +337,83 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 
 	//TODO
 	//Full inside 일 때는 검사 생략
+	const float FadeThickness = 5.0f; // 부드러운 경계 두께 (원하는 값으로 조절)
+
 	if (bFullyInside || bMaxDepth)
 	{
-		for (auto It = MaxDensityArray.RangeBegin(Min, Max);
-			It != MaxDensityArray.RangeEnd(Min, Max);
-			++It)
-		// for (int32 z = Min.Z; z <= Max.Z; ++z)
-		// for (int32 y = Min.Y; y <= Max.Y; ++y)
-		// for (int32 x = Min.X; x <= Max.X; ++x)
-		{
-			const FIntVector LocalCoord = It->Key;
-			float MaxDensity = *It->Value;
-			// const FIntVector LocalCoord(x,y,z);
-			// mat_type MaterialType = MaterialData.Get(LocalCoord);
-			
-			if (!bFullyInside)
-			{
-				const FVector VoxelWorldPos = ChunkOrigin + FVector(LocalCoord) * VoxelSize;
+	    for (auto It = MaxDensityArray.RangeBegin(Min, Max);
+	        It != MaxDensityArray.RangeEnd(Min, Max);
+	        ++It)
+	    {
+	        const FIntVector LocalCoord = It->Key;
+	        float MaxDensity = *It->Value;
 
-				// Shape 내부에 포함되는지 판정
-				const FVector LocalPoint = InverseTransform.TransformPosition(VoxelWorldPos);
+	        float t = 1.f; // 기본은 완전 적용
 
-				bool bInside = false;
+	        if (!bFullyInside)
+	        {
+	            const FVector VoxelWorldPos = ChunkOrigin + FVector(LocalCoord) * VoxelSize;
+	            const FVector LocalPoint = InverseTransform.TransformPosition(VoxelWorldPos);
 
-				switch (ShapeData.Type)
-				{
-				case FShapeData::EType::Sphere:
-					//Square가 아닌 제곱으로 비교?
-						bInside = LocalPoint.SizeSquared() <= RadiusSquared;
-					break;
+	            bool bInside = false;
+	            switch (ShapeData.Type)
+	            {
+	            case FShapeData::EType::Sphere:
+	            {
+	                float Dist = LocalPoint.Size();
+	            	float Radius = FMath::Sqrt(RadiusSquared);
+	                float FadeStart = Radius - FadeThickness;
+	                float FadeEnd = Radius;
+	                t = FMath::Clamp((FadeEnd - Dist) / FadeThickness, 0.f, 1.f);
+	                bInside = Dist <= Radius;
+	                // 부드러운 경계: t=1은 중심부, t=0은 외곽
+	                break;
+	            }
+	            case FShapeData::EType::Box:
+	            {
+	                FVector AbsLocal = LocalPoint.GetAbs();
+	                FVector BoxExtent = FVector(ShapeData.Property.BoxExtent);
+	                FVector FadeStart = BoxExtent - FVector(FadeThickness);
+	                FVector tVec = (FadeStart - AbsLocal) / FadeThickness;
+	                tVec.X = FMath::Clamp(tVec.X, 0.f, 1.f);
+	                tVec.Y = FMath::Clamp(tVec.Y, 0.f, 1.f);
+	                tVec.Z = FMath::Clamp(tVec.Z, 0.f, 1.f);
+	                t = FMath::Min3(tVec.X, tVec.Y, tVec.Z); // 세 방향 중 가장 바깥쪽 기준으로
+	                bInside = 
+	                    AbsLocal.X <= BoxExtent.X &&
+	                    AbsLocal.Y <= BoxExtent.Y &&
+	                    AbsLocal.Z <= BoxExtent.Z;
+	                break;
+	            }
+	            default:
+	                break;
+	            }
 
-				case FShapeData::EType::Box:
-					bInside =
-						FMath::Abs(LocalPoint.X) <= ShapeData.Property.BoxExtent.X &&
-						FMath::Abs(LocalPoint.Y) <= ShapeData.Property.BoxExtent.Y &&
-						FMath::Abs(LocalPoint.Z) <= ShapeData.Property.BoxExtent.Z;
-					break;
-				default:
-					// TODO : CapsuleComponent
-						break;
-				}
+	            if (!bInside)
+	                continue;
+	        }
 
-				if (!bInside) continue;
-			}
-			
-			const float OldDensity = MaxDensity;
-			const float NewDensity = FMath::Clamp(OldDensity + Strength, CHUNK_DENSITY_MIN, CHUNK_DENSITY_MAX);
+	        // Soft transition
+	        float BlendedStrength = Strength * t;
+	        const float OldDensity = MaxDensity;
+	        const float NewDensity = FMath::Clamp(OldDensity + BlendedStrength, CHUNK_DENSITY_MIN, CHUNK_DENSITY_MAX);
 
-			if (!FMath::IsNearlyEqual(OldDensity, NewDensity, KINDA_SMALL_NUMBER))
-			{
-				SetDensityForAllArrays(LocalCoord, NewDensity);
-				// Density[Index] = NewDensity;
-				++LocalModified;
-			}
-		}
-		return LocalModified;
+	        if (!FMath::IsNearlyEqual(OldDensity, NewDensity, KINDA_SMALL_NUMBER))
+	        {
+	        	float Delta = NewDensity - OldDensity;
+	        	TFunction<float(mat_type, float)> Function = [Delta](mat_type Type, float f) -> float
+	        	{
+	        		return f + Delta * FMath::Pow((float)(Type + 1), 0.7);
+	        	};
+	        	ApplyForAllArrays(LocalCoord, Function);
+	            // SetDensityForAllArrays(LocalCoord, NewDensity);
+	        	// if (!FMath::IsNearlyEqual(OldDensity, NewDensity, 0.5f))
+	        	{
+					++LocalModified;
+	        	}
+	        }
+	    }
+	    return LocalModified;
 	}
 	else
 	{

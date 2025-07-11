@@ -97,6 +97,7 @@ ATerrainChunk* UChunkPool::RentChunk()
         ATerrainChunk* NewChunk = CreateNewChunk();
         if (NewChunk)
         {
+            NewChunk->ResetChunk();
             ++CurrentPoolSize;
             RentedChunks.Add(NewChunk);
         }
@@ -109,6 +110,7 @@ ATerrainChunk* UChunkPool::RentChunk()
     }
 
     ATerrainChunk* Chunk = ReturnedChunks.Pop();
+    Chunk->ResetChunk();
     RentedChunks.Add(Chunk);
     Chunk->SetChunkState(ETerrainChunkState::Idle);
     return Chunk;

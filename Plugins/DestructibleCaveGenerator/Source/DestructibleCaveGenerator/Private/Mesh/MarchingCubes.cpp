@@ -189,6 +189,9 @@ void FCaveMarchingCubes::GenerateMesh(const FChunkData* ChunkData, int32 LODLeve
 	case EMarchingCubesType::Transition:
 		GenerateMeshTransition(ChunkData, LODLevel, OutMultiMesh);
 		break;
+	case EMarchingCubesType::DemoScene:
+		GenerateMeshDemoScene(ChunkData, LODLevel, OutMultiMesh);
+		break;
 	case EMarchingCubesType::GPU:
 		break;
 	default: ;
@@ -400,6 +403,58 @@ void FCaveMarchingCubes::GenerateMeshTransition(const FChunkData* ChunkData, int
 		Marcher->bParallelCompute = false;
 
 		Marcher->IsoValue += 0.3;
+		mat_type MatType = DensityArray[Index].Key;
+		const ChunkDensityArray& Array = DensityArray[Index].Value;
+
+		Marcher->Implicit = [&Array](UE::Geometry::FVector3i Pos) -> double
+		{
+			FIntVector Coord(Pos.X, Pos.Y, Pos.Z);
+			return Array.Get(Coord);
+		};
+
+
+		Marcher->Generate();
+
+		FMeshData TempMeshData;
+		ConvertMeshShapeGeneratorToMeshData(Marcher, FVector::Zero(), TempMeshData);
+		{
+			FScopeLock Lock(&MeshMapSection);
+			FMeshData& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
+			// TempMeshData의 내용을 OutMesh에 머지하는 로직 필요 (Add, Append 등)
+			OutMesh = TempMeshData; // 예시 함수, 실제로는 직접 구현 필요
+		}
+		delete Marcher;
+	});
+}
+
+// UNoiseGenerator::FillChunkDataDemoScene 참고
+void FCaveMarchingCubes::GenerateMeshDemoScene(const FChunkData* ChunkData, int32 LODLevel,
+	FMultiMeshData& OutMultiMesh)
+{
+	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
+	FCriticalSection MeshMapSection;
+
+	ParallelFor(DensityArray.Num(), [&](int32 Index)
+	{
+		FVoxelMesher* Marcher = new FVoxelMesher();
+		Marcher->Reset();
+	
+		// 0~ChunkSize 범위로 정규화된 공간
+		const UE::Geometry::FVector3i WorldMin = UE::Geometry::FVector3i::Zero();
+		constexpr UE::Geometry::FVector3i WorldMax = UE::Geometry::FVector3i(CHUNK_SIZE,CHUNK_SIZE,CHUNK_SIZE);
+
+		Marcher->Bounds = FVoxelMesher::FVoxelAxisAlignedBox3i(WorldMin, WorldMax);
+		Marcher->CubeSize = 1.0f;
+		Marcher->bParallelCompute = true;
+
+		if (Index < 3)
+		{
+			Marcher->IsoValue = 0.5f;
+		}
+		else
+		{
+			Marcher->IsoValue = 0.2f;
+		}
 		mat_type MatType = DensityArray[Index].Key;
 		const ChunkDensityArray& Array = DensityArray[Index].Value;
 

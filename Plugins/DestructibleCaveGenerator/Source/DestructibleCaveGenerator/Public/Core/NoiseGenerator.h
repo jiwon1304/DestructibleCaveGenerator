@@ -13,7 +13,8 @@ enum class ENoiseGenerationMode : uint8
 {
     Legacy      UMETA(DisplayName = "Legacy FNoiseSettings"),
     CavePresets UMETA(DisplayName = "CavePreset DensityFunction"),
-    Hybrid      UMETA(DisplayName = "Hybrid Blending")
+    Hybrid      UMETA(DisplayName = "Hybrid Blending"),
+    DemoScene   UMETA(DisplayName = "DemoScene")
 };
 
 UENUM(BlueprintType)
@@ -209,6 +210,9 @@ private:
     /** Hybrid 방식으로 청크 데이터 채우기 */
     void FillChunkDataHybrid(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
 
+    /** DemoScene용 */
+    void FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
+    
     // === FastNoiseLite 인스턴스 캐시 ===
     
     /** 메인 노이즈 인스턴스를 위한 TMap 캐시 */

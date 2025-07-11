@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Container/LinearArray32.h"
+#include "Container/LinearArray3D.h"
 #include "Container/MortonArray32.h"
 #include "UObject/Object.h"
 #include "ChunkData.generated.h"
@@ -15,18 +15,19 @@ typedef uint8 mat_type;
 #define CHUNK_DENSITY_MIN -1.f
 #define CHUNK_DENSITY_MAX 1.f
 
-// USTRUCT(/*BlueprintType*/)
-// struct DESTRUCTIBLECAVEGENERATOR_API FVoxelData
-// {
-// 	GENERATED_BODY()
-// 	// 바이옴 정보
-// 	// UPROPERTY(EditAnywhere, BlueprintReadWrite)
-// 	uint8 BiomeType = 0;
-// };
+struct FVoxelData
+{
+	// 바이옴 정보
+	uint8 BiomeType = 0;
+
+	// 경도
+	uint8 Hardness = 0;
+};
 
 // using ChunkMaterialArray = TMortonArray32<mat_type, CHUNK_SIZE + 1, CHUNK_MARGIN>;
 // using ChunkVoxelDataArray = TMortonArray32<FVoxelData, CHUNK_SIZE + 1, CHUNK_MARGIN>;
 using ChunkDensityArray = TLinearArray3D<float, CHUNK_SIZE + 1, CHUNK_MARGIN>; 
+using ChunkVoxelDataArray = TLinearArray3D<FVoxelData, CHUNK_SIZE + 1, CHUNK_MARGIN>;
 
 /**
  * 청크 내부의 정보
@@ -47,6 +48,8 @@ public:
 	// ChunkMaterialArray MaterialData;
 	// ChunkVoxelDataArray VoxelData;
 	TMap<mat_type, ChunkDensityArray> DensityMap;
+
+	TMap<mat_type, ChunkVoxelDataArray> DataMap;
 	
 	// 데이터 수정
 	int32 ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float VoxelSize, const FIntVector& ChunkCoord, float Strength);
@@ -64,10 +67,7 @@ public:
 	// 모든 Array의 값을 수정
 	void SetDensityForAllArrays(int16 x, int16 y, int16 z, float InDensity)
 	{
-		for (auto& Pair : DensityMap)
-		{
-			Pair.Value.Set(x,y,z, InDensity);
-		}
+		SetDensityForAllArrays(FIntVector(x, y, z), InDensity);
 	}
 
 	void SetDensityForAllArrays(FIntVector Coord, float InDensity)
@@ -75,6 +75,17 @@ public:
 		for (auto& Pair : DensityMap)
 		{
 			Pair.Value.Set(Coord, InDensity);
+		}
+	}
+
+	void ApplyForAllArrays(FIntVector Coord, const TFunction<float(mat_type, float)>& Func)
+	{
+		for (auto& Pair : DensityMap)
+		{
+			mat_type Type = Pair.Key;
+			float Density = Pair.Value.Get(Coord);
+			Density = Func(Type, Density);
+			Pair.Value.Set(Coord, Density);
 		}
 	}
 	

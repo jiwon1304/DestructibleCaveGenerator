@@ -2,12 +2,14 @@
 
 #include "Core/NoiseGenerator.h"
 #include "Chunk/ChunkData.h"
+#include "Container/HeightArray.h"
 #include "Core/Noise/NoiseRouter.h"
 #include "Core/Noise/DensityContext.h"
 #include "Core/CavePresetManager.h"
 #include "Core/Noise/CavePreset.h"
 #include "Core/Noise/DensityFunction.h"
-#include "Math/UnitConversion.h"
+#include "Container/ThreadSafeMap.h"
+
 //TSharedPtr<FastNoiseLite> NoiseInstance;
 void UNoiseGenerator::Initialize()
 {
@@ -111,8 +113,6 @@ float UNoiseGenerator::Generate3DNoise(const FVector& Position) const
 }
 float UNoiseGenerator::Generate3DNoise(const TSharedPtr<FastNoiseLite>& InNoiseInstance, const FVector& Position) const
 {
-	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::Generate3DNoise_Simple)
-
 	if (!InNoiseInstance.IsValid())
 	{
 		// 유효하지 않은 인스턴스가 들어온 경우 에러를 로그하고 0을 반환
@@ -185,7 +185,11 @@ void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& Chu
 	case ENoiseGenerationMode::Hybrid:
 		FillChunkDataHybrid(ChunkData, ChunkCoord);
 		break;
-		
+
+	case ENoiseGenerationMode::DemoScene:
+		FillChunkDataDemoScene(ChunkData, ChunkCoord);
+		break;
+			
 	default:
 		UE_LOG(LogTemp, Warning, TEXT("UNoiseGenerator::FillChunkData - Unknown GenerationMode, falling back to Legacy"));
 		FillChunkDataLegacy(ChunkData, ChunkCoord);
@@ -364,5 +368,257 @@ void UNoiseGenerator::FillChunkDataHybrid(FChunkData* ChunkData, const FIntVecto
 
 			}
 		}
+	}
+}
+
+// FCaveMarchingCubes::GenerateMeshDemoScene 참고
+void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::FillChunkDataLegacy)
+const bool bUseNoiseRouter = (NoiseRouter && NoiseRouter->LayerFunctions.Contains("FinalDensity"));
+
+	// 루프에 진입하기 전에 필요한 NoiseInstance를 지역 변수에 단 한 번만 가져옴
+	TSharedPtr<FastNoiseLite> LocalNoiseInstance = nullptr;
+	if (!bUseNoiseRouter)
+	{
+		//미리 생성되어 있어야 함
+		const TSharedPtr<FastNoiseLite>* FoundInstance = NoiseInstances.Find(GetSettingsHash(Settings));
+		if (FoundInstance)
+		{
+			LocalNoiseInstance = *FoundInstance;
+		}
+		else
+		{
+			// 병렬 처리 중에 이 경로로 들어오면 안 됩니다.
+			// 만약 들어왔다면, Init 단계에서 인스턴스가 생성되지 않았다는 의미입니다.
+			ensureAlwaysMsgf(false, TEXT("Noise instance for legacy mode was not pre-cached!"));
+			return; // 또는 에러 처리
+		}
+	}
+
+	// idx = 0 풀
+	// idx = 1 흙
+	// idx = 2 돌
+	// idx > 2 광물
+	using HeightMapType = TLinearArray2D<CHUNK_SIZE + 1, CHUNK_MARGIN, float>;
+	
+	static TThreadSafeMap<FIntVector2, HeightMapType> SurfaceHeightMapMap;
+	static TThreadSafeMap<FIntVector2, HeightMapType> RockDepthMapMap;
+	
+	const FVector2D RockNoiseOffset = {12.34, 56.78};
+	const float RockDepthOffset = 64.f;
+	const float GrassThickness = 10.f; // 풀 두께
+
+	FIntVector2 ChunkCoord2D = {ChunkCoord.X, ChunkCoord.Y};
+	HeightMapType SurfaceHeightMap;
+	HeightMapType RockDepthMap;
+	if (!SurfaceHeightMapMap.Contains(ChunkCoord2D))
+	{
+		SurfaceHeightMapMap.GetCriticalSection().Lock();
+		for (int y = -CHUNK_MARGIN; y <= CHUNK_SIZE + CHUNK_MARGIN; ++y)
+			for (int x = -CHUNK_MARGIN; x <= CHUNK_SIZE + CHUNK_MARGIN; ++x)
+			{
+				FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
+				FIntVector LocalPosition = FIntVector(x,y,0);
+				FIntVector GridPos = ChunkOrigin + LocalPosition;
+
+				// SurfaceHeight 캐싱
+				float SurfaceHeight = Generate2DNoise(FVector2D(GridPos.X, GridPos.Y));
+				SurfaceHeight *= 10;
+				SurfaceHeight -= 10;
+				SurfaceHeightMap.Set(LocalPosition.X, LocalPosition.Y, SurfaceHeight);
+			}
+		SurfaceHeightMapMap[ChunkCoord2D] = SurfaceHeightMap;
+		SurfaceHeightMapMap.GetCriticalSection().Unlock();
+	}
+	else
+	{
+		SurfaceHeightMap = SurfaceHeightMapMap[ChunkCoord2D];
+	}
+	
+	
+	if (!RockDepthMapMap.Contains(ChunkCoord2D))
+	{
+		RockDepthMapMap.GetCriticalSection().Lock();
+		for (int y = -CHUNK_MARGIN; y <= CHUNK_SIZE + CHUNK_MARGIN; ++y)
+			for (int x = -CHUNK_MARGIN; x <= CHUNK_SIZE + CHUNK_MARGIN; ++x)
+			{
+				FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
+				FIntVector LocalPosition = FIntVector(x,y,0);
+				FIntVector GridPos = ChunkOrigin + LocalPosition;
+
+				// SurfaceHeight 캐싱
+				float RockDepth = Generate2DNoise(FVector2D(GridPos.X, GridPos.Y) + RockNoiseOffset);
+				RockDepth *= 32;
+				RockDepth -= RockDepthOffset;
+				RockDepthMap.Set(LocalPosition.X, LocalPosition.Y, RockDepth);
+			}
+		RockDepthMapMap[ChunkCoord2D] = RockDepthMap;
+		RockDepthMapMap.GetCriticalSection().Unlock();
+	}
+	else
+	{
+		RockDepthMap = RockDepthMapMap[ChunkCoord2D];
+	}
+
+	// for (int y = -CHUNK_MARGIN; y <= CHUNK_SIZE + CHUNK_MARGIN; ++y)
+	// for (int x = -CHUNK_MARGIN; x <= CHUNK_SIZE + CHUNK_MARGIN; ++x)
+	// {
+	// 	FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
+	// 	FIntVector LocalPosition = FIntVector(x,y,0);
+	// 	FIntVector GridPos = ChunkOrigin + LocalPosition;
+	//
+	// 	// SurfaceHeight 캐싱
+	// 	float SurfaceHeight = Generate2DNoise(FVector2D(GridPos.X, GridPos.Y));
+	// 	SurfaceHeight *= 10;
+	// 	SurfaceHeight -= 10;
+	// 	SurfaceHeightMap.Set(LocalPosition.X, LocalPosition.Y, SurfaceHeight);
+	//
+	// 	// RockDepth 캐싱
+	// 	float RockDepth = Generate2DNoise(FVector2D(GridPos.X, GridPos.Y) + RockNoiseOffset);
+	// 	RockDepth *= 40;
+	// 	RockDepth -= RockDepthOffset;
+	// 	RockDepthMap.Set(LocalPosition.X, LocalPosition.Y, RockDepth);
+	// }
+	
+	
+	// TLinearArray2D<CHUNK_SIZE
+	
+	{
+		int32 idx = 0;
+		ChunkDensityArray Densities;
+
+		for (auto Pair : Densities)
+		{
+			FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
+			FIntVector LocalPosition = Pair.Key;
+			FIntVector GridPos = ChunkOrigin + LocalPosition;
+
+			float SurfaceHeight = SurfaceHeightMap.Get(LocalPosition.X, LocalPosition.Y);
+
+			float Density = -1.f;
+			if (GridPos.Z > SurfaceHeight + GrassThickness)
+			{
+				Density = -1.f;
+			}
+			else if (GridPos.Z > SurfaceHeight - 1)
+			{
+				Density = ((GrassThickness + SurfaceHeight - 1) - GridPos.Z)/GrassThickness * 2 - 1;
+			}
+			else
+			{
+				Density = -1.f;
+			}
+			Densities.Set(Pair.Key, Density);
+		}
+		ChunkData->DensityMap.Add(idx, MoveTemp(Densities));
+	}
+	
+	{
+		int32 idx = 1;
+		ChunkDensityArray Densities;
+	
+		for (auto Pair : Densities)
+		{
+			// 청크의 원점(복셀 그리드 기준)
+			FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
+			// 청크 내에서의 위치
+			FIntVector LocalPosition = Pair.Key;
+			// 복셀의 복셀 그리드 기준 위치
+			FIntVector GridPos = ChunkOrigin + LocalPosition;
+			
+			float SurfaceHeight = SurfaceHeightMap.Get(LocalPosition.X, LocalPosition.Y);
+			float RockDepth = RockDepthMap.Get(LocalPosition.X, LocalPosition.Y);
+			
+			float Density = -1.f;
+			if (GridPos.Z > SurfaceHeight)
+			{
+				Density = -1.f;
+			}
+			else if (GridPos.Z > RockDepth)
+			{
+				Density = 1.f;
+			}
+			else
+			{
+				Density = -1.f;
+			}
+			Densities.Set(Pair.Key, Density);
+		}
+		ChunkData->DensityMap.Add(idx, MoveTemp(Densities));
+	}
+	
+	// 돌은 다 채움
+	{
+		int32 idx = 2;
+		ChunkDensityArray Densities;
+	
+		for (auto Pair : Densities)
+		{
+			// 청크의 원점(복셀 그리드 기준)
+			FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
+			// 청크 내에서의 위치
+			FIntVector LocalPosition = Pair.Key;
+			// 복셀의 복셀 그리드 기준 위치
+			FIntVector GridPos = ChunkOrigin + LocalPosition;
+	
+			float Density = -1.f;
+			
+			float RockDepth = RockDepthMap.Get(LocalPosition.X, LocalPosition.Y);
+	
+			if (GridPos.Z > RockDepth)
+			{
+				Density = -1.f;
+			}
+			else
+			{
+				Density = 1.f;
+			}
+									
+			Densities.Set(Pair.Key, Density);
+		}
+		ChunkData->DensityMap.Add(idx, MoveTemp(Densities));
+	}
+	
+	
+	
+	
+	for (int32 idx = 3; idx < Materials.Num(); ++idx)
+	{
+		ChunkDensityArray Densities;
+		for (auto Pair : Densities)
+		{
+			// 청크의 원점(복셀 그리드 기준)
+			FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
+			// 청크 내에서의 위치
+			FIntVector LocalPosition = Pair.Key;
+			// 복셀의 복셀 그리드 기준 위치
+			FIntVector GridPos = ChunkOrigin + LocalPosition;
+
+			float NoiseValue = 0.f;
+
+			float RockDepth = RockDepthMap.Get(LocalPosition.X, LocalPosition.Y);
+			
+			if (GridPos.Z > RockDepth)
+			{
+				NoiseValue = -1.f;
+			}
+			else
+			{
+				// DensityFunction 시스템이 연결되어 있다면 FDensityContext 기반 평가 사용
+				if (bUseNoiseRouter)
+				{
+					FDensityContext Context(GridPos.X, GridPos.Z, GridPos.Y);
+					NoiseValue += NoiseRouter->EvaluateNoiseLayer("FinalDensity", Context);
+				}
+				else
+				{
+					NoiseValue += Generate3DNoise(LocalNoiseInstance,FVector(GridPos + FIntVector(7*idx,3*idx,12345*idx)));
+					//NoiseValue += Generate3DNoise(FVector(GridPos + FIntVector(7*idx,3*idx,12345*idx)));
+				}
+			}
+			Densities.Set(Pair.Key, NoiseValue);
+		}
+		ChunkData->DensityMap.Add(idx, MoveTemp(Densities));
 	}
 }
