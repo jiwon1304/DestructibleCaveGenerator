@@ -9,6 +9,7 @@
 #include "Core/TerrainManager.h"
 #include "Core/Scheduler/TimeBudgetSystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "Mesh/CustomProceduralMeshComponent.h"
 
 
 FChunkTask::FChunkTask(ATerrainChunk* InChunk, float InPriority, double InCost)
@@ -107,40 +108,20 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 	{
 		return EvaluatePriority(&A) < EvaluatePriority(&B);
 	});
-#ifdef PrepareParellel
-	ParallelFor(ChunksToUpdateMesh.Num(), [&](const int32 Index)
-	{
-		TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::PrepareExistingChunks-Parallel);
-		ATerrainChunk* Chunk = ChunksToUpdateMesh[Index];
-		if (!Chunk || IsChunkDestroyed(Chunk)) return;
-
-		const float Priority = EvaluatePriority(Chunk);
-		const double Cost = EstimateCost(Chunk);
-		if (FChunkData* ChunkData = ChunkManager->GetChunkData(Chunk->ChunkCoordinate))
-			Chunk->
-				PrepareMesh(0, ChunkData);
-		FChunkTask ChunkTask = {Chunk, Priority, Cost};
-		if (NeedsPhysicsInteraction(Chunk, PlayerLocation))
-		{
-			GenQueue_Physics.Enqueue(ChunkTask);
-		}
-		else
-		{
-			GenQueue_Render.Enqueue(ChunkTask);
-		}
-	});
-#else
 	TArray<ATerrainChunk*> CompletedChunks;
 	for (auto It = UpdateMeshTaskMap.CreateIterator(); It; ++It)
 	{
 		UE::Tasks::TTask<FChunkTask>& Task = It.Value();
+		//TODO
+		//테스트 용이니까 지우기
+		//if (!Task.IsCompleted())Task.Wait();
 		if (Task.IsCompleted())
 		{
 			FChunkTask Result = Task.GetResult();
 			if (Result.MatchesChunk() && !IsChunkDestroyed(Result.Chunk))
 			{
 				Result.EstimatedCost = EstimateCost(Result.Chunk);
-				if (NeedsPhysicsInteraction(Result.Chunk, PlayerLocation))
+				if (NeedsPhysicsInteraction(Result.Chunk/*, PlayerLocation*/))
 				{
 					GenQueue_Physics.Enqueue(Result);
 				}
@@ -185,7 +166,48 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 			                  });
 		UpdateMeshTaskMap.Add(Chunk, MoveTemp(Task));
 	}
-#endif
+	/*PROFILE_BEGIN("GenQueue_Physics")
+	FChunkTask PhysicsTask;
+	int32 Count = 0;
+	while (GenQueue_Physics.Dequeue(PhysicsTask))
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(GenQueue_Physics);
+		if (PhysicsTask.MatchesChunk() && !IsChunkDestroyed(PhysicsTask.Chunk))
+		{
+			//TODO: 
+			//중복 체크 넣어야 함
+			//이미 Upload 내에서 State 체크는 하고 있어서 중복 업로드는 안될 것
+			if (UE::Tasks::TTask<FChunkTask>* Pending = UpdateMeshTaskMap.Find(PhysicsTask.Chunk))
+			{
+				if (!Pending->IsCompleted())
+				{
+					Pending->Wait();
+				}
+			}
+			//TODO
+			//피직스 관련을 Task 보내고 나중에 Wait는 하도록
+			PhysicsTask.Chunk->ProceduralMesh->bUseAsyncCooking=false;
+			PhysicsTask.Chunk->UploadMesh();
+			PhysicsTask.Chunk->ProceduralMesh->bUseAsyncCooking=true;
+			++Count;
+		}
+	}
+	PROFILE_END("GenQueue_Physics")*/
+	PROFILE_END("PrepareExistingChunks")
+}
+
+
+void UChunkScheduler::ProcessGenQueue()
+{
+	//추후 정렬은 여기서 할 수도
+	ProcessGenQueue_Render();
+	ProcessGenQueue_Background();
+	ProcessGenQueue_Physics();
+}
+
+
+void UChunkScheduler::ProcessGenQueue_Physics()
+{
 	PROFILE_BEGIN("GenQueue_Physics")
 	FChunkTask PhysicsTask;
 	int32 Count = 0;
@@ -204,22 +226,16 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 					Pending->Wait();
 				}
 			}
+			//TODO
+			//피직스 관련을 Task 보내고 나중에 Wait는 하도록
+			PhysicsTask.Chunk->ProceduralMesh->bUseAsyncCooking=false;
 			PhysicsTask.Chunk->UploadMesh();
+			PhysicsTask.Chunk->ProceduralMesh->bUseAsyncCooking=true;
 			++Count;
 		}
 	}
-	PROFILE_END("PrepareExistingChunks")
 	PROFILE_END("GenQueue_Physics")
 }
-
-
-void UChunkScheduler::ProcessGenQueue()
-{
-	//추후 정렬은 여기서 할 수도
-	ProcessGenQueue_Render();
-	ProcessGenQueue_Background();
-}
-
 
 void UChunkScheduler::ProcessGenQueue_Render()
 {
@@ -237,6 +253,13 @@ void UChunkScheduler::ProcessGenQueue_Render()
 			if (EstimateCost(Task.Chunk) == 0)
 			{
 				Task.Chunk->ClearMesh();
+			}else if (NeedsPhysicsInteraction(Task.Chunk))
+			{
+				continue;
+				/*
+				Task.Chunk->ProceduralMesh->bUseAsyncCooking=false;
+				Task.Chunk->UploadMesh();
+				Task.Chunk->ProceduralMesh->bUseAsyncCooking=true;*/
 			}
 			else if (IsInViewFrustum(Task.Chunk))
 			{
@@ -521,11 +544,11 @@ int32 UChunkScheduler::GetDistanceFromCamera(const ATerrainChunk* Chunk) const
 }
 
 
-bool UChunkScheduler::NeedsPhysicsInteraction(ATerrainChunk* Chunk, const FVector& PlayerLocation) const
+bool UChunkScheduler::NeedsPhysicsInteraction(ATerrainChunk* Chunk/*, const FVector& PlayerLocation*/) const
 {
-	return false;
-	/*if (!Chunk) return false;
-	return GetDistanceFromCamera(Chunk) <= 1;*/
+	//return false;
+	if (!Chunk) return false;
+	return GetDistanceFromCamera(Chunk) <= 1;
 	/*const float PhysicsRange = 1000.f; // example threshold
 	return FVector::DistSquared(Chunk->GetActorLocation(), PlayerLocation) < FMath::Square(PhysicsRange);*/
 }

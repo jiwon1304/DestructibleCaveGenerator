@@ -63,7 +63,7 @@ public:
 	int32 GetDistanceFromCamera(const ATerrainChunk* Chunk) const;
 	const FIntVector& GetCameraChunkCoord() const { return CachedCameraChunkCoord; }
 private:
-	//void ProcessGenQueue_Physics();
+	void ProcessGenQueue_Physics();
 	void ProcessGenQueue_Render();
 	void ProcessGenQueue_Background();
 
@@ -72,7 +72,7 @@ private:
 
 	//bool ShouldBeInRenderQueue(ATerrainChunk* Chunk) const;
 
-	bool NeedsPhysicsInteraction(ATerrainChunk* Chunk, const FVector& PlayerLocation) const;
+	bool NeedsPhysicsInteraction(ATerrainChunk* Chunk/*, const FVector& PlayerLocation*/) const;
 
 	double EstimateCost(ATerrainChunk* Chunk) const;
 	UPROPERTY()

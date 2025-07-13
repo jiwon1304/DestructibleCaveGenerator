@@ -24,7 +24,7 @@ int32 UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Stre
 	UChunkManager* ChunkManager = TerrainManager->ChunkManager;
 	if (!ChunkManager)
 		return 0;
-	PROFILE_BEGIN("DigWithShape");
+	//PROFILE_BEGIN("DigWithShape");
 	// 1. Shape의 AABB 계산
 	const FBoxSphereBounds Bounds = ShapeComponent->CalcBounds(ShapeComponent->GetComponentTransform());
 	FBox ShapeBox = Bounds.GetBox() + ShapeComponent->GetComponentLocation(); // FBox로 변환
@@ -80,6 +80,6 @@ int32 UModifierManager::DigWithShape(UShapeComponent* ShapeComponent, float Stre
 		}
 	}
 	UE_LOG(LogTemp, Log, TEXT("TotalModifiedCount = %d"), TotalModifiedCount);
-	PROFILE_END("DigWithShape");
+	//PROFILE_END("DigWithShape");
 	return TotalModifiedCount;
 }

@@ -25,6 +25,11 @@ UTerrainDestructComponent::UTerrainDestructComponent()
 	static_cast<USphereComponent*>(ShapeComponent)->SetSphereRadius(300.f);
 	ShapeComponent->SetupAttachment(this); // 부모는 SceneComponent
 	
+	ShapeComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ShapeComponent->SetGenerateOverlapEvents(false);
+	ShapeComponent->SetHiddenInGame(true);
+	ShapeComponent->bHiddenInGame = true;
+	ShapeComponent->SetVisibility(false, true);
 }
 
 void UTerrainDestructComponent::BeginPlay()

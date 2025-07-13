@@ -7,13 +7,16 @@
 UENUM(BlueprintType)
 enum class ETimeBudgetSection : uint8
 {
-	MeshGeneration     UMETA(DisplayName = "Mesh Generation"),
+	/*MeshGeneration     UMETA(DisplayName = "Mesh Generation"),
 	LODUpdate          UMETA(DisplayName = "LOD Update"),
-	AsyncPrepare       UMETA(DisplayName = "Async Prepare"),
+	AsyncPrepare       UMETA(DisplayName = "Async Prepare"),*/
 
-	Scheduler_NewChunkPrepare  UMETA(DisplayName = "Prepare New Chunks"),
-	Scheduler_ExistingChunk    UMETA(DisplayName = "Prepare Existing Chunks"),
-	Scheduler_PhysicsGen       UMETA(DisplayName = "Physics Upload"),
+	ChunkManager_UnloadChunks UMETA(DisplayName = "Unload Chunks"),
+	ChunkManager_LoadChunks UMETA(DisplayName = "Load Chunks"),
+	
+	//Scheduler_NewChunkPrepare  UMETA(DisplayName = "Prepare New Chunks"),
+	//Scheduler_ExistingChunk    UMETA(DisplayName = "Prepare Existing Chunks"),
+	//Scheduler_PhysicsGen       UMETA(DisplayName = "Physics Upload"),
 
 	Scheduler_RenderFrustum    UMETA(DisplayName = "Render Frustum"),
 	Scheduler_RenderNonFrustum UMETA(DisplayName = "Render Non-Frustum"),
@@ -37,14 +40,16 @@ struct FTimeBudgetConfig
 
 	FTimeBudgetConfig()
 	{
-		SectionWeights.Add(ETimeBudgetSection::MeshGeneration, 0.0f);
+		/*SectionWeights.Add(ETimeBudgetSection::MeshGeneration, 0.0f);
 		SectionWeights.Add(ETimeBudgetSection::LODUpdate, 0.0f);
-		SectionWeights.Add(ETimeBudgetSection::AsyncPrepare, 0.0f);
-		SectionWeights.Add(ETimeBudgetSection::Scheduler_NewChunkPrepare, 1.0f);
-		SectionWeights.Add(ETimeBudgetSection::Scheduler_ExistingChunk, 1.0f);
-		SectionWeights.Add(ETimeBudgetSection::Scheduler_PhysicsGen, 0.5f);
-		SectionWeights.Add(ETimeBudgetSection::Scheduler_RenderFrustum, 1.0f);
-		SectionWeights.Add(ETimeBudgetSection::Scheduler_RenderNonFrustum, 0.5f);
+		SectionWeights.Add(ETimeBudgetSection::AsyncPrepare, 0.0f);*/
+		SectionWeights.Add(ETimeBudgetSection::ChunkManager_UnloadChunks,1.0f);
+		SectionWeights.Add(ETimeBudgetSection::ChunkManager_LoadChunks,1.0f);
+		//SectionWeights.Add(ETimeBudgetSection::Scheduler_NewChunkPrepare, 1.0f);
+		//SectionWeights.Add(ETimeBudgetSection::Scheduler_ExistingChunk, 1.0f);
+		//SectionWeights.Add(ETimeBudgetSection::Scheduler_PhysicsGen, 0.5f);
+		SectionWeights.Add(ETimeBudgetSection::Scheduler_RenderFrustum, 2.0f);
+		SectionWeights.Add(ETimeBudgetSection::Scheduler_RenderNonFrustum, 1.0f);
 		SectionWeights.Add(ETimeBudgetSection::Scheduler_BackgroundLow, 0.5f);
 		SectionWeights.Add(ETimeBudgetSection::Scheduler_BackgroundHigh, 0.5f);
 	}
@@ -121,6 +126,7 @@ public:
 	{
 		const double* StartTime = StartTimes.Find(Section);
 		const float* Limit = TimeLimits.Find(Section);
+		if (!Limit)return true;
 		if (StartTime && Limit)
 		{
 			double Now = FPlatformTime::Seconds();

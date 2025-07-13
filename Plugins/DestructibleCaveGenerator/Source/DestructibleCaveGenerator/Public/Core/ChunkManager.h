@@ -42,15 +42,15 @@ enum class EChunkLoadMode : uint8
 };
 struct FChunkFillResult
 {
-	ATerrainChunk* ChunkActor = nullptr; // 데이터가 적용될 액터
+	//ATerrainChunk* ChunkActor = nullptr; // 데이터가 적용될 액터
 	FChunkData* GeneratedData = nullptr; // 생성된 노이즈 데이터
 	FIntVector ChunkCoord;               // 청크 좌표
 
 	// 기본 생성자 (TArray 초기화를 위해 필요)
 	FChunkFillResult() = default;
 
-	FChunkFillResult(ATerrainChunk* InActor, FChunkData* InData, const FIntVector& InCoord)
-		: ChunkActor(InActor), GeneratedData(InData), ChunkCoord(InCoord) {}
+	FChunkFillResult(FChunkData* InData, const FIntVector& InCoord)
+		: GeneratedData(InData), ChunkCoord(InCoord) {}
 };
 
 /**
@@ -110,6 +110,7 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (EditCondition = "bUpdateStreaming", ClampMin = 0))
 	int32 RenderDistance = 1;
+	int32 FillDistance = 0; // RenderDistance보다 넓게 설정
 
 	/**
 	 * BeginPlay에서 청크를 생성할 지의 여부
@@ -242,17 +243,20 @@ private:
 	// void UpdateChunksBlockingGPURunnable(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
 
 	/** 청크 생성 헬퍼 함수*/
-	TSet<FIntVector> GetRequiredChunks(const FVector& ReferenceLocation, bool SortByDistance = false) const;
-	void LoadAndUnloadChunks(const TSet<FIntVector>& ChunksToLoad, const UNoiseGenerator* Generator,
+	TSet<FIntVector> GetRequiredChunks(const FVector& ReferenceLocation, const int32 Distance) const;
+	void LoadAndUnloadChunks(const TSet<FIntVector>& ChunksInLoadRange,const TSet<FIntVector>& ChunksInFillRange, const UNoiseGenerator* Generator,
 		TArray<ATerrainChunk*>& ChunksToGenerateMesh, TArray<ATerrainChunk*>& ChunksToUpdateMesh);
-	void LaunchChunkDataTasks(const TArray<TPair<const FIntVector, ATerrainChunk*>>& ChunksToFill,const UNoiseGenerator* Generator);
+	//Fill 관련 함수
+	//Actor와는 별도로 동작
+	void LaunchChunkDataTasks(const TSet<FIntVector>&,const UNoiseGenerator* Generator);
 	void ProcessPendingChunkFillTasks(TArray<ATerrainChunk*>& ChunksToGenerateMesh);
-	void FinalizeGeneratedChunks(const TArray<FChunkFillResult>& GenerationResults, TArray<ATerrainChunk*>& OutChunksToGenerateMesh);
+	//void FinalizeGeneratedChunks(const TArray<FChunkFillResult>& GenerationResults, TArray<ATerrainChunk*>& OutChunksToGenerateMesh);
 
 	void FillChunkData_SingleThreaded(
-		const TArray<TPair<const FIntVector, ATerrainChunk*>>& ChunksToFill,
-		const UNoiseGenerator* Generator,
-		TArray<ATerrainChunk*>& OutChunksToGenerateMesh);
+		const TSet<FIntVector>& ChunksToFill,
+		const UNoiseGenerator* Generator
+		/*TArray<ATerrainChunk*>& OutChunksToGenerateMesh*/);
+	TSet<FIntVector> FillingChunks;
 	TArray<UE::Tasks::TTask<FChunkFillResult>> PendingChunkFillTasks;
 
 

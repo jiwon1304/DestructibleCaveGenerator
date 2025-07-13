@@ -484,7 +484,7 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 	if (!ShapeComponent)
 		return false;
 
-	PROFILE_BEGIN("FChunkData::ModifyVoxelsByShape")
+	//PROFILE_BEGIN("FChunkData::ModifyVoxelsByShape")
 	
 	const FVector ChunkOrigin = FVector(ChunkCoord) * (CHUNK_SIZE * VoxelSize);
 	int32 NumModified = 0;
@@ -947,7 +947,7 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 	}
 #endif
 
-	PROFILE_END("FChunkData::ModifyVoxelsByShape")
+	//PROFILE_END("FChunkData::ModifyVoxelsByShape")
 
 	return NumModified;
 }

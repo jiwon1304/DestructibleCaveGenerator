@@ -7,6 +7,7 @@
 #include "Chunk/ChunkData.h"
 #include "Core/ChunkManager.h"
 #include "Core/TerrainManager.h"
+#include "Customizations/MathStructProxyCustomizations.h"
 #include "Mesh/CustomProceduralMeshComponent.h"
 
 
@@ -28,12 +29,14 @@ void ATerrainChunk::SetActive(bool bActive)
 	SetActorTickEnabled(bActive);
 }
 
-void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  FCaveMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager)
+void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  FCaveMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager,const FVector& InLocation, const FVector& InScale)
 {
 	ChunkCoordinate = InChunkCoord;
 	MarchingCubesGenerator = InMarchingCubesGenerator;
 	Manager = InManager;
-
+	//ProceduralMesh->SetMobility(EComponentMobility::Movable);
+	SetActorLocation(InLocation);
+	SetActorScale3D(InScale);
 	// 최적화 옵션 (선택)
 	ProceduralMesh->SetCastShadow(false);
 
@@ -134,7 +137,7 @@ void ATerrainChunk::ClearMesh()
 {
 	ProceduralMesh->bUseAsyncCooking=false;
 	ProceduralMesh->ClearAllMeshSections();
-	ProceduralMesh->ClearCollisionConvexMeshes();
+	//ProceduralMesh->ClearCollisionConvexMeshes();
 	//ProceduralMesh->CleanUpOverrideMaterials();
 	ProceduralMesh->bUseAsyncCooking=true;
 }
@@ -146,10 +149,10 @@ void ATerrainChunk::ResetChunk()
 	ClearMesh();
 	//ProceduralMesh->ClearAllMeshSections();
 	ProceduralMesh->SetMobility(EComponentMobility::Movable);
-
 	SetChunkState(ETerrainChunkState::Unloaded);
 	//PrepareTaskGeneration=0;
 	SetActive(false);
+	
 }
 /*void ATerrainChunk::RebuildLOD(int32 LODLevel, const FChunkData& ChunkData)
 {

@@ -14,13 +14,14 @@ UChunkPool::UChunkPool()
 {
 }
 
-void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize, int32 InStepSize, TSubclassOf<ATerrainChunk> InChunkClass)
+void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize,int32 InMinSize, int32 InStepSize, TSubclassOf<ATerrainChunk> InChunkClass)
 {
     CleanupPool();
 
     ChunkClass = InChunkClass;
     MaxPoolSize = InMaxSize;
-    MinPoolSize = 32; // > 3x3x3
+    //MinPoolSize = 32; // > 3x3x3
+    MinPoolSize=FMath::RoundUpToPowerOfTwo(InMinSize);
     StepPerTick = InStepSize;
 
     TargetPoolSize = FMath::Clamp(FMath::RoundUpToPowerOfTwo(InitialSize), MinPoolSize, MaxPoolSize);
@@ -37,6 +38,7 @@ void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize, int32 InStepSize
 
 void UChunkPool::RequestResize(int32 NewSize)
 {
+    UE_LOG(LogChunk, Warning, TEXT("PoolResized %d->%d"),CurrentPoolSize,NewSize);
     TargetPoolSize = FMath::Clamp(FMath::RoundUpToPowerOfTwo(NewSize), MinPoolSize, MaxPoolSize);
     ResizeState = (TargetPoolSize > CurrentPoolSize) ? EChunkPoolResizeState::Expanding :
                   (TargetPoolSize < CurrentPoolSize) ? EChunkPoolResizeState::Shrinking :
@@ -65,7 +67,11 @@ void UChunkPool::TickResize()
         {
             if (ReturnedChunks.Num() > 0)
             {
-                ATerrainChunk* ChunkToDestroy = ReturnedChunks.Pop();
+                //ATerrainChunk* ChunkToDestroy = ReturnedChunks.Pop();
+                auto It = ReturnedChunks.CreateIterator(); // unordered
+                ATerrainChunk* ChunkToDestroy = *It;
+                ReturnedChunks.Remove(ChunkToDestroy); // 또는 Remove(Chunk)
+                
                 ChunkToDestroy->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
                 ChunkToDestroy->Destroy();
                 --CurrentPoolSize;
@@ -83,7 +89,7 @@ void UChunkPool::TickResize()
 
 ATerrainChunk* UChunkPool::RentChunk()
 {
-    TRACE_CPUPROFILER_EVENT_SCOPE_STR("UChunkPool::RentChunk")
+    //TRACE_CPUPROFILER_EVENT_SCOPE_STR("UChunkPool::RentChunk")
     if (ReturnedChunks.Num() == 0)
     {
         // Ensure we always return a chunk: double the pool size and begin expansion
@@ -109,7 +115,11 @@ ATerrainChunk* UChunkPool::RentChunk()
         return NewChunk;
     }
 
-    ATerrainChunk* Chunk = ReturnedChunks.Pop();
+    //ATerrainChunk* Chunk = ReturnedChunks.Pop();
+    auto It = ReturnedChunks.CreateIterator(); // unordered
+    ATerrainChunk* Chunk = *It;
+    ReturnedChunks.Remove(Chunk); // 또는 Remove(Chunk)
+    
     Chunk->ResetChunk();
     RentedChunks.Add(Chunk);
     Chunk->SetChunkState(ETerrainChunkState::Idle);
@@ -118,6 +128,7 @@ ATerrainChunk* UChunkPool::RentChunk()
 
 void UChunkPool::ReturnChunk(ATerrainChunk* Chunk)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE_STR("UChunkPool::ReturnChunk")
     if (RentedChunks.Remove(Chunk) > 0)
     {
         Chunk->ResetChunk();
@@ -126,10 +137,10 @@ void UChunkPool::ReturnChunk(ATerrainChunk* Chunk)
     }
     
     // Check if we should shrink
+    
     if (ReturnedChunks.Num() > CurrentPoolSize / 2)
     {
-        //절반이여도 1/3만 지우기
-        int32 ShrinkTarget = FMath::Clamp(CurrentPoolSize*2 / 3, MinPoolSize, MaxPoolSize);
+        int32 ShrinkTarget = FMath::Clamp(CurrentPoolSize/2/**2 / 3*/, MinPoolSize, MaxPoolSize);
         RequestResize(ShrinkTarget);
     }
 }
