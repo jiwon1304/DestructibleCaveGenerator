@@ -52,12 +52,13 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
 	SetChunkState(ETerrainChunkState::Preparing);
 	PrepareTaskGeneration = (PrepareTaskGeneration+1)%100000;
 	const int32 MyGeneration = PrepareTaskGeneration;
+	const FIntVector MyCoord = ChunkCoordinate;
 	//만약 LOD를 바꿔야 한다면 다른 State 추가
 	//ChangeLOD 등의 State 시에는 반환만
 	/*if (bNeedsRebuild)
 	{
 		LODMeshCache.Empty();
-		bNeedsRebuild=false;
+		bNeedsRebuild=false;.
 	}
 	else
 	{
@@ -72,7 +73,7 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
 	FMultiMeshData MeshData;
 	//여기 매개변수로 this 넘겨서 PrepareTaskGeneration 추적하게 하면 중도 중단 가능
 	MarchingCubesGenerator->GenerateMesh(ChunkData, LODLevel, MeshData);
-	if (/*LODMeshCache.IsEmpty()||*/ChunkState == ETerrainChunkState::Preparing&&PrepareTaskGeneration==MyGeneration)
+	if (/*LODMeshCache.IsEmpty()||*/ChunkState == ETerrainChunkState::Preparing&&PrepareTaskGeneration==MyGeneration&&MyCoord==ChunkCoordinate)
 	{
 		FScopeLock Lock(&MeshDataLock); // 이 함수 전체를 Lock
 		SetChunkState(ETerrainChunkState::NeedsUpload);
@@ -146,8 +147,8 @@ void ATerrainChunk::ResetChunk()
 	//ProceduralMesh->ClearAllMeshSections();
 	ProceduralMesh->SetMobility(EComponentMobility::Movable);
 
-	SetChunkState(ETerrainChunkState::Idle);
-	PrepareTaskGeneration=0;
+	SetChunkState(ETerrainChunkState::Unloaded);
+	//PrepareTaskGeneration=0;
 	SetActive(false);
 }
 /*void ATerrainChunk::RebuildLOD(int32 LODLevel, const FChunkData& ChunkData)

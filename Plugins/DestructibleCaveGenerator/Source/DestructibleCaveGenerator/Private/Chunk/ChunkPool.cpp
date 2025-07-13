@@ -100,12 +100,12 @@ ATerrainChunk* UChunkPool::RentChunk()
             NewChunk->ResetChunk();
             ++CurrentPoolSize;
             RentedChunks.Add(NewChunk);
+            NewChunk->SetChunkState(ETerrainChunkState::Idle);
         }
         else
         {
             UE_LOG(LogTemp, Error, TEXT("Failed to create chunk during RentChunk"));
         }
-        NewChunk->SetChunkState(ETerrainChunkState::Idle);
         return NewChunk;
     }
 
@@ -128,7 +128,8 @@ void UChunkPool::ReturnChunk(ATerrainChunk* Chunk)
     // Check if we should shrink
     if (ReturnedChunks.Num() > CurrentPoolSize / 2)
     {
-        int32 ShrinkTarget = FMath::Clamp(CurrentPoolSize / 2, MinPoolSize, MaxPoolSize);
+        //절반이여도 1/3만 지우기
+        int32 ShrinkTarget = FMath::Clamp(CurrentPoolSize*2 / 3, MinPoolSize, MaxPoolSize);
         RequestResize(ShrinkTarget);
     }
 }

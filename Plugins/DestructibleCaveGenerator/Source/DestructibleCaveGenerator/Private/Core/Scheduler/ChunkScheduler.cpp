@@ -4,13 +4,25 @@
 #include "Core/Scheduler/ChunkScheduler.h"
 
 #include "ProfileTimerSubsystem.h"
-#include "RHITransientResourceAllocator.h"
 #include "Chunk/TerrainChunk.h"
 #include "Core/ChunkManager.h"
 #include "Core/TerrainManager.h"
 #include "Core/Scheduler/TimeBudgetSystem.h"
 #include "Kismet/GameplayStatics.h"
 
+
+FChunkTask::FChunkTask(ATerrainChunk* InChunk, float InPriority, double InCost)
+	: Chunk(InChunk), Priority(InPriority), EstimatedCost(InCost)
+{
+	ChunkCoord = InChunk->ChunkCoordinate;
+}
+
+bool FChunkTask::MatchesChunk() const
+{
+	//return true;
+	if (!Chunk)return false;
+	return Chunk->ChunkCoordinate == ChunkCoord;
+}
 
 void UChunkScheduler::SetTerrainManger(ATerrainManager* InManager)
 {
@@ -23,11 +35,12 @@ void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateM
 	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::PrepareNewChunks);
 	PROFILE_BEGIN("PrepareNewChunks")
 	// 0. 완료된 Task 처리
-	TArray<UE::Tasks::TTask<ATerrainChunk*>> CompletedTasks;
-	TArray<UE::Tasks::TTask<ATerrainChunk*>> TempQueue;
-	UE::Tasks::TTask<ATerrainChunk*> TaskDone;
+	TArray<UE::Tasks::TTask<FChunkTask>> CompletedTasks;
+	TArray<UE::Tasks::TTask<FChunkTask>> TempQueue;
+	UE::Tasks::TTask<FChunkTask> TaskDone;
 	while (NewMeshTasks.Dequeue(TaskDone))
 	{
+		//if (!TaskDone.IsValid())continue;
 		if (TaskDone.IsCompleted())
 		{
 			CompletedTasks.Add(MoveTemp(TaskDone));
@@ -39,18 +52,18 @@ void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateM
 	}
 	// 다시 미완성된 태스크들을 큐에 삽입
 	for (auto& Task : TempQueue)
-		NewMeshTasks.Enqueue(MoveTemp(Task));
+			NewMeshTasks.Enqueue(MoveTemp(Task));
 	{
 		// 1.확실히 Completed된 상태 Gen큐에 삽입
-		for (UE::Tasks::TTask<ATerrainChunk*>& Task : CompletedTasks)
+		for (UE::Tasks::TTask<FChunkTask>& Task : CompletedTasks)
 		{
-			if (ATerrainChunk* ChunkDone = Task.GetResult())
+			FChunkTask Result = Task.GetResult();
+			if (Result.MatchesChunk())
 			{
-				const float Priority = EvaluatePriority(ChunkDone);
-				const double Cost = EstimateCost(ChunkDone);
-				FChunkTask ChunkTask = {ChunkDone, Priority, Cost};
-				GenQueue_Background.Enqueue(ChunkTask);
+				Result.EstimatedCost = EstimateCost(Result.Chunk);
+				GenQueue_Background.Enqueue(MoveTemp(Result));
 			}
+			//if (Task.IsValid()) GenQueue_Background.Enqueue(MoveTemp(Task.GetResult()));
 		}
 	}
 	//2. Prepare 태스크로 처리
@@ -58,17 +71,24 @@ void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateM
 	{
 		//2차 확인. 아마 필요는 없을 것
 		if (!Chunk || Chunk->GetChunkState() != ETerrainChunkState::NeedsPrepare)continue;
-		UE::Tasks::TTask<ATerrainChunk*> Task =
+		const float Priority = EvaluatePriority(Chunk);
+		const double Cost = EstimateCost(Chunk);
+		FChunkTask ChunkTask(Chunk, Priority, Cost);
+		UE::Tasks::TTask<FChunkTask> Task =
 			UE::Tasks::Launch(UE_SOURCE_LOCATION,
-			                  [ChunkManager = this->ChunkManager, Chunk]
+			                  [ChunkManager = this->ChunkManager, ChunkTask
+			                  ]() -> FChunkTask
 			                  {
 				                  TRACE_CPUPROFILER_EVENT_SCOPE(PrepareNewChunksTask);
-				                  if (FChunkData* ChunkData = ChunkManager->GetChunkData(Chunk->ChunkCoordinate))
+				                  if (!ChunkTask.MatchesChunk())return FChunkTask();
+				                  if (FChunkData* ChunkData = ChunkManager->
+					                  GetChunkData(ChunkTask.ChunkCoord))
 				                  {
-					                  Chunk->PrepareMesh(0, ChunkData);
-					                  return Chunk;
+					                  ChunkTask.Chunk->PrepareMesh(0, ChunkData);
+					                  return ChunkTask;
 				                  }
-				                  return static_cast<ATerrainChunk*>(nullptr);
+				                  return FChunkTask();
+				                  //return static_cast<ATerrainChunk*>(nullptr);
 			                  });
 		NewMeshTasks.Enqueue(MoveTemp(Task));
 	}
@@ -117,8 +137,9 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 		if (Task.IsCompleted())
 		{
 			FChunkTask Result = Task.GetResult();
-			if (Result.Chunk && !IsChunkDestroyed(Result.Chunk))
+			if (Result.MatchesChunk() && !IsChunkDestroyed(Result.Chunk))
 			{
+				Result.EstimatedCost = EstimateCost(Result.Chunk);
 				if (NeedsPhysicsInteraction(Result.Chunk, PlayerLocation))
 				{
 					GenQueue_Physics.Enqueue(Result);
@@ -145,21 +166,23 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 
 		const float Priority = EvaluatePriority(Chunk);
 		const double Cost = EstimateCost(Chunk);
-		UE::Tasks::TTask<FChunkTask> Task = UE::Tasks::Launch(UE_SOURCE_LOCATION,
-		                                                      [ChunkManager = this->ChunkManager, Chunk, Priority, Cost
-		                                                      ]() -> FChunkTask
-		                                                      {
-			                                                      TRACE_CPUPROFILER_EVENT_SCOPE(
-				                                                      PrepareExistingChunksTask);
-
-			                                                      if (FChunkData* ChunkData = ChunkManager->
-				                                                      GetChunkData(Chunk->ChunkCoordinate))
-			                                                      {
-				                                                      Chunk->PrepareMesh(0, ChunkData);
-				                                                      return {Chunk, Priority, Cost};
-			                                                      }
-			                                                      return {nullptr, 0.f, 0.0};
-		                                                      });
+		FChunkTask ChunkTask(Chunk, Priority, Cost);
+		UE::Tasks::TTask<FChunkTask> Task =
+			UE::Tasks::Launch(UE_SOURCE_LOCATION,
+			                  [ChunkManager = this->ChunkManager, ChunkTask
+			                  ]() -> FChunkTask
+			                  {
+				                  TRACE_CPUPROFILER_EVENT_SCOPE(
+					                  PrepareExistingChunksTask);
+				                  if (!ChunkTask.MatchesChunk())return FChunkTask();
+				                  if (FChunkData* ChunkData = ChunkManager->
+					                  GetChunkData(ChunkTask.ChunkCoord))
+				                  {
+					                  ChunkTask.Chunk->PrepareMesh(0, ChunkData);
+					                  return ChunkTask;
+				                  }
+				                  return FChunkTask();
+			                  });
 		UpdateMeshTaskMap.Add(Chunk, MoveTemp(Task));
 	}
 #endif
@@ -169,7 +192,7 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 	while (GenQueue_Physics.Dequeue(PhysicsTask))
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(GenQueue_Physics);
-		if (PhysicsTask.Chunk && !IsChunkDestroyed(PhysicsTask.Chunk))
+		if (PhysicsTask.MatchesChunk() && !IsChunkDestroyed(PhysicsTask.Chunk))
 		{
 			//TODO: 
 			//중복 체크 넣어야 함
@@ -210,7 +233,7 @@ void UChunkScheduler::ProcessGenQueue_Render()
 		FChunkTask Task;
 		while (GenQueue_Render.Dequeue(Task))
 		{
-			if (!Task.Chunk || IsChunkDestroyed(Task.Chunk))continue;
+			if (!Task.MatchesChunk() || IsChunkDestroyed(Task.Chunk))continue;
 			if (EstimateCost(Task.Chunk) == 0)
 			{
 				Task.Chunk->ClearMesh();
@@ -247,10 +270,10 @@ void UChunkScheduler::ProcessGenQueue_Render()
 		TRACE_CPUPROFILER_EVENT_SCOPE(Scheduler_RenderFrustum)
 		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_RenderFrustum))
 		{
-			RemainingFrustumChunks.Add(Task);
+			if (Task.MatchesChunk()) RemainingFrustumChunks.Add(Task);
 			continue;
 		}
-		if (Task.Chunk && !IsChunkDestroyed(Task.Chunk))
+		if (Task.MatchesChunk() && !IsChunkDestroyed(Task.Chunk))
 		{
 			if (UE::Tasks::TTask<FChunkTask>* Pending = UpdateMeshTaskMap.Find(Task.Chunk))
 			{
@@ -259,7 +282,7 @@ void UChunkScheduler::ProcessGenQueue_Render()
 					Pending->Wait();
 				}
 			}
-			Task.Chunk->UploadMesh(/*true*/);
+			if (Task.MatchesChunk())Task.Chunk->UploadMesh(/*true*/);
 		}
 	}
 	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_RenderFrustum);
@@ -270,7 +293,7 @@ void UChunkScheduler::ProcessGenQueue_Render()
 		TRACE_CPUPROFILER_EVENT_SCOPE(Scheduler_RenderNonFrustum)
 		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_RenderNonFrustum))
 		{
-			RemainingNonFrustumChunks.Add(Task);
+			if (Task.MatchesChunk()) RemainingNonFrustumChunks.Add(Task);
 			continue;
 		}
 		if (Task.Chunk && !IsChunkDestroyed(Task.Chunk))
@@ -282,18 +305,18 @@ void UChunkScheduler::ProcessGenQueue_Render()
 					Pending->Wait();
 				}
 			}
-			Task.Chunk->UploadMesh();
+			if (Task.MatchesChunk())Task.Chunk->UploadMesh();
 		}
 	}
 	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_RenderNonFrustum);
 
 	for (const FChunkTask& Task : RemainingFrustumChunks)
 	{
-		GenQueue_Render.Enqueue(Task);
+		if (Task.MatchesChunk())GenQueue_Render.Enqueue(Task);
 	}
 	for (const FChunkTask& Task : RemainingNonFrustumChunks)
 	{
-		GenQueue_Render.Enqueue(Task);
+		if (Task.MatchesChunk())GenQueue_Render.Enqueue(Task);
 	}
 	PROFILE_END("ProcessGenQueue_Render")
 }
@@ -309,7 +332,7 @@ void UChunkScheduler::ProcessGenQueue_Background()
 		FChunkTask Task;
 		while (GenQueue_Background.Dequeue(Task))
 		{
-			AllTasks.Add(Task);
+			if (Task.MatchesChunk())AllTasks.Add(Task);
 		}
 	}
 	AllTasks.Sort([](const FChunkTask& A, const FChunkTask& B)
@@ -317,10 +340,12 @@ void UChunkScheduler::ProcessGenQueue_Background()
 		return A.EstimatedCost < B.EstimatedCost;
 	});
 
+	TerrainManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_BackgroundLow);
 	TArray<FChunkTask> RemainingTasks;
 	for (FChunkTask& Task : AllTasks)
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(Scheduler_BackgroundLow);
+		if (!Task.MatchesChunk())continue;
 		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_BackgroundLow))
 		{
 			RemainingTasks.Add(MoveTemp(Task));
@@ -347,6 +372,7 @@ void UChunkScheduler::ProcessGenQueue_Background()
 	for (FChunkTask& Task : RemainingTasks)
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(Scheduler_BackgroundHigh);
+		if (!Task.MatchesChunk())continue;
 		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_BackgroundHigh))
 		{
 			DeferredTasks.Add(MoveTemp(Task));
@@ -363,7 +389,7 @@ void UChunkScheduler::ProcessGenQueue_Background()
 
 	for (FChunkTask& Task : DeferredTasks)
 	{
-		GenQueue_Background.Enqueue(MoveTemp(Task));
+		if (Task.MatchesChunk())GenQueue_Background.Enqueue(MoveTemp(Task));
 	}
 	PROFILE_END("ProcessGenQueue_Background")
 }

@@ -242,13 +242,17 @@ private:
 	// void UpdateChunksBlockingGPURunnable(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator);
 
 	/** 청크 생성 헬퍼 함수*/
-	TArray<FIntVector> GetRequiredChunks(const FVector& ReferenceLocation, bool SortByDistance = false) const;
-	void LoadAndUnloadChunks(const TArray<FIntVector>& ChunksToLoad, const UNoiseGenerator* Generator,
+	TSet<FIntVector> GetRequiredChunks(const FVector& ReferenceLocation, bool SortByDistance = false) const;
+	void LoadAndUnloadChunks(const TSet<FIntVector>& ChunksToLoad, const UNoiseGenerator* Generator,
 		TArray<ATerrainChunk*>& ChunksToGenerateMesh, TArray<ATerrainChunk*>& ChunksToUpdateMesh);
 	void LaunchChunkDataTasks(const TArray<TPair<const FIntVector, ATerrainChunk*>>& ChunksToFill,const UNoiseGenerator* Generator);
 	void ProcessPendingChunkFillTasks(TArray<ATerrainChunk*>& ChunksToGenerateMesh);
 	void FinalizeGeneratedChunks(const TArray<FChunkFillResult>& GenerationResults, TArray<ATerrainChunk*>& OutChunksToGenerateMesh);
-	
+
+	void FillChunkData_SingleThreaded(
+		const TArray<TPair<const FIntVector, ATerrainChunk*>>& ChunksToFill,
+		const UNoiseGenerator* Generator,
+		TArray<ATerrainChunk*>& OutChunksToGenerateMesh);
 	TArray<UE::Tasks::TTask<FChunkFillResult>> PendingChunkFillTasks;
 
 

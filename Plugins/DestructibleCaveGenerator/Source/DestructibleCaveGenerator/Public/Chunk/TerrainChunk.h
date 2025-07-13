@@ -14,8 +14,12 @@ struct FMarchingCubes;
 UENUM(BlueprintType)
 enum class ETerrainChunkState : uint8
 {
+	//언로드됨. Fill 등 태스크 없는 놈들 언로드해야 하는데 어케하지
+	Unloaded UMETA(DisplayName = "Unloaded"),
 	//풀에서 가져온 직후
 	Idle UMETA(DisplayName = "Idle"),
+	//채우기 전
+	NeedsFill UMETA(DisplayName = "NeedsFill"),
 	//노이즈 넣는중, 다른 작업 하면 절대 안됨
 	Filling UMETA(DisplayName = "Filling"),
 	//변경된 상태. 해당 상태일 때 LoadAndUnload에서 수집하여 NeedsPrepare로 상태 변경하여 넘겨줌

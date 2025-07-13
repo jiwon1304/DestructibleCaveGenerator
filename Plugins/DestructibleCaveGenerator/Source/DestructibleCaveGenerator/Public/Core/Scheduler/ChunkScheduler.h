@@ -20,19 +20,21 @@ struct FChunkTask
 	ATerrainChunk* Chunk = nullptr;
 
 	UPROPERTY()
+	FIntVector ChunkCoord;
+	UPROPERTY()
 	float Priority = 0.f;
 
 	UPROPERTY()
 	double EstimatedCost = 0.0;
 
 	FChunkTask() = default;
-	FChunkTask(ATerrainChunk* InChunk, float InPriority, double InCost)
-		: Chunk(InChunk), Priority(InPriority), EstimatedCost(InCost) {}
+	FChunkTask(ATerrainChunk* InChunk, float InPriority, double InCost);
 
 	bool operator==(const FChunkTask& Other) const
 	{
-		return Chunk == Other.Chunk;
+		return ChunkCoord == Other.ChunkCoord;
 	}
+	bool MatchesChunk() const;
 };
 UENUM(BlueprintType)
 enum class EChunkUpdateReason : uint8
@@ -84,7 +86,7 @@ private:
 	//FMatrix ViewProjectionMatrix;
 	FConvexVolume ViewFrustum;
 	FIntVector CachedCameraChunkCoord;
-	TQueue<UE::Tasks::TTask<ATerrainChunk*>> NewMeshTasks;
+	TQueue<UE::Tasks::TTask<FChunkTask>> NewMeshTasks;
 	TMap<ATerrainChunk*, UE::Tasks::TTask<FChunkTask>> UpdateMeshTaskMap;
 	bool IsChunkDestroyed(ATerrainChunk* Chunk) const;
 	/*
