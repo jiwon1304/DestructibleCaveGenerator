@@ -117,8 +117,7 @@ private:
 	FCaveMarchingCubes* MarchingCubesGenerator;
 
 	// LOD별 메시 데이터 캐시
-	UPROPERTY(VisibleAnywhere)
-	TMap<int32, FMultiMeshData> LODMeshCache;
+	TMap<int32, FVoxelMultiMeshData> LODMeshCache;
 
 	// Lazy 정점 제거 타이머
 	FTimerHandle VertexCleanupTimer;
@@ -129,6 +128,6 @@ public:
 	FCriticalSection MeshDataLock;
 public:
 	// ATerrainChunk.h
-	const FMultiMeshData* GetLODMeshData(int32 LODLevel) const;
-	const FMultiMeshData* GetCurrentLODMeshData();
+	const FVoxelMultiMeshData* GetLODMeshData(int32 LODLevel) const;
+	const FVoxelMultiMeshData* GetCurrentLODMeshData();
 };

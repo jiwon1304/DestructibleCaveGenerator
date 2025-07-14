@@ -121,6 +121,15 @@ public:
 
 	UPROPERTY(EditAnywhere)
 	bool bDrawDebugPoint = false;
+
+	UPROPERTY(EditAnywhere)
+	bool bDrawDebugGradient = false;
+
+	UPROPERTY(EditAnywhere)
+	int PointSamplingStride = 4;
+
+	UPROPERTY(EditAnywhere)
+	int GradientSamplingStride = 4;
 	
 	UPROPERTY(EditAnywhere)
 	bool bDrawBounds = false;
@@ -174,6 +183,8 @@ private:
 	
 	/** 디버그 드로잉 */
 	void DrawDebugBounds();
+	void DrawDebugPoints();
+	void DrawDebugGradients();
 public:
 	//UPROPERTY(EditDefaultsOnly)
 	UPROPERTY(EditAnywhere)

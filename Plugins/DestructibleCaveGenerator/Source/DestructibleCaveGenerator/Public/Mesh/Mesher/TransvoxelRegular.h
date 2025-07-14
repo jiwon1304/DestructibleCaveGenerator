@@ -39,7 +39,7 @@ protected:
 	// 	FVector3i i[8];    // indices of corners of cell
 	// 	double f[8];      // field values at corners
 	// };
-	using FRegularCell = FGridCell;
+	using FRegularCell = FVoxelCell;
 	
 	void initialize_cell(FRegularCell& Cell, const FVoxelVector3i& Idx);
 	void shift_cell_x(FRegularCell& Cell, int XIdx) override;
@@ -48,7 +48,4 @@ protected:
 	void generate_basic() override;
 	void initialize_cell_values(FRegularCell& Cell, bool Shift) override;
 	void SetDimensions() override;
-
-protected:
-	int Step = 1;
 };

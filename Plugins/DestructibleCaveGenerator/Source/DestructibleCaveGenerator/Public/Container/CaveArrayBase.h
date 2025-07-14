@@ -17,9 +17,9 @@ public:
 	// Set 함수: (X, Y, Z)에 Value 저장
 	FORCEINLINE void Set(const int16 X, const int16 Y, const int16 Z, ElementType Value)
 	{
-		ensure(X >= 0 && X < PaddedSize);
-		ensure(Y >= 0 && Y < PaddedSize);
-		ensure(Z >= 0 && Z < PaddedSize);
+		ensure(X >= -Margin && X < Size + Margin);
+		ensure(Y >= -Margin && Y < Size + Margin);
+		ensure(Z >= -Margin && Z < Size + Margin);
 		const Derived* Self = static_cast<const Derived*>(this);
 		uint32 Index = (Margin == 0)
 			? Self->EncodeFunc(static_cast<uint_fast16_t>(X), static_cast<uint_fast16_t>(Y), static_cast<uint_fast16_t>(Z))
@@ -30,9 +30,9 @@ public:
 	// Get 함수: (X, Y, Z)의 값을 반환
 	FORCEINLINE ElementType Get(const int16 X, const int16 Y, const int16 Z) const
 	{
-		ensure(X >= 0 && X < PaddedSize);
-		ensure(Y >= 0 && Y < PaddedSize);
-		ensure(Z >= 0 && Z < PaddedSize);
+		ensure(X >= -Margin && X < Size + Margin);
+		ensure(Y >= -Margin && Y < Size + Margin);
+		ensure(Z >= -Margin && Z < Size + Margin);
 		const Derived* Self = static_cast<const Derived*>(this);
 		uint32 Index = (Margin == 0)
 			? Self->EncodeFunc(static_cast<uint_fast16_t>(X), static_cast<uint_fast16_t>(Y), static_cast<uint_fast16_t>(Z))
@@ -50,6 +50,112 @@ public:
 		return Get(Coord.X, Coord.Y, Coord.Z);
 	}
 
+	// TODO : 많이 호출되는 함수인데 if문이 너무 많음
+	UE::Math::TVector<ElementType> GetGradient(int32 X, int32 Y, int32 Z, const int32 Delta = 1) const
+	{
+		static_assert(std::is_arithmetic_v<ElementType>, "ElementType must be arithmetic for gradient calculation!");
+
+		// dx 계산
+		ElementType dx = 0;
+		if (X - Delta >= -Margin && X + Delta < Size + Margin)
+		{
+			// 중앙 차분
+			dx = (Get(X + Delta, Y, Z) - Get(X - Delta, Y, Z)) * 0.5f;
+		}
+		else if (X + Delta < Size + Margin)
+		{
+			// forward difference
+			dx = Get(X + Delta, Y, Z) - Get(X, Y, Z);
+		}
+		else if (X - Delta >= -Margin)
+		{
+			// backward difference
+			dx = Get(X, Y, Z) - Get(X - Delta, Y, Z);
+		}
+
+		// dy 계산
+		ElementType dy = 0;
+		if (Y - Delta >= -Margin && Y + Delta < Size + Margin)
+		{
+			dy = (Get(X, Y + Delta, Z) - Get(X, Y - Delta, Z)) * 0.5f;
+		}
+		else if (Y + Delta < Size + Margin)
+		{
+			dy = Get(X, Y + Delta, Z) - Get(X, Y, Z);
+		}
+		else if (Y - Delta >= -Margin)
+		{
+			dy = Get(X, Y, Z) - Get(X, Y - Delta, Z);
+		}
+
+		// dz 계산
+		ElementType dz = 0;
+		if (Z - Delta >= -Margin && Z + Delta < Size + Margin)
+		{
+			dz = (Get(X, Y, Z + Delta) - Get(X, Y, Z - Delta)) * 0.5f;
+		}
+		else if (Z + Delta < Size + Margin)
+		{
+			dz = Get(X, Y, Z + Delta) - Get(X, Y, Z);
+		}
+		else if (Z - Delta >= -Margin)
+		{
+			dz = Get(X, Y, Z) - Get(X, Y, Z - Delta);
+		}
+
+		UE::Math::TVector<ElementType> Gradient(dx, dy, dz);
+		if (Gradient.Normalize())
+		{
+			return Gradient;
+		}
+		else
+		{
+			return UE::Math::TVector<ElementType>(0,0,1);
+		}
+	}
+
+	// FIntVector 버전 오버로드
+	UE::Math::TVector<ElementType> GetGradient(const FIntVector& Coord, const int32 Delta = 1) const
+	{
+		return GetGradient(Coord.X, Coord.Y, Coord.Z, Delta);
+	}
+
+	TCaveArrayBase<UE::Math::TVector<ElementType>, Size, Margin, TCaveArrayBase<UE::Math::TVector<ElementType>, Size, Margin, void>>
+	GetGradientArray()
+	{
+		static_assert(std::is_arithmetic_v<ElementType>, "ElementType must be arithmetic for gradient calculation!");
+
+		constexpr int32 PaddedSize = Size + 2 * Margin;
+		using GradArrayType = TCaveArrayBase<UE::Math::TVector<ElementType>, Size, Margin, TCaveArrayBase<UE::Math::TVector<ElementType>, Size, Margin, void>>;
+		GradArrayType GradArray;
+
+		for (int32 z = 0; z < PaddedSize; ++z)
+		{
+			for (int32 y = 0; y < PaddedSize; ++y)
+			{
+				for (int32 x = 0; x < PaddedSize; ++x)
+				{
+					// 경계(0, PaddedSize-1)에서는 gradient = 0
+					if (x == 0 || x == PaddedSize - 1 ||
+						y == 0 || y == PaddedSize - 1 ||
+						z == 0 || z == PaddedSize - 1)
+					{
+						GradArray.Set(x, y, z, FVector::ZeroVector);
+					}
+					else
+					{
+						// 중앙차분 central difference
+						float dx = 0.5f * (Get(x + 1, y, z) - Get(x - 1, y, z));
+						float dy = 0.5f * (Get(x, y + 1, z) - Get(x, y - 1, z));
+						float dz = 0.5f * (Get(x, y, z + 1) - Get(x, y, z - 1));
+						GradArray.Set(x, y, z, FVector(dx, dy, dz));
+					}
+				}
+			}
+		}
+		return GradArray;
+	}
+	
 	FORCEINLINE const TArray<ElementType>& GetData() const { return Data; }
 	FORCEINLINE TArray<ElementType>& GetData() { return Data; }
 

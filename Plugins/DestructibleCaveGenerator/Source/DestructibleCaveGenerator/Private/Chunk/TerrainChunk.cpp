@@ -1,9 +1,11 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
+UE_DISABLE_OPTIMIZATION
 
 #include "Chunk/TerrainChunk.h"
 
 #include "MaterialDomain.h"
+#include "Chaos/Deformable/MuscleActivationConstraints.h"
 #include "Chunk/ChunkData.h"
 #include "Core/ChunkManager.h"
 #include "Core/TerrainManager.h"
@@ -73,7 +75,7 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
 	}*/
 
 	// 마칭 큐브를 사용해서 메시를 생성
-	FMultiMeshData MeshData;
+	FVoxelMultiMeshData MeshData;
 	//여기 매개변수로 this 넘겨서 PrepareTaskGeneration 추적하게 하면 중도 중단 가능
 	MarchingCubesGenerator->GenerateMesh(ChunkData, LODLevel, MeshData);
 	if (/*LODMeshCache.IsEmpty()||*/ChunkState == ETerrainChunkState::Preparing&&PrepareTaskGeneration==MyGeneration&&MyCoord==ChunkCoordinate)
@@ -92,7 +94,7 @@ void ATerrainChunk::UploadMesh(bool bEnableWireframe)
 	if (ChunkState != ETerrainChunkState::NeedsUpload) return;
 	SetChunkState(ETerrainChunkState::Uploading);
 	
-	const FMultiMeshData* MultiMeshDataPtr = GetCurrentLODMeshData();
+	const FVoxelMultiMeshData* MultiMeshDataPtr = GetCurrentLODMeshData();
 	if (!MultiMeshDataPtr)
 	{
 		return;
@@ -100,34 +102,58 @@ void ATerrainChunk::UploadMesh(bool bEnableWireframe)
 	FScopeLock Lock(&MeshDataLock);
 
 	//ProceduralMesh->ClearAllMeshSections();
-	int SubMesh = 0;
+	// TODO : transition Border 메시도 업로드 
+	int32 SectionIndex = 0;
 	for (const auto& Pair : MultiMeshDataPtr->MaterialMeshMap)
 	{
 		uint8 MaterialType = Pair.Key;
-		const FMeshData& MeshData = Pair.Value;
-
-
-		int32 SectionIndex = SubMesh++;
-		if (MeshData.Vertices.IsEmpty() || MeshData.Triangles.IsEmpty())
-		{
-			ProceduralMesh->ClearMeshSection(SectionIndex);
-			continue;
-		}
-		ProceduralMesh->CreateMeshSection_LinearColor(
-			SectionIndex,
-			MeshData.Vertices,
-			MeshData.Triangles,
-			MeshData.Normals,
-			MeshData.UVs,
-			MeshData.Colors,
-			MeshData.Tangents,
-			true
-		);
-
+		const FVoxelLODData& LODData = Pair.Value.LOD[CurrentLOD];
+		const FMeshData& Interior = LODData.Interior; // TODO : LOD
+		
+		// if (Interior.Vertices.IsEmpty() || Interior.Triangles.IsEmpty())
+		// {
+		// 	ProceduralMesh->ClearMeshSection(SectionIndex);
+		// }
 		if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
 		{
 			if (bEnableWireframe)ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
 			else ProceduralMesh->SetMaterial(SectionIndex, Material);
+		}
+		ProceduralMesh->CreateMeshSection_LinearColor(
+			SectionIndex++,
+			Interior.Vertices,
+			Interior.Triangles,
+			Interior.Normals,
+			Interior.UVs,
+			Interior.Colors,
+			Interior.Tangents,
+			true
+		);
+
+
+		// TODO : 변경
+		// if (CurrentLOD == 0)
+		{
+			constexpr int32 NumFaces = 6;
+			for (int32 i = 0; i < NumFaces; ++i)
+			{
+				const FMeshData& Face = LODData.BorderRegular.Face[i];
+				if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
+				{
+					if (bEnableWireframe)ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
+					else ProceduralMesh->SetMaterial(SectionIndex, Material);
+				}
+				ProceduralMesh->CreateMeshSection_LinearColor(
+					SectionIndex++,
+					Face.Vertices,
+					Face.Triangles,
+					Face.Normals,
+					Face.UVs,
+					Face.Colors,
+					Face.Tangents,
+					true
+				);
+			}
 		}
 	}
 	SetChunkState(ETerrainChunkState::Complete);
@@ -172,14 +198,21 @@ UMaterialInterface* ATerrainChunk::GetMaterial(uint8 MaterialType) const
 
 int32 ATerrainChunk::GetVerticesNum(int32 LODLevel) const
 {
-	const FMultiMeshData* MeshDataPtr = LODMeshCache.Find(LODLevel);
+	const FVoxelMultiMeshData* MeshDataPtr = LODMeshCache.Find(LODLevel);
 	if (!MeshDataPtr||MeshDataPtr->MaterialMeshMap.IsEmpty())
 		return 0;
 
 	int32 VerticesNum = 0;
-	for (const TPair<unsigned char,FMeshData>& i : MeshDataPtr->MaterialMeshMap)
+	for (const TPair<unsigned char, FVoxelLODResources>& i : MeshDataPtr->MaterialMeshMap)
 	{
-		VerticesNum += i.Value.Vertices.Num();
+		const FVoxelLODData& LODData = i.Value.LOD[LODLevel];
+		VerticesNum += LODData.Interior.Vertices.Num();
+		VerticesNum += LODData.BorderRegular.Face[0].Vertices.Num();
+		VerticesNum += LODData.BorderRegular.Face[1].Vertices.Num();
+		VerticesNum += LODData.BorderRegular.Face[2].Vertices.Num();
+		VerticesNum += LODData.BorderRegular.Face[3].Vertices.Num();
+		VerticesNum += LODData.BorderRegular.Face[4].Vertices.Num();
+		VerticesNum += LODData.BorderRegular.Face[5].Vertices.Num();
 	}
 	return VerticesNum;
 	
@@ -191,12 +224,12 @@ int32 ATerrainChunk::GetVerticesNum(int32 LODLevel) const
 	return VerticesNum;*/
 }
 
-const FMultiMeshData* ATerrainChunk::GetLODMeshData(int32 LODLevel) const
+const FVoxelMultiMeshData* ATerrainChunk::GetLODMeshData(int32 LODLevel) const
 {
 	return LODMeshCache.Find(LODLevel);
 }
 
-const FMultiMeshData* ATerrainChunk::GetCurrentLODMeshData()
+const FVoxelMultiMeshData* ATerrainChunk::GetCurrentLODMeshData()
 {
 	return GetLODMeshData(CurrentLOD);
 }

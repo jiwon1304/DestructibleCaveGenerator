@@ -120,6 +120,14 @@ void ATerrainManager::Tick(float DeltaTime)
 	{
 		DrawDebugBounds();
 	}
+	if (bDrawDebugPoint)
+	{
+		DrawDebugPoints();
+	}
+	if (bDrawDebugGradient)
+	{
+		DrawDebugGradients();
+	}
 }
 
 void ATerrainManager::UpdateLOD()
@@ -173,9 +181,26 @@ void ATerrainManager::DrawDebugBounds()
 {
 	if (ChunkManager)
 	{
-		ChunkManager->DrawDebugBounds(GetWorld(), FColor::Green, 10.f, 2.f);
+		ChunkManager->DrawDebugBounds(GetWorld(), FColor::Green);
 	}
 }
+
+void ATerrainManager::DrawDebugPoints()
+{
+	if (ChunkManager)
+	{
+		ChunkManager->DrawDebugPoints(GetWorld(), PointSamplingStride);
+	}
+}
+
+void ATerrainManager::DrawDebugGradients()
+{
+	if (ChunkManager)
+	{
+		ChunkManager->DrawDebugGradients(GetWorld(), GradientSamplingStride);
+	}
+}
+
 UMaterialInterface* ATerrainManager::GetMaterial(uint8 Type) const
 {
 	return MaterialList.IsValidIndex(Type) ? MaterialList[Type] : UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface);

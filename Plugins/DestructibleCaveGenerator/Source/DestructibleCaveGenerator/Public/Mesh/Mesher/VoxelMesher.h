@@ -11,6 +11,7 @@
 #include "Spatial/BlockedDenseGrid3.h"
 #include "Util/IndexUtil.h"
 
+#define VOXEL_USE_GRADIENT_AS_NORMAL
 /**
  * UE의 FMarchingCubes를 그대로 가져와서 voxel에 맞게 재구성
  * normal을 계산하기 위해서 padding을 추가 가능
@@ -26,12 +27,17 @@ public:
 	using FVoxelBlockedDenseGrid3i = UE::Geometry::FBlockedDenseGrid3i;
 	using FVoxelBlockedDenseGrid3f = UE::Geometry::FBlockedDenseGrid3f;
 	using FVoxelVector = UE::Math::TVector<Real>;
+	using FVoxelVector3f = UE::Math::TVector<float>;
 	using FVoxelIndex3i = UE::Geometry::FIndex3i;
 	/**
 	*  this is the function we will evaluate
 	*/
 	TFunction<Real(FVoxelVector3i)> Implicit;
 
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+	// Gradient for normal
+	TFunction<FVoxelVector3f(FVoxelVector3i)> ImplicitGradient = nullptr;
+#endif
 	/**
 	*  mesh surface will be at this isovalue. Normally 0 unless you want
 	*  offset surface or field is not a distance-field.
@@ -50,19 +56,24 @@ public:
 	 *  Length of edges of cubes that are marching.
 	 *  currently, # of cells along axis = (int)(bounds_dimension / CellSize) + 1
 	 */
-	int CubeSize = 1;
+	int Step = 1;
 
 	/**
 	 *  Use multi-threading? Generally a good idea unless problem is very small or
 	 *  you are multi-threading at a higher level (which may be more efficient)
 	 */
-	bool bParallelCompute = true;
+	bool bParallelCompute = false;
 	
 	/** if this function returns true, we should abort calculation */
 	TFunction<bool(void)> CancelF = []() { return false; };
 
 	/** Calculate extra one voxel from each interval end */
-	static constexpr bool bExtraVoxel = (CHUNK_MARGIN != 0);
+	static constexpr bool bExtraVoxel =
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+		false;
+#else
+		(CHUNK_MARGIN != 0);
+#endif
 	/*
 	 * Outputs
 	 */
@@ -75,7 +86,7 @@ public:
 	FVoxelMesher()
 	{
 		Bounds = FVoxelAxisAlignedBox3i(FVoxelVector3i::Zero(), FVoxelVector3i(16,16,16));
-		CubeSize = 1;
+		Step = 1;
 	}
 
 	virtual ~FVoxelMesher()
@@ -84,7 +95,7 @@ public:
 
 	bool Validate()
 	{
-		return CubeSize > 0;
+		return Step > 0;
 	}
 
 	/**
@@ -121,20 +132,27 @@ public:
 
 protected:
 	// we pass Cells around, this makes code cleaner
-	struct FGridCell
+	struct FVoxelCell
 	{
 		// TODO we do not actually need to store i, we just need the min-corner!
 		FVoxelVector3i i[8];    // indices of corners of cell
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+		FVoxelVector3f n[8];
+#endif
 		Real f[8];      // field values at corners
 	};
 
 
 	virtual void SetDimensions()
 	{
-		int NX = (Bounds.Width() / CubeSize);
-		int NY = (Bounds.Height() / CubeSize);
-		int NZ = (Bounds.Depth() / CubeSize);
+		int NX = (Bounds.Width() / Step);
+		int NY = (Bounds.Height() / Step);
+		int NZ = (Bounds.Depth() / Step);
 
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+		CellMaxDimensions = FVoxelVector3i(NX-1, NY-1, NZ-1);
+		CellMinDimensions = FVoxelVector3i::Zero();
+#else
 		if (bExtraVoxel)
 		{
 			CellMaxDimensions = FVoxelVector3i(NX, NY, NZ);
@@ -145,19 +163,20 @@ protected:
 			CellMaxDimensions = FVoxelVector3i(NX-1, NY-1, NZ-1);
 			CellMinDimensions = FVoxelVector3i::Zero();
 		}
+#endif
 	}
 
 	virtual void corner_pos(const FVoxelVector3i& IJK, FVoxelVector3i& Pos)
 	{
-		Pos.X = Bounds.Min.X + CubeSize * IJK.X;
-		Pos.Y = Bounds.Min.Y + CubeSize * IJK.Y;
-		Pos.Z = Bounds.Min.Z + CubeSize * IJK.Z;
+		Pos.X = Bounds.Min.X + Step * IJK.X;
+		Pos.Y = Bounds.Min.Y + Step * IJK.Y;
+		Pos.Z = Bounds.Min.Z + Step * IJK.Z;
 	}
 	virtual FVoxelVector3i corner_pos(const FVoxelVector3i& IJK)
 	{
-		return FVoxelVector3i(Bounds.Min.X + CubeSize * IJK.X,
-			Bounds.Min.Y + CubeSize * IJK.Y,
-			Bounds.Min.Z + CubeSize * IJK.Z);
+		return FVoxelVector3i(Bounds.Min.X + Step * IJK.X,
+			Bounds.Min.Y + Step * IJK.Y,
+			Bounds.Min.Z + Step * IJK.Z);
 	}
 
 
@@ -217,6 +236,21 @@ protected:
 		return (Found != nullptr) ? *Found : IndexConstants::InvalidID;
 	}
 
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+	int  AppendOrFindVertexID(int64 hash, FVoxelVector Pos, FVoxelVector3f Normal)
+	{
+		int32 SectionIndex = (int32)(hash % (NumEdgeVertexSections - 1));
+		FScopeLock Lock(&EdgeVertexSectionLocks[SectionIndex]);
+		int* FoundVID = EdgeVertexSections[SectionIndex].Find(hash);
+		if (FoundVID != nullptr)
+		{
+			return *FoundVID;
+		}
+		int NewVID = append_vertex(Pos, Normal, hash);
+		EdgeVertexSections[SectionIndex].Add(hash, NewVID);
+		return NewVID;
+	}
+#else
 	int  AppendOrFindVertexID(int64 hash, FVoxelVector Pos)
 	{
 		int32 SectionIndex = (int32)(hash % (NumEdgeVertexSections - 1));
@@ -230,20 +264,30 @@ protected:
 		EdgeVertexSections[SectionIndex].Add(hash, NewVID);
 		return NewVID;
 	}
+#endif
 
-
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+	virtual int edge_vertex_id(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2,
+		FVoxelVector3f N1, FVoxelVector3f N2);
+#else
 	virtual int edge_vertex_id(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2);
-	//
-	// explicitly compute corner values as necessary
-	//
-	//
+#endif
 
 	virtual double corner_value(const FVoxelVector3i& Idx) 
 	{
 		FVoxelVector3i V = corner_pos(Idx);
 		return Implicit(V);
 	}
-	virtual void initialize_cell_values(FGridCell& Cell, bool Shift)
+
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+	virtual FVoxelVector3f corner_normal(const FVoxelVector3i& Idx)
+	{
+		FVoxelVector3i V = corner_pos(Idx);
+		return ImplicitGradient(V);
+	}
+#endif
+	
+	virtual void initialize_cell_values(FVoxelCell& Cell, bool Shift)
 	{
 		if (Shift)
 		{
@@ -251,22 +295,30 @@ protected:
 			Cell.f[2] = corner_value(Cell.i[2]);
 			Cell.f[5] = corner_value(Cell.i[5]);
 			Cell.f[6] = corner_value(Cell.i[6]);
+
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+			Cell.n[1] = corner_normal(Cell.i[1]);
+			Cell.n[2] = corner_normal(Cell.i[2]);
+			Cell.n[5] = corner_normal(Cell.i[5]);
+			Cell.n[6] = corner_normal(Cell.i[6]);
+#endif
 		}
 		else
 		{
 			for (int i = 0; i < 8; ++i)
 			{
 				Cell.f[i] = corner_value(Cell.i[i]);
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+				Cell.n[i] = corner_normal(Cell.i[i]);
+#endif
 			}
 		}
 	}
 
-
-
 	/**
 	*  compute 3D corner-positions and field values for cell at index
 	*/
-	void initialize_cell(FGridCell& Cell, const FVoxelVector3i& Idx)
+	void initialize_cell(FVoxelCell& Cell, const FVoxelVector3i& Idx)
 	{
 		Cell.i[0] = FVoxelVector3i(Idx.X + 0, Idx.Y + 0, Idx.Z + 0);
 		Cell.i[1] = FVoxelVector3i(Idx.X + 1, Idx.Y + 0, Idx.Z + 0);
@@ -284,7 +336,7 @@ protected:
 	// assume we just want to slide cell at XIdx-1 to cell at XIdx, while keeping
 	// yi and ZIdx constant. Then only x-coords change, and we have already 
 	// computed half the values
-	virtual void shift_cell_x(FGridCell& Cell, int XIdx)
+	virtual void shift_cell_x(FVoxelCell& Cell, int XIdx)
 	{
 		Cell.f[0] = Cell.f[1];
 		Cell.f[3] = Cell.f[2];
@@ -293,6 +345,13 @@ protected:
 
 		Cell.i[0].X = XIdx; Cell.i[1].X = XIdx+1; Cell.i[2].X = XIdx+1; Cell.i[3].X = XIdx;
 		Cell.i[4].X = XIdx; Cell.i[5].X = XIdx+1; Cell.i[6].X = XIdx+1; Cell.i[7].X = XIdx;
+
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+		Cell.n[0] = Cell.n[1];
+		Cell.n[3] = Cell.n[2];
+		Cell.n[4] = Cell.n[5];
+		Cell.n[7] = Cell.n[6];
+#endif
 		
 		initialize_cell_values(Cell, true);
 	}
@@ -321,7 +380,7 @@ protected:
 		ParallelFor(CellMaxDimensions.Z - CellMinDimensions.Z + 1, [this](int32 ZIdx)
 		{
 			ZIdx += CellMinDimensions.Z;
-			FGridCell Cell;
+			FVoxelCell Cell;
 			int vertTArray[12];
 			for (int yi = CellMinDimensions.Y; yi <= CellMaxDimensions.Y; ++yi)
 			{
@@ -350,7 +409,7 @@ protected:
 	*/
 	virtual void generate_basic()
 	{
-		FGridCell Cell;
+		FVoxelCell Cell;
 		int vertTArray[12];
 
 		// when bExtraVoxel is true, sampling zIdx = 0 will get voxel at z = -1
@@ -380,7 +439,7 @@ protected:
 	/**
 	*  find edge crossings and generate triangles for this cell
 	*/
-	virtual bool polygonize_cell(FGridCell& Cell, int VertIndexArray[])
+	virtual bool polygonize_cell(FVoxelCell& Cell, int VertIndexArray[])
 	{
 		// construct bits of index into edge table, where bit for each
 		// corner is 1 if that value is < isovalue.
@@ -412,7 +471,11 @@ protected:
 			if ((EdgeTable[cubeindex] & Shift) != 0)
 			{
 				int a = EdgeIndices[i][0], b = EdgeIndices[i][1];
-				VertIndexArray[i] = edge_vertex_id(Cell.i[a], Cell.i[b], Cell.f[a], Cell.f[b]);
+				VertIndexArray[i] = edge_vertex_id(Cell.i[a], Cell.i[b], Cell.f[a], Cell.f[b],
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+					Cell.n[a], Cell.n[b]
+#endif
+					);
 			}
 			Shift <<= 1;
 		}
@@ -449,6 +512,9 @@ protected:
 	{
 		int32 Index;
 		FVector3d Position;
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+		FVector3f Normal;
+#endif
 	};
 	std::atomic<int32> VertexCounter;
 
@@ -463,7 +529,26 @@ protected:
 	/**
 	*  add vertex to mesh, with locking if we are computing in parallel
 	*/
-	int append_vertex(FVoxelVector V, int64 CellHash)
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+	int append_vertex(FVoxelVector V, FVoxelVector3f N, int64 CellHash)
+	{
+		int SectionIndex = GetVertexSectionIndex(CellHash);
+		int32 NewIndex = VertexCounter++;
+
+		if (parallel_mesh_access)
+		{
+			FScopeLock Lock(&VertexSectionLocks[SectionIndex]);
+			VertexSectionLists[SectionIndex].Add(FIndexedVertex{ NewIndex, V, N});
+		}
+		else
+		{
+			VertexSectionLists[SectionIndex].Add(FIndexedVertex{ NewIndex, V, N});
+		}
+
+		return NewIndex;
+	}
+#else
+	int append_vertex(FVoxelVector V, FVoxelVector3f N, int64 CellHash)
 	{
 		int SectionIndex = GetVertexSectionIndex(CellHash);
 		int32 NewIndex = VertexCounter++;
@@ -480,6 +565,7 @@ protected:
 
 		return NewIndex;
 	}
+#endif
 
 
 	int64 NumTriangleSections = 16; // for small chunk size 
@@ -532,6 +618,42 @@ protected:
 	{
 	    TRACE_CPUPROFILER_EVENT_SCOPE(Geometry_MCMesh_BuildMesh);
 
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+		int32 NumVertices = VertexCounter;
+		TArray<FVector3d> VertexBuffer;
+		TArray<FVector3f> NormalBuffer;
+		VertexBuffer.SetNum(NumVertices);
+		NormalBuffer.SetNum(NumVertices);
+		for (const TArray<FIndexedVertex>& VertexList : VertexSectionLists)
+		{
+			for (FIndexedVertex Vtx : VertexList)
+			{
+				VertexBuffer[Vtx.Index] = Vtx.Position;
+				NormalBuffer[Vtx.Index] = Vtx.Normal;
+			}
+		}
+
+		// 1. Bounds 안에 있는 vertex만 필터링, remap 생성
+		TMap<int32, int32> OldToNewIndex;
+		TArray<FVector3d> FilteredVertices;
+		TArray<FVector3f> FilteredNormals;
+		for (int32 k = 0; k < NumVertices; ++k)
+		{
+			UE::Geometry::FVector3i RoundDown =
+				{ FMath::FloorToInt32(VertexBuffer[k].X),
+				FMath::FloorToInt32(VertexBuffer[k].Y),
+				FMath::FloorToInt32(VertexBuffer[k].Z)
+				};
+			if (Bounds.Contains(static_cast<UE::Geometry::FVector3i>(RoundDown)))
+			{
+				int32 NewIndex = FilteredVertices.Num();
+				FilteredVertices.Add(VertexBuffer[k]);
+				FilteredNormals.Add(NormalBuffer[k]);
+				OldToNewIndex.Add(k, NewIndex);
+			}
+		}
+
+#else
 	    int32 NumVertices = VertexCounter;
 	    TArray<FVector3d> VertexBuffer;
 	    VertexBuffer.SetNum(NumVertices);
@@ -543,7 +665,7 @@ protected:
 	        }
 	    }
 
-	    // 모든 vertex와 삼각형을 이용해 normal 계산
+		// 모든 vertex와 삼각형을 이용해 normal 계산
 	    TArray<FVector3f> VertexNormals;
 	    VertexNormals.SetNumZeroed(NumVertices);
 	    for (const TArray<FVoxelIndex3i>& TriangleList : TriangleSectionLists)
@@ -563,7 +685,7 @@ protected:
 	    for (FVector3f& N : VertexNormals)
 	        N.Normalize();
 
-	    // 1. Bounds 안에 있는 vertex만 필터링, remap 생성
+		// 1. Bounds 안에 있는 vertex만 필터링, remap 생성
 	    TMap<int32, int32> OldToNewIndex;
 	    TArray<FVector3d> FilteredVertices;
 	    TArray<FVector3f> FilteredNormals;
@@ -578,6 +700,8 @@ protected:
 	        }
 	    }
 
+#endif
+		
 	    // 2. Output: vertex, normal, triangle 모두 remapped index로만 추가
 	    constexpr float BlendBias = 0.5f;
 	    constexpr float BlendExponent = 1.0f;

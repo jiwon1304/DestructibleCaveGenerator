@@ -49,6 +49,9 @@ protected:
 	struct FTransitionCell
 	{
 		FVoxelVector3i i[13]; // index
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+		FVoxelVector3f n[13];
+#endif
 		Real f[13]; // float
 
 		FRegularCell ToRegularCell() const
@@ -72,6 +75,16 @@ protected:
 			Cell.f[6] = f[0xB];
 			Cell.f[7] = f[0xC];
 
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+			Cell.f[0] = f[0x0];
+			Cell.f[1] = f[0x2];
+			Cell.f[2] = f[0x6];
+			Cell.f[3] = f[0x8];
+			Cell.f[4] = f[0x9];
+			Cell.f[5] = f[0xA];
+			Cell.f[6] = f[0xB];
+			Cell.f[7] = f[0xC];
+#endif
 			return Cell;
 		}
 
@@ -79,11 +92,14 @@ protected:
 		{
 			std::memset(i, 0, sizeof(i));
 			std::memset(f, 0, sizeof(f));
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+			std::memset(n, 0, sizeof(n));
+#endif
 		}
 	};
 
 public:
-	enum class EWorldZMapping : uint8
+	enum EWorldZMapping : uint8
 	{
 		WorldX_Plus, // world +X == local +Z
 		WorldY_Plus, // world +Y == local +Z
@@ -91,7 +107,7 @@ public:
 		WorldX_Minus, // world -X == local +Z
 		WorldY_Minus, // world -Y == local +Z
 		WorldZ_Minus  // world -Z == local +Z
-	} Direction = EWorldZMapping::WorldZ_Plus;
+	} Direction = EWorldZMapping::WorldX_Plus;
 
 	/** Full-resolution face에서 sampling하는 간격입니다. */
 
@@ -110,13 +126,14 @@ public:
 	
 	
 private:
-	int32 FullResStep = FTransvoxelRegular::Step;
-	int32 HalfResStep = 2 * FullResStep;
+	int32 FullResStep;;
+	int32 HalfResStep;
 
 	void initialize_cell_half_z(FRegularCell& Cell, const FVoxelVector3i& Idx);
 	void shift_cell_x_half_z(FRegularCell& Cell, int XIdx);
+	void initialize_cell_values_half_z(FRegularCell& Cell, bool Shift);
 
-	virtual void initialize_cell_values(FGridCell& Cell, bool Shift) override;
+	virtual void initialize_cell_values(FVoxelCell& Cell, bool Shift) override;
 	virtual double corner_value(const FVoxelVector3i& Idx) override
 	{
 		FVoxelVector3i V = corner_pos(Idx);
@@ -137,42 +154,55 @@ private:
 		{
 		case EWorldZMapping::WorldX_Plus: // world +X == local +Z
 			return FVoxelVector3i(
-				Bounds.Min.Z + CubeSize * IJK.Z,
-				Bounds.Min.Y + CubeSize * IJK.Y,
-				Bounds.Min.X + CubeSize * IJK.X);
+				Bounds.Min.Z + FullResStep * IJK.Z,
+				Bounds.Min.X + FullResStep * IJK.X,
+				Bounds.Min.Y + FullResStep * IJK.Y);
 		case EWorldZMapping::WorldY_Plus: // world +Y == local +Z
 			return FVoxelVector3i(
-				Bounds.Min.X + CubeSize * IJK.X,
-				Bounds.Min.Z + CubeSize * IJK.Z,
-				Bounds.Min.Y + CubeSize * IJK.Y);
+				Bounds.Min.Y + FullResStep * IJK.Y,
+				Bounds.Min.Z + FullResStep * IJK.Z,
+				Bounds.Min.X + FullResStep * IJK.X);
 		case EWorldZMapping::WorldZ_Plus: // world +Z == local +Z
 			return FVoxelVector3i(
-				Bounds.Min.X + CubeSize * IJK.X,
-				Bounds.Min.Y + CubeSize * IJK.Y,
-				Bounds.Min.Z + CubeSize * IJK.Z);
+				Bounds.Min.X + FullResStep * IJK.X,
+				Bounds.Min.Y + FullResStep * IJK.Y,
+				Bounds.Min.Z + FullResStep * IJK.Z);
 		case EWorldZMapping::WorldX_Minus: // world -X == local +Z
 			return FVoxelVector3i(
-				Bounds.Max.Z - CubeSize * IJK.Z,
-				Bounds.Min.Y + CubeSize * IJK.Y,
-				Bounds.Min.X + CubeSize * IJK.X);
+				Bounds.Max.Z - FullResStep * IJK.Z,
+				Bounds.Min.Y + FullResStep * IJK.Y,
+				Bounds.Min.X + FullResStep * IJK.X);
 		case EWorldZMapping::WorldY_Minus: // world -Y == local +Z
 			return FVoxelVector3i(
-				Bounds.Min.X + CubeSize * IJK.X,
-				Bounds.Max.Z - CubeSize * IJK.Z,
-				Bounds.Min.Y + CubeSize * IJK.Y);
+				Bounds.Min.X + FullResStep * IJK.X,
+				Bounds.Max.Z - FullResStep * IJK.Z,
+				Bounds.Min.Y + FullResStep * IJK.Y);
 		case EWorldZMapping::WorldZ_Minus: // world -Z == local +Z
 			return FVoxelVector3i(
-				Bounds.Min.X + CubeSize * IJK.X,
-				Bounds.Min.Y + CubeSize * IJK.Y,
-				Bounds.Max.Z - CubeSize * IJK.Z);
+				Bounds.Min.Y + FullResStep * IJK.Y,
+				Bounds.Min.X + FullResStep * IJK.X,
+				Bounds.Max.Z - FullResStep * IJK.Z);
 		default:
 			return FVoxelVector3i(
-				Bounds.Min.X + CubeSize * IJK.X,
-				Bounds.Min.Y + CubeSize * IJK.Y,
-				Bounds.Min.Z + CubeSize * IJK.Z);
+				Bounds.Min.X + FullResStep * IJK.X,
+				Bounds.Min.Y + FullResStep * IJK.Y,
+				Bounds.Min.Z + FullResStep * IJK.Z);
 		}
 	}
 
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+	virtual int edge_vertex_id(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2,
+		FVoxelVector3f N1, FVoxelVector3f N2) override;
+#else
 	int edge_vertex_id(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2) override;
+#endif
 	
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+	virtual int edge_vertex_id_half_z(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2,
+		FVoxelVector3f N1, FVoxelVector3f N2);
+#else
+	int edge_vertex_id(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2) override;
+#endif
+
+	FVoxelVector3f GetOffset(const FVoxelVector& Coord, const FVoxelVector3f& Normal) const;
 };

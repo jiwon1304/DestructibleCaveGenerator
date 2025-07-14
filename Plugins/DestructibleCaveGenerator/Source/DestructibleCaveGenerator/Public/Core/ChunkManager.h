@@ -168,7 +168,11 @@ public:
 	float VoxelSize = 100.0f;
 
 	// (디버그) 청크의 경계 표시		
-	void DrawDebugBounds(UWorld* World, FColor Color, float Duration /*= 5.f*/, float Thickness /*= 2.f*/);
+	void DrawDebugBounds(UWorld* World, FColor Color);
+
+	void DrawDebugPoints(UWorld* World, int Stride);
+
+	void DrawDebugGradients(UWorld* World, int Stride);
 
 	/////////////////////////////////////////////////////////////////////
 	/* 이하는 내부에서 사용하는 함수 */

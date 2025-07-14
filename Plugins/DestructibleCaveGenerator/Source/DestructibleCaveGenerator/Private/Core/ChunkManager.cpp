@@ -711,7 +711,7 @@ void UChunkManager::FillChunkData_SingleThreaded(
 	}
 }
 
-void UChunkManager::DrawDebugBounds(UWorld* World, FColor Color, float Duration, float Thickness)
+void UChunkManager::DrawDebugBounds(UWorld* World, FColor Color)
 {
 	if (!World) return;
 
@@ -729,12 +729,119 @@ void UChunkManager::DrawDebugBounds(UWorld* World, FColor Color, float Duration,
 				World,
 				Origin + BoxExtent, // 중심 위치
 				BoxExtent, // 반지름
-				Color,
-				false, // 지속적으로 그리지 않음
-				Duration,
-				0,
-				Thickness
+				Color
 			);
+		}
+	}
+}
+
+void UChunkManager::DrawDebugPoints(UWorld* World, int Stride)
+{
+	if (!World) return;
+	
+	float StrideSqrt = FMath::Sqrt(static_cast<float>(Stride));
+	
+	for (const TPair<FIntVector, ATerrainChunk*>& Pair : ActiveChunks.GetData())
+	{
+		const FIntVector& ChunkCoord = Pair.Key;
+
+		if (ATerrainChunk* Chunk = Pair.Value)
+		{
+			const FVector Origin = FVector(ChunkCoord) * CHUNK_SIZE * VoxelSize;
+			FChunkData* Data = ChunkDataMap[ChunkCoord];
+			if (Data == nullptr)
+			{
+				continue;
+			}
+			auto Densities = Data->DensityMap[0];
+
+			for (auto DensityPair : Densities)
+			{
+				FIntVector LocalCoord = DensityPair.Key;
+				if (LocalCoord.X % Stride == 0 && LocalCoord.Y % Stride == 0 && LocalCoord.Z % Stride == 0)
+				{
+					FIntVector Offset = LocalCoord * VoxelSize;
+					float* Valptr = DensityPair.Value;
+					float Val = *Valptr;
+
+					// Heatmap color: -1=Blue, 0=Green, 1=Red
+					FLinearColor Col;
+					if (Val <= 0)
+					{
+						// -1 (Blue) ~ 0 (Green)
+						Col = FLinearColor::LerpUsingHSV(FLinearColor::Blue, FLinearColor::Green,
+							// FMath::Pow(Val + 1.0f / 1.0f,0.5));
+							Val + 1.0f / 1.0f);
+						// Col = FLinearColor::Red;
+					}
+					else
+					{
+						// 0 (Green) ~ 1 (Red)
+						Col = FLinearColor::LerpUsingHSV(FLinearColor::Green, FLinearColor::Red,
+							// FMath::Pow(Val / 1.0f,0.5));
+							Val / 1.0f);
+						// Col = FLinearColor::Blue;
+					}
+
+					DrawDebugPoint(
+						World,
+						Origin + FVector(Offset),
+						4.f * StrideSqrt,
+						Col.ToFColor(true)
+					);
+					
+				}
+			}
+		}
+	}
+}
+
+void UChunkManager::DrawDebugGradients(UWorld* World, int Stride)
+{
+	if (!World) return;
+	
+	for (const TPair<FIntVector, ATerrainChunk*>& Pair : ActiveChunks.GetData())
+	{
+		const FIntVector& ChunkCoord = Pair.Key;
+
+		if (ATerrainChunk* Chunk = Pair.Value)
+		{
+			const FVector Origin = FVector(ChunkCoord) * CHUNK_SIZE * VoxelSize;
+			FChunkData* Data = ChunkDataMap[ChunkCoord];
+			if (Data == nullptr)
+			{
+				continue;
+			}
+			auto Densities = Data->DensityMap[0];
+
+			for (auto DensityPair : Densities)
+			{
+				FIntVector LocalCoord = DensityPair.Key;
+				if (LocalCoord.X % Stride == 0 && LocalCoord.Y % Stride == 0 && LocalCoord.Z % Stride == 0)
+				{
+					FIntVector Offset = LocalCoord * VoxelSize;
+					FVector Start = Origin + FVector(Offset);
+					float Length = VoxelSize * Stride / 4.f;
+					auto Gradient = Densities.GetGradient(LocalCoord);
+					FVector End = Start + Length * FVector(Gradient);
+
+					// HSV 색상 매핑: 방향(Gradient)의 각도 → 색상(Hue)
+					// 2D라면 atan2(Gradient.Y, Gradient.X), 3D라면 atan2(Gradient.Y, Gradient.X)나, Yaw 사용
+					float Yaw = Gradient.Rotation().Yaw; // -180~180
+					float Hue = FMath::Fmod(Yaw + 360.0f, 360.0f); // 0~360 변환
+
+					FLinearColor HSVColor = FLinearColor::MakeFromHSV8((uint8)(Hue / 360.0f * 255.0f), 255, 255);
+					FColor LineColor = HSVColor.ToFColor(true);
+
+					DrawDebugDirectionalArrow(
+						World,
+						Start,
+						End,
+						5.f * Stride,
+						LineColor
+					);
+				}
+			}
 		}
 	}
 }

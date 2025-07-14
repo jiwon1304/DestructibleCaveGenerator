@@ -38,6 +38,7 @@ void UProfileTimerSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UProfileTimerSubsystem::_BeginProfile(const FString& Label)
 {
+	FScopeLock Lock(&CriticalSection);
 	FProfileTimerData& Timer = Timers.FindOrAdd(Label);
 	Timer.StartTime = FPlatformTime::Seconds();
 }
