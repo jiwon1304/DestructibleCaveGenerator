@@ -4,6 +4,9 @@
 
 #include "MaterialDomain.h"
 #include "MeshPaintVisualize.h"
+#include "NiagaraComponent.h"
+#include "NiagaraDataInterfaceArrayFunctionLibrary.h"
+#include "NiagaraFunctionLibrary.h"
 #include "Chunk/ChunkPool.h"
 #include "Core/ChunkManager.h"
 #include "Core/ModifierManager.h"
@@ -22,7 +25,7 @@ ATerrainManager::ATerrainManager()
 {
 	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
-	
+
 	// 컴포넌트 생성 및 초기화
 	ChunkManager = CreateDefaultSubobject<UChunkManager>(TEXT("ChunkManager"));
 	NoiseGenerator = CreateDefaultSubobject<UNoiseGenerator>(TEXT("NoiseGenerator"));
@@ -30,9 +33,10 @@ ATerrainManager::ATerrainManager()
 	ModifierManager = CreateDefaultSubobject<UModifierManager>(TEXT("ModifierManager"));
 	CavePresetManager = CreateDefaultSubobject<UCavePresetManager>(TEXT("CavePresetManager"));
 
+
 	//Procedural 부착용
 	//RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-	
+
 	/*TerrainMeshComponent = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TerrainMeshComponent"));
 	SetRootComponent(TerrainMeshComponent);
 	// 최적화 옵션 (선택)
@@ -61,7 +65,7 @@ void ATerrainManager::BeginPlay()
 	}
 	// CavePreset 시스템 초기화
 	InitializeCavePresetSystem();
-	
+
 	if (ChunkManager)
 	{
 		ChunkManager->Initialize(this);
@@ -75,17 +79,36 @@ void ATerrainManager::BeginPlay()
 	{
 		NoiseGenerator->Initialize();
 	}
+	/*static ConstructorHelpers::FObjectFinder<UNiagaraSystem> DefaultParticleFinder(
+	TEXT("/All/Plugins/DestructibleCaveGenerator/FX_ParticleTest.FX_ParticleTest"));
+	if (DefaultParticleFinder.Succeeded())
+	{
+		DefaultDestructionParticle = DefaultParticleFinder.Object;
+	}*/
+	/*if (!RootComponent)
+	{
+		RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("RootComponent"));
+		SetRootComponent(RootComponent);
+	}*/
+	InitDestructionFX();
+	/*// MaterialTypeToParticleMap 초기화
+	for (uint8 Type = 0; Type < MaterialList.Num(); ++Type)
+	{
+		MaterialTypeToParticleMap.Add(Type, DefaultDestructionParticle);
+	}*/
 }
+
 void ATerrainManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	Super::EndPlay(EndPlayReason);
 	UE_LOG(LogTemp, Warning, TEXT("ATerrainManager::EndPlay. Reason = %d"), (int32)EndPlayReason);
 }
+
 // Called every frame
 void ATerrainManager::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	
+
 	// 플레이어 위치 업데이트
 	if (APlayerController* PlayerController = GetWorld()->GetFirstPlayerController())
 	{
@@ -98,16 +121,16 @@ void ATerrainManager::Tick(float DeltaTime)
 		//ChunkManager->ChunkScheduler->UpdateCameraInfo(CamLoc, CamForward);
 		ChunkManager->ChunkScheduler->UpdateCameraViewProjection(GetWorld());
 	}
-	
+
 	// CavePresetManager 블렌딩 업데이트
 	if (CavePresetManager)
 	{
 		CavePresetManager->TickBlending(DeltaTime);
 	}
-	
+
 	// 청크 재생성 처리
 	ProcessChunkRegeneration();
-	
+
 	ChunkManager->ProcessChunks();
 
 	ChunkManager->UpdateChunkStreaming(ReferenceLocation, NoiseGenerator);
@@ -128,6 +151,7 @@ void ATerrainManager::Tick(float DeltaTime)
 	{
 		DrawDebugGradients();
 	}
+	//FlushDestructionFX();
 }
 
 void ATerrainManager::UpdateLOD()
@@ -148,11 +172,12 @@ void ATerrainManager::UpdateLOD()
 	// 	// 예시: ChunkManager->UpdateChunksLOD(ReferenceLocation, RenderDistance, LODCalculator);
 	// }
 }
+
 void ATerrainManager::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
 
-	check(ChunkManager);  // 필수 컴포넌트 누락 확인
+	check(ChunkManager); // 필수 컴포넌트 누락 확인
 	check(NoiseGenerator);
 	check(LODCalculator);
 	check(ModifierManager);
@@ -203,7 +228,9 @@ void ATerrainManager::DrawDebugGradients()
 
 UMaterialInterface* ATerrainManager::GetMaterial(uint8 Type) const
 {
-	return MaterialList.IsValidIndex(Type) ? MaterialList[Type] : UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface);
+	return MaterialList.IsValidIndex(Type)
+		       ? MaterialList[Type]
+		       : UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface);
 }
 
 // === CavePreset 시스템 구현 ===
@@ -221,7 +248,8 @@ void ATerrainManager::InitializeCavePresetSystem()
 	{
 		NoiseGenerator->SetCavePresetManager(CavePresetManager);
 		NoiseGenerator->SetMaterials(MaterialList);
-		UE_LOG(LogTemp, Log, TEXT("ATerrainManager::InitializeCavePresetSystem - Connected CavePresetManager to NoiseGenerator"));
+		UE_LOG(LogTemp, Log,
+		       TEXT("ATerrainManager::InitializeCavePresetSystem - Connected CavePresetManager to NoiseGenerator"));
 	}
 	else
 	{
@@ -257,7 +285,7 @@ void ATerrainManager::LoadDefaultPresets()
 	// 클래스에서 프리셋 인스턴스 생성
 	int32 LoadedPresetCount = 0;
 	UCavePreset* FirstLoadedPreset = nullptr;
-	
+
 	for (const auto& PresetPair : DefaultPresetClasses)
 	{
 		if (PresetPair.Value)
@@ -266,8 +294,9 @@ void ATerrainManager::LoadDefaultPresets()
 			if (PresetInstance)
 			{
 				CavePresetManager->AddPreset(PresetPair.Key, PresetInstance);
-				UE_LOG(LogTemp, Log, TEXT("ATerrainManager::LoadDefaultPresets - Loaded preset '%s'"), *PresetPair.Key.ToString());
-				
+				UE_LOG(LogTemp, Log, TEXT("ATerrainManager::LoadDefaultPresets - Loaded preset '%s'"),
+				       *PresetPair.Key.ToString());
+
 				// 첫 번째로 로드된 프리셋을 기억
 				if (!FirstLoadedPreset)
 				{
@@ -277,12 +306,15 @@ void ATerrainManager::LoadDefaultPresets()
 			}
 			else
 			{
-				UE_LOG(LogTemp, Warning, TEXT("ATerrainManager::LoadDefaultPresets - Failed to create preset instance for '%s'"), *PresetPair.Key.ToString());
+				UE_LOG(LogTemp, Warning,
+				       TEXT("ATerrainManager::LoadDefaultPresets - Failed to create preset instance for '%s'"),
+				       *PresetPair.Key.ToString());
 			}
 		}
 		else
 		{
-			UE_LOG(LogTemp, Warning, TEXT("ATerrainManager::LoadDefaultPresets - Invalid preset class for '%s'"), *PresetPair.Key.ToString());
+			UE_LOG(LogTemp, Warning, TEXT("ATerrainManager::LoadDefaultPresets - Invalid preset class for '%s'"),
+			       *PresetPair.Key.ToString());
 		}
 	}
 
@@ -290,7 +322,10 @@ void ATerrainManager::LoadDefaultPresets()
 	if (LoadedPresetCount > 0 && FirstLoadedPreset)
 	{
 		CavePresetManager->SetActiveCavePreset(FirstLoadedPreset, false); // 블렌딩 없이 즉시 설정
-		UE_LOG(LogTemp, Log, TEXT("ATerrainManager::LoadDefaultPresets - Auto-set ActivePreset to first loaded preset. Total loaded: %d"), LoadedPresetCount);
+		UE_LOG(LogTemp, Log,
+		       TEXT(
+			       "ATerrainManager::LoadDefaultPresets - Auto-set ActivePreset to first loaded preset. Total loaded: %d"
+		       ), LoadedPresetCount);
 	}
 	else
 	{
@@ -338,7 +373,7 @@ void ATerrainManager::SetNoiseGenerationMode(ENoiseGenerationMode Mode)
 	{
 		NoiseGenerator->SetGenerationMode(Mode);
 		UE_LOG(LogTemp, Log, TEXT("ATerrainManager::SetNoiseGenerationMode - Set to %d"), (int32)Mode);
-		
+
 		// 모드 변경 시 지형 새로고침
 		RefreshTerrain(true);
 	}
@@ -372,9 +407,10 @@ void ATerrainManager::RefreshTerrain(bool bForceRegeneration)
 				AllChunks.Add(Chunk->ChunkCoordinate);
 			}
 		}
-		
+
 		MarkChunksForRegeneration(AllChunks);
-		UE_LOG(LogTemp, Log, TEXT("ATerrainManager::RefreshTerrain - Marked %d chunks for regeneration"), AllChunks.Num());
+		UE_LOG(LogTemp, Log, TEXT("ATerrainManager::RefreshTerrain - Marked %d chunks for regeneration"),
+		       AllChunks.Num());
 	}
 }
 
@@ -404,7 +440,7 @@ void ATerrainManager::RefreshChunksInRadius(const FVector& Center, float Radius)
 			{
 				FIntVector ChunkCoord = CenterChunk + FIntVector(x, y, z);
 				FVector ChunkCenter = FVector(ChunkCoord) * ChunkSize + FVector(ChunkSize * 0.5f);
-				
+
 				if (FVector::Dist(Center, ChunkCenter) <= Radius)
 				{
 					ChunksToRefresh.Add(ChunkCoord);
@@ -414,7 +450,8 @@ void ATerrainManager::RefreshChunksInRadius(const FVector& Center, float Radius)
 	}
 
 	MarkChunksForRegeneration(ChunksToRefresh);
-	UE_LOG(LogTemp, Log, TEXT("ATerrainManager::RefreshChunksInRadius - Marked %d chunks for regeneration"), ChunksToRefresh.Num());
+	UE_LOG(LogTemp, Log, TEXT("ATerrainManager::RefreshChunksInRadius - Marked %d chunks for regeneration"),
+	       ChunksToRefresh.Num());
 }
 
 void ATerrainManager::RefreshChunksInBounds(const FBox& Bounds)
@@ -451,7 +488,8 @@ void ATerrainManager::RefreshChunksInBounds(const FBox& Bounds)
 	}
 
 	MarkChunksForRegeneration(ChunksToRefresh);
-	UE_LOG(LogTemp, Log, TEXT("ATerrainManager::RefreshChunksInBounds - Marked %d chunks for regeneration"), ChunksToRefresh.Num());
+	UE_LOG(LogTemp, Log, TEXT("ATerrainManager::RefreshChunksInBounds - Marked %d chunks for regeneration"),
+	       ChunksToRefresh.Num());
 }
 
 void ATerrainManager::AddCavePreset(FName PresetName, UCavePreset* Preset)
@@ -471,15 +509,15 @@ UCavePreset* ATerrainManager::CreateCavePresetFromClass(TSubclassOf<UCavePreset>
 
 	UCavePreset* NewPreset = NewObject<UCavePreset>(this, PresetClass);
 	UE_LOG(LogTemp, Warning, TEXT("[Preset] CreateCavePresetFromClass: PresetClass=%s, NewPresetClass=%s"),
-		*PresetClass->GetName(),
-		*NewPreset->GetClass()->GetName());
+	       *PresetClass->GetName(),
+	       *NewPreset->GetClass()->GetName());
 	return NewPreset;
 }
 
 void ATerrainManager::OnCavePresetChanged(UCavePreset* NewPreset)
 {
 	UE_LOG(LogTemp, Log, TEXT("ATerrainManager::OnCavePresetChanged - Preset changed to %s"),
-		   NewPreset ? *NewPreset->GetName() : TEXT("None"));
+	       NewPreset ? *NewPreset->GetName() : TEXT("None"));
 
 	// 프리셋 변경 시 지형 새로고침
 	RefreshTerrain(true);
@@ -492,7 +530,8 @@ void ATerrainManager::MarkChunksForRegeneration(const TArray<FIntVector>& ChunkC
 		ChunksToRegenerate.Add(ChunkCoord);
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("ATerrainManager::MarkChunksForRegeneration - Added %d chunks to regeneration queue"), ChunkCoords.Num());
+	UE_LOG(LogTemp, Log, TEXT("ATerrainManager::MarkChunksForRegeneration - Added %d chunks to regeneration queue"),
+	       ChunkCoords.Num());
 }
 
 void ATerrainManager::ProcessChunkRegeneration()
@@ -510,11 +549,11 @@ void ATerrainManager::ProcessChunkRegeneration()
 	for (auto It = ChunksToRegenerate.CreateIterator(); It && ProcessedCount < MaxChunksPerFrame; ++It)
 	{
 		FIntVector ChunkCoord = *It;
-		
+
 		// 청크 재생성 (실제 ChunkManager 인터페이스에 따라 구현)
 		// ChunkManager->ForceReloadChunk(ChunkCoord, NoiseGenerator);
 		ProcessedChunks.Add(ChunkCoord);
-		
+
 		It.RemoveCurrent();
 		++ProcessedCount;
 	}
@@ -522,6 +561,122 @@ void ATerrainManager::ProcessChunkRegeneration()
 	if (ProcessedChunks.Num() > 0)
 	{
 		OnTerrainRefreshed.Broadcast(ProcessedChunks);
-		UE_LOG(LogTemp, Log, TEXT("ATerrainManager::ProcessChunkRegeneration - Processed %d chunks"), ProcessedChunks.Num());
+		UE_LOG(LogTemp, Log, TEXT("ATerrainManager::ProcessChunkRegeneration - Processed %d chunks"),
+		       ProcessedChunks.Num());
+	}
+}
+
+/*void ATerrainManager::SpawnDestructionParticle(uint8 MaterialType, const FVector& Location/*, const FVector& Velocity#1#)
+{
+	if (!MaterialTypeToParticleMap.Find(MaterialType) || !MaterialTypeToParticleMap[MaterialType])
+		return;
+
+	UNiagaraSystem* NiagaraFX = MaterialTypeToParticleMap[MaterialType];
+	UMaterialInterface* Mat = MaterialList.IsValidIndex(MaterialType) ? MaterialList[MaterialType] : nullptr;
+
+	UNiagaraComponent* NiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+		GetWorld(),
+		NiagaraFX,
+		Location,
+		FRotator::ZeroRotator,
+		FVector(1.f),
+		true,  // AutoDestroy
+		true,  // AutoActivate
+		ENCPoolMethod::None,
+		true   // PreCullCheck
+	);
+
+	if (NiagaraComp && Mat)
+	{
+		NiagaraComp->SetVariableMaterial(FName("User.ChunkMaterial"), Mat);
+		//NiagaraComp->SetVariableVec3(FName("User.Velocity"), Velocity); // 필요 시
+	}
+}*/
+void ATerrainManager::InitDestructionFX()
+{
+	for (uint8 i = 0; i < MaterialList.Num(); ++i)
+	{
+		if (!DefaultDestructionSystem) continue;
+
+
+		/*UNiagaraComponent* NiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAttached(
+			DefaultDestructionSystem,
+			GetRootComponent(),
+			NAME_None,
+			FVector::ZeroVector,
+			FRotator::ZeroRotator,
+			EAttachLocation::KeepRelativeOffset,
+			false);*/
+		UNiagaraComponent* NiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+			GetWorld(),
+			DefaultDestructionSystem,
+			GetActorLocation(),
+			GetActorRotation()
+		);
+
+		if (NiagaraComp)
+		{
+			NiagaraComp->SetAutoActivate(false);
+			NiagaraComp->SetVariableMaterial(FName("User.ChunkMaterial"), MaterialList[i]);
+			NiagaraEmitters.Add(i, NiagaraComp);
+		}
+	}
+}
+
+/*void ATerrainManager::QueueDestructionFX(uint8 MaterialType, const FVector& WorldPos)
+{
+	MaterialDestructionPositions.FindOrAdd(MaterialType).Add(WorldPos);
+}
+
+void ATerrainManager::FlushDestructionFX()
+{
+	for (auto& Pair : MaterialDestructionPositions)
+	{
+		if (Pair.Value.IsEmpty())continue;
+		uint8 MatType = Pair.Key;
+		TArray<FVector>& Locations = Pair.Value;
+
+		if (UNiagaraComponent* NiagaraComp = NiagaraEmitters.FindRef(MatType))
+		{
+			NiagaraComp->SetVariableInt("User.SpawnCount",Locations.Num()/100);
+			UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayPosition(
+				NiagaraComp, "User.ExplosionLocations", Locations);
+			FVector Center = ReferenceLocation;
+			FVector Offset = FVector(100,100,100);
+			NiagaraComp->SetSystemFixedBounds(FBox(Center-Offset,Center+Offset));
+			NiagaraComp->Activate(true); // Burst 발생
+		}
+	}
+
+	MaterialDestructionPositions.Reset(); // 다음 틱을 위해 초기화
+}*/
+void ATerrainManager::TriggerDestructionFXImmediate(uint8 MaterialType, const TArray<FVector>& Locations,const int SpawnCount)
+{
+	if (!Locations.Num())
+		return;
+
+	if (UNiagaraComponent* NiagaraComp = NiagaraEmitters.FindRef(MaterialType))
+	{
+		// Niagara 변수 설정
+		NiagaraComp->SetVariableInt("User.SpawnCount", SpawnCount==0?Locations.Num():SpawnCount); // 또는 다른 비율
+
+		UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayPosition(
+			NiagaraComp, "User.ExplosionLocations", Locations);
+
+		// Bound 업데이트
+		FBox Bounds(ForceInitToZero);
+		for (const FVector& Pos : Locations)
+		{
+			Bounds += Pos;
+		}
+		if (Bounds.IsValid)
+		{
+			FVector Center = Bounds.GetCenter();
+			FVector Extent = Bounds.GetExtent() + FVector(50.f); // 약간의 여유
+			NiagaraComp->SetSystemFixedBounds(FBox(Center - Extent, Center + Extent));
+		}
+
+		// Burst
+		NiagaraComp->Activate(true);
 	}
 }

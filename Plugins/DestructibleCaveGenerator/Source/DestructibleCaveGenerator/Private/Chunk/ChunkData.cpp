@@ -12,6 +12,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/ShapeComponent.h"
 #include "Components/SphereComponent.h"
+#include "Destruct/DestructTypes.h"
 #include "DSP/LateReflectionsFast.h"
 #include "ProfilingDebugging/CookStats.h"
 
@@ -313,6 +314,22 @@ void FChunkData::ModifyDensityRecursive(
 	return;
 }
 
+mat_type FChunkData::GetMaterialType(FIntVector Coord)
+{
+	mat_type DominantMat = 0;
+	float MaxDensity = -FLT_MAX;
+	for (const auto& Pair : DensityMap)
+	{
+		const float D = Pair.Value.Get(Coord);
+		if (D > MaxDensity)
+		{
+			MaxDensity = D;
+			DominantMat = Pair.Key;
+		}
+	}
+	return DominantMat;
+}
+
 int32 FChunkData::ModifyDensityRecursive_Parallel(
 	const FIntVector& Min, const FIntVector& Max,
 	int32 Size, float VoxelSize, const FVector& ChunkOrigin,
@@ -320,6 +337,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 	const FTransform& InverseTransform, const float& RadiusSquared,
 	const ChunkDensityArray& MaxDensityArray,
 	float Strength,
+	TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents=nullptr,
 	int32 CurrentDepth,
 	int32 MaxDepth)
 {
@@ -339,6 +357,8 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 	//Full inside 일 때는 검사 생략
 	const float FadeThickness = 5.0f; // 부드러운 경계 두께 (원하는 값으로 조절)
 
+	//전부 포함이면 8분할 할 필요가 없이 바로 처리
+	//일정 깊이 이상이면 분할하는게 더 오래 걸리기에 bMaxDepth부터는 8분할로 나누지 않음
 	if (bFullyInside || bMaxDepth)
 	{
 	    for (auto It = MaxDensityArray.RangeBegin(Min, Max);
@@ -349,7 +369,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 	        float MaxDensity = *It->Value;
 
 	        float t = 1.f; // 기본은 완전 적용
-
+			//전부 포함되지 않은 경우 데이터의 포함 여부 확인
 	        if (!bFullyInside)
 	        {
 	            const FVector VoxelWorldPos = ChunkOrigin + FVector(LocalCoord) * VoxelSize;
@@ -388,7 +408,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 	            default:
 	                break;
 	            }
-
+				//만약 포함되지 않으면 스킵
 	            if (!bInside)
 	                continue;
 	        }
@@ -406,6 +426,18 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 	        		return f + Delta * FMath::Pow((float)(Type + 1), 0.7);
 	        	};
 	        	ApplyForAllArrays(LocalCoord, Function);
+	        	if (OutDestructionEvents)
+	        	{
+	        		FDestructionEvent Event;
+	        		Event.VoxelWorldPosition = ChunkOrigin + FVector(LocalCoord) * VoxelSize;
+	        		Event.VoxelCoord=LocalCoord;
+	        		Event.OldDensity = OldDensity;
+	        		Event.NewDensity = NewDensity;
+	        		Event.MaterialType = GetMaterialType(LocalCoord);
+
+	        		OutDestructionEvents->Enqueue(Event);
+	        		
+	        	}
 	            // SetDensityForAllArrays(LocalCoord, NewDensity);
 	        	// if (!FMath::IsNearlyEqual(OldDensity, NewDensity, 0.5f))
 	        	{
@@ -417,7 +449,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 	}
 	else
 	{
-		// 실행을 병렬로
+		// 맨 처음 8분할로 공간을 잘라서 병렬로 실행
 		const FIntVector Mid = (Min + Max) / 2;
 		//8분할만
 		if (CurrentDepth==0)
@@ -446,7 +478,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 				LocalCounts[i] = ModifyDensityRecursive_Parallel(
 					ChildMin, ChildMax, Size, VoxelSize, ChunkOrigin,
 					ShapeData, ShapeTransform, InverseTransform, RadiusSquared, MaxDensityArray,
-					Strength, CurrentDepth + 1, MaxDepth);
+					Strength, OutDestructionEvents,CurrentDepth + 1, MaxDepth);
 			});
 
 			for (int32 Count : LocalCounts)
@@ -454,6 +486,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 		}
 		else
 		{
+			//그 외 경우에는 해당 쓰레드에서 8분할로 나눠서 실행
 			for (int dx = 0; dx <= 1; ++dx)
 				for (int dy = 0; dy <= 1; ++dy)
 					for (int dz = 0; dz <= 1; ++dz)
@@ -470,7 +503,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 				LocalModified += ModifyDensityRecursive_Parallel(
 					ChildMin, ChildMax, Size, VoxelSize, ChunkOrigin,
 					ShapeData, ShapeTransform, InverseTransform, RadiusSquared, MaxDensityArray,
-					Strength, CurrentDepth + 1, MaxDepth);
+					Strength, OutDestructionEvents,CurrentDepth + 1, MaxDepth);
 			}
 		}
 		return LocalModified;
@@ -479,7 +512,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 
 
 int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float VoxelSize, const FIntVector& ChunkCoord,
-	float Strength)
+	float Strength,TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents)
 {
 	if (!ShapeComponent)
 		return false;
@@ -602,7 +635,9 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 		ShapeTransform.Inverse(),
 		FMath::Square(ShapeData.Property.SphereRadius),
 		GetMaxDensity(),
-		Strength
+		Strength,
+		OutDestructionEvents
+		
 	);
 #else
 	float RadiusSquared = FMath::Square(ShapeData.Property.SphereRadius);

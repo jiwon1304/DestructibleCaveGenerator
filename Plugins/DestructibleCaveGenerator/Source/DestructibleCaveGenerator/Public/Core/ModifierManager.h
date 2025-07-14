@@ -5,11 +5,21 @@
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
 #include "ModifierManager.generated.h"
+// 청크 단위 delegate
+//DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FVoxelDestructionEvent, FIntVector, ChunkCoord, const TArray<FDestructionEvent>&, Events);
+
+// 전역 리스트 delegate
+//DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVoxelDestructionGlobalEvent, const TArray<FDestructionEvent>&, Events);
+// 단일 청크 이벤트
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVoxelDestructionEvent, const FDestructionEventContext&, Context);
+
+// 전체 이벤트 (여러 청크)
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVoxelDestructionGlobalEvent, const TArray<FDestructionEventContext>&, Contexts);
 
 /**
  * 
  */
-UCLASS()
+UCLASS(BlueprintType)
 class DESTRUCTIBLECAVEGENERATOR_API UModifierManager : public UObject
 {
 	GENERATED_BODY()
@@ -25,6 +35,12 @@ public:
 	/*void AddTerrainSphere(const FVector& Center, float Radius, float Strength);
 	void SmoothTerrainSphere(const FVector& Center, float Radius);*/
 
+	//Map으로 ChunkCoord-복셀 정보 배열로 매핑됨
+	UPROPERTY(BlueprintAssignable)
+	FVoxelDestructionEvent OnVoxelDestruction;
+	//복셀 정보 배열를 전부 합쳐서 한번에 보냄
+	UPROPERTY(BlueprintAssignable)
+	FVoxelDestructionGlobalEvent OnVoxelDestructionGlobal;
 private:
 	/** Chunk 및 Voxel 수정에 필요한 TerrainManager
 	 *  ChunkManager만 가져도 될지 확인 필요

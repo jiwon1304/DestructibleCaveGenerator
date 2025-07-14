@@ -8,6 +8,8 @@
 #include "Scheduler/TimeBudgetSystem.h"
 #include "TerrainManager.generated.h"
 
+class UNiagaraComponent;
+class UNiagaraSystem;
 class ATerrainChunk;
 class UCavePreset;
 
@@ -34,11 +36,48 @@ public:
 	//지형 런타임 변형
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	class UModifierManager* ModifierManager;
-	
+	UFUNCTION(BlueprintCallable)
+	UModifierManager* GetModifierManager() const { return ModifierManager; }
 	UPROPERTY(EditAnywhere, Category = "Performance|TimeBudget")
 	FTimeBudgetConfig TimeBudgetConfig;
 
 	FTimeBudgetState TimeBudgetState;
+
+
+	//파티클 관련 코드, 추후 별도 매니저로 이동
+	// 파티클용 Niagara 매핑
+	/*
+	UPROPERTY(EditAnywhere, Category = "Destruction|Particles")
+	TMap<uint8, UNiagaraSystem*> MaterialTypeToParticleMap;
+
+	// 디폴트 파티클 시스템 (FX_ParticleTest)
+	UPROPERTY(EditAnywhere, Category = "Destruction|Particles")
+	UNiagaraSystem* DefaultDestructionParticle;
+	
+	UFUNCTION(BlueprintCallable, Category = "Destruction|Particles")
+	void SpawnDestructionParticle(uint8 MaterialType, const FVector& Location/*, const FVector& Velocity = FVector::ZeroVector#1#);
+	*/
+	// Niagara 시스템 기본값
+	UPROPERTY(EditAnywhere, Category = "Destruction FX")
+	UNiagaraSystem* DefaultDestructionSystem;
+
+	// 머티리얼 타입별 NiagaraComponent 맵
+	UPROPERTY()
+	TMap<uint8, UNiagaraComponent*> NiagaraEmitters;
+
+	// 머티리얼 타입별 파괴 위치 큐
+	TMap<uint8, TArray<FVector>> MaterialDestructionPositions;
+private:
+	void InitDestructionFX();
+
+	/*UFUNCTION(BlueprintCallable, Category = "DestructionFX")
+	void QueueDestructionFX(uint8 MaterialType, const FVector& WorldPos);
+private:
+	void FlushDestructionFX();*/
+public:
+	UFUNCTION(BlueprintCallable, Category = "DestructionFX")
+	void TriggerDestructionFXImmediate(uint8 MaterialType, const TArray<FVector>& Locations,const int SpawnCount=0);
+
 public:
 	
 	// === 새로운 CavePreset 시스템 ===

@@ -9,6 +9,7 @@
 #include "UObject/Object.h"
 #include "ChunkData.generated.h"
 
+struct FDestructionEvent;
 using mat_type = uint8;
 
 struct FVoxelData
@@ -48,7 +49,7 @@ public:
 	TMap<mat_type, ChunkVoxelDataArray> DataMap;
 	
 	// 데이터 수정
-	int32 ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float VoxelSize, const FIntVector& ChunkCoord, float Strength);
+	int32 ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float VoxelSize, const FIntVector& ChunkCoord, float Strength,TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents=nullptr);
 	
 	// 직렬화 (디스크 저장용)
 	void SerializeToBytes(TArray<uint8>& OutBytes) const;
@@ -84,6 +85,8 @@ public:
 			Pair.Value.Set(Coord, Density);
 		}
 	}
+	//해당 좌표의 제일 큰 Density 가진 Mat 반환
+	mat_type GetMaterialType(FIntVector Coord);
 	
 private:
 	int32 ModifyDensityRecursive_Parallel(
@@ -93,6 +96,7 @@ private:
 		const FTransform& InverseTransform, const float& RadiusSquared,
 		const ChunkDensityArray& MaxDensityArray,
 		float Strength,
+		TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents,
 		int32 CurrentDepth = 0,
 		int32 MaxDepth = 2);
 

@@ -194,7 +194,7 @@ UMaterialInterface* ATerrainChunk::GetMaterial(uint8 MaterialType) const
 	return UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface);
 }
 
-int32 ATerrainChunk::GetVerticesNum(int32 LODLevel) const
+int32 ATerrainChunk::GetVerticesNum(int32 LODLevel)
 {
 	const FVoxelMultiMeshData* MeshDataPtr = LODMeshCache.Find(LODLevel);
 	if (!MeshDataPtr||MeshDataPtr->MaterialMeshMap.IsEmpty())

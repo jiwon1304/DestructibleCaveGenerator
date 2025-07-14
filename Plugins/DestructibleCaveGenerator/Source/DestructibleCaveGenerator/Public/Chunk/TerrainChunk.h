@@ -110,7 +110,7 @@ public:
 	// MaterialType에 대응하는 머티리얼 반환
 	UMaterialInterface* GetMaterial(uint8 MaterialType) const;
 
-	int32 GetVerticesNum(int32 LODLevel=0) const;
+	int32 GetVerticesNum(int32 LODLevel=0);
 
 private:
 	// 마칭 큐브 생성기
