@@ -127,7 +127,8 @@ void ATerrainManager::Tick(float DeltaTime)
 	{
 		CavePresetManager->TickBlending(DeltaTime);
 	}
-
+	//미완료 파괴 처리
+	ModifierManager->Tick(DeltaTime);
 	// 청크 재생성 처리
 	ProcessChunkRegeneration();
 

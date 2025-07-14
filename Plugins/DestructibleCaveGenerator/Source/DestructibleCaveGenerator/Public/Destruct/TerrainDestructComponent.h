@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "TerrainDestructComponent.generated.h"
 
+class UChunkManager;
 class UModifierManager;
 
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
@@ -26,6 +27,7 @@ public:
 	virtual void OnRegister() override;
 
 public:
+	//나중에 다른걸로 변경해야함
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Terrain", meta=(ExposeOnSpawn=true))
 	UShapeComponent* ShapeComponent;
 
@@ -41,5 +43,12 @@ public:
 
 private:
 	UPROPERTY()
-	UModifierManager* ModifierManager;
+	UChunkManager* ChunkManager=nullptr;
+	UPROPERTY()
+	UModifierManager* ModifierManager=nullptr;
+	//크기에 따라 조절 자동으로 해줘야 함
+	UPROPERTY()
+	int32 FillDistance=2;
+	UPROPERTY()
+	TSet<FIntVector> CoordsInFillDistance;
 };

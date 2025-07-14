@@ -200,9 +200,9 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 void UChunkScheduler::ProcessGenQueue()
 {
 	//추후 정렬은 여기서 할 수도
+	ProcessGenQueue_Physics();
 	ProcessGenQueue_Render();
 	ProcessGenQueue_Background();
-	ProcessGenQueue_Physics();
 }
 
 
@@ -228,9 +228,9 @@ void UChunkScheduler::ProcessGenQueue_Physics()
 			}
 			//TODO
 			//피직스 관련을 Task 보내고 나중에 Wait는 하도록
-			PhysicsTask.Chunk->ProceduralMesh->bUseAsyncCooking=false;
+			//PhysicsTask.Chunk->ProceduralMesh->bUseAsyncCooking=false;
 			PhysicsTask.Chunk->UploadMesh();
-			PhysicsTask.Chunk->ProceduralMesh->bUseAsyncCooking=true;
+			//PhysicsTask.Chunk->ProceduralMesh->bUseAsyncCooking=true;
 			++Count;
 		}
 	}

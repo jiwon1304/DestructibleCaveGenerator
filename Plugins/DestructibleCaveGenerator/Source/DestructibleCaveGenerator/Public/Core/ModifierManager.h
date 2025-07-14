@@ -16,6 +16,13 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVoxelDestructionEvent, const FDestr
 // 전체 이벤트 (여러 청크)
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVoxelDestructionGlobalEvent, const TArray<FDestructionEventContext>&, Contexts);
 
+struct FPendingDigOperation
+{
+	FSphere Sphere;
+	TSet<FIntVector> FailedCoords;
+	float Strength;
+};
+
 /**
  * 
  */
@@ -27,9 +34,13 @@ class DESTRUCTIBLECAVEGENERATOR_API UModifierManager : public UObject
 public:
 	/** 초기화 함수 (TerrainManager 주입 등) */
 	void Initialize(class ATerrainManager* InTerrainManager);
+	void Tick(float DeltaTime);
 
 	/** ShapeComponent 기반 파괴 (Sphere, Box, Capsule 등 다형 지원) */
-	int32 DigWithShape(UShapeComponent* ShapeComponent, float Strength);
+	int32 DigWithShape(const UShapeComponent* ShapeComponent,float Strength);
+	
+	int32 DigWithSphere(const FSphere& Sphere, float Strength);
+	int32 DigWithSphere(const FSphere& Sphere, float Strength,TSet<FIntVector>& FailedCoords,const TSet<FIntVector>* MaskingCoords=nullptr);
 
 	/** 향후 AddTerrain, SmoothTerrain 등으로 확장 가능 */
 	/*void AddTerrainSphere(const FVector& Center, float Radius, float Strength);
@@ -47,4 +58,6 @@ private:
 	 */
 	UPROPERTY()
 	ATerrainManager* TerrainManager;
+
+	TArray<FPendingDigOperation> RetryList;
 };

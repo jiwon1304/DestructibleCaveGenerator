@@ -49,7 +49,7 @@ public:
 	TMap<mat_type, ChunkVoxelDataArray> DataMap;
 	
 	// 데이터 수정
-	int32 ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float VoxelSize, const FIntVector& ChunkCoord, float Strength,TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents=nullptr);
+	int32 ModifyVoxelsBySphere(const FSphere& Sphere, float VoxelSize, const FIntVector& ChunkCoord, float Strength,TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents=nullptr);
 	
 	// 직렬화 (디스크 저장용)
 	void SerializeToBytes(TArray<uint8>& OutBytes) const;

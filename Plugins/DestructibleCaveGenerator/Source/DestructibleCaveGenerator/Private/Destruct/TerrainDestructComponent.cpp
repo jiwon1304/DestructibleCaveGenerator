@@ -4,6 +4,7 @@
 
 #include "EngineUtils.h"
 #include "Components/SphereComponent.h"
+#include "Core/ChunkManager.h"
 #include "Core/ModifierManager.h"
 #include "Core/TerrainManager.h"
 #include "Core/TerrainSubsystem.h"
@@ -51,6 +52,12 @@ void UTerrainDestructComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 	{
 		ApplyDestruction();
 	}
+	if (ChunkManager)
+	{
+		ChunkManager->GetChunkCoordsInRange(CoordsInFillDistance,GetComponentLocation(),FillDistance);
+		for (FIntVector& It:CoordsInFillDistance)
+			ChunkManager->AddToFillQueue(It);
+	}
 }
 
 int32 UTerrainDestructComponent::ApplyDestruction()
@@ -70,6 +77,7 @@ int32 UTerrainDestructComponent::ApplyDestruction()
 			if (TerrainSubsystem && TerrainSubsystem->GetTerrainManager())
 			{
 				ModifierManager = TerrainSubsystem->GetTerrainManager()->ModifierManager;
+				ChunkManager = TerrainSubsystem->GetTerrainManager()->ChunkManager;
 			}
 		}
 	}

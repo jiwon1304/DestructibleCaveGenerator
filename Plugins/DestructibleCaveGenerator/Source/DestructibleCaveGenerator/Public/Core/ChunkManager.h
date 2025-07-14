@@ -174,6 +174,13 @@ public:
 
 	void DrawDebugGradients(UWorld* World, int Stride);
 
+	//Chunk Fill 관련 함수
+	void AddToFillQueue(FIntVector Coord)
+	{
+		if (GetChunkData(Coord))
+			return;
+		ChunksToFill.Add(Coord);
+	}
 	/////////////////////////////////////////////////////////////////////
 	/* 이하는 내부에서 사용하는 함수 */
 private:
@@ -182,6 +189,7 @@ private:
 	 * TODO : Octree
 	 */
 	TThreadSafeMap<FIntVector, FChunkData*> ChunkDataMap;
+	TSet<FIntVector> ChunksToFill;
 	
 	/**
 	 * 청크 풀링 관리를 위한 함수
@@ -206,6 +214,12 @@ public:
 	UFUNCTION(BlueprintPure)
 	FVector ChunkToWorldLocation(const FIntVector& ChunkCoord) const;
 
+	UFUNCTION(BlueprintPure)
+	TSet<FIntVector> GetChunkCoordsInAABB(FBox Box) const;
+
+	//Distance 칸만큼 떨어진 Chunk들을 가져옴
+	UFUNCTION(BlueprintPure)
+	void GetChunkCoordsInRange(TSet<FIntVector>& OutCoords,const FVector& Center, int32 DistanceInChunks);
 public:
 	// 청크 검색 (Octree 기반)
 	UFUNCTION(BlueprintCallable)
@@ -252,12 +266,12 @@ private:
 		TArray<ATerrainChunk*>& ChunksToGenerateMesh, TArray<ATerrainChunk*>& ChunksToUpdateMesh);
 	//Fill 관련 함수
 	//Actor와는 별도로 동작
-	void LaunchChunkDataTasks(const TSet<FIntVector>&,const UNoiseGenerator* Generator);
+	void LaunchChunkDataTasks(/*const TSet<FIntVector>&,*/const UNoiseGenerator* Generator);
 	void ProcessPendingChunkFillTasks(TArray<ATerrainChunk*>& ChunksToGenerateMesh);
 	//void FinalizeGeneratedChunks(const TArray<FChunkFillResult>& GenerationResults, TArray<ATerrainChunk*>& OutChunksToGenerateMesh);
 
 	void FillChunkData_SingleThreaded(
-		const TSet<FIntVector>& ChunksToFill,
+		/*const TSet<FIntVector>& ChunksToFill,*/
 		const UNoiseGenerator* Generator
 		/*TArray<ATerrainChunk*>& OutChunksToGenerateMesh*/);
 	TSet<FIntVector> FillingChunks;

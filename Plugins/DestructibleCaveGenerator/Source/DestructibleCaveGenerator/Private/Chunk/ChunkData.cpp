@@ -511,19 +511,21 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 }
 
 
-int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float VoxelSize, const FIntVector& ChunkCoord,
+int32 FChunkData::ModifyVoxelsBySphere(const FSphere& Sphere, float VoxelSize, const FIntVector& ChunkCoord,
 	float Strength,TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents)
-{
+{/*
 	if (!ShapeComponent)
-		return false;
+		return false;*/
 
 	//PROFILE_BEGIN("FChunkData::ModifyVoxelsByShape")
 	
 	const FVector ChunkOrigin = FVector(ChunkCoord) * (CHUNK_SIZE * VoxelSize);
 	int32 NumModified = 0;
 	FShapeData ShapeData;
+	ShapeData.Type = FShapeData::EType::Sphere;
+	ShapeData.Property.SphereRadius = Sphere.W;
 
-	if (const USphereComponent* Sphere = Cast<USphereComponent>(ShapeComponent))
+	/*if (const USphereComponent* Sphere = Cast<USphereComponent>(ShapeComponent))
 	{
 		ShapeData.Type = FShapeData::EType::Sphere;
 		ShapeData.Property.SphereRadius = Sphere->GetUnscaledSphereRadius();
@@ -538,7 +540,7 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 		ShapeData.Type = FShapeData::EType::None;
 	}
 
-	const FTransform ShapeTransform = ShapeComponent->GetComponentTransform();
+	const FTransform ShapeTransform = ShapeComponent->GetComponentTransform();*/
 
 	/**
 	 * 아직 테스트중이기 때문에 매크로로 해놓았습니다.
@@ -631,8 +633,8 @@ int32 FChunkData::ModifyVoxelsByShape(UShapeComponent* ShapeComponent, float Vox
 		VoxelSize, // Voxel size (world unit per voxel)
 		ChunkOrigin, // Origin of this chunk in world space
 		ShapeData, // Shape information (Sphere/Box)
-		ShapeTransform, // World transform of the shape
-		ShapeTransform.Inverse(),
+		FTransform(Sphere.Center), // World transform of the shape
+		FTransform(Sphere.Center).Inverse(),
 		FMath::Square(ShapeData.Property.SphereRadius),
 		GetMaxDensity(),
 		Strength,
