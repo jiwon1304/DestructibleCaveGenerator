@@ -1,9 +1,10 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
-UE_DISABLE_OPTIMIZATION
-
 #include "Mesh/Mesher/FTransvoxelTransition.h"
+#include "Core/Macros.h"
 #include "ThirdParty/Transvoxel/Transvoxel.h"
+
+DCG_DISABLE_OPTIMIZATION
 
 void FTransvoxelTransition::initialize_cell(FTransitionCell& Cell, const FVoxelVector3i& Idx)
 {
@@ -69,7 +70,7 @@ void FTransvoxelTransition::initialize_cell(FTransitionCell& Cell, const FVoxelV
 #endif
 }
 
-void FTransvoxelTransition::shift_cell_x(FTransitionCell& Cell, int XIdx)
+void FTransvoxelTransition::shift_cell_x_Transition(FTransitionCell& Cell, int XIdx)
 {
 	Cell.f[0x0]	= Cell.f[0x2];
 	Cell.f[0x6]	= Cell.f[0x8];
@@ -101,7 +102,7 @@ void FTransvoxelTransition::shift_cell_x(FTransitionCell& Cell, int XIdx)
 }
 
 
-bool FTransvoxelTransition::polygonize_cell(FTransitionCell& Cell, int VertIndexArray[])
+bool FTransvoxelTransition::polygonize_cell_Transition(FTransitionCell& Cell, int VertIndexArray[])
 {
 	static const uint16_t TransitionBit[9] = {
 		0x01, 0x02, 0x04, 0x80, 0x100, 0x08, 0x40, 0x20, 0x10
@@ -227,11 +228,11 @@ void FTransvoxelTransition::generate_basic()
 			// compute full Cell at x=0, then slide along x row, which saves half of value computes
 			FVoxelVector3i Idx(0, yi, ZIdx);
 			FTransvoxelTransition::initialize_cell(TCell, Idx);
-			FTransvoxelTransition::polygonize_cell(TCell, vertTArray);
+			FTransvoxelTransition::polygonize_cell_Transition(TCell, vertTArray);
 			for (int XIdx = HalfResStep; XIdx <= CellMaxDimensions.X; XIdx += HalfResStep)
 			{
-				FTransvoxelTransition::shift_cell_x(TCell, XIdx);
-				FTransvoxelTransition::polygonize_cell(TCell, vertTArray);
+				FTransvoxelTransition::shift_cell_x_Transition(TCell, XIdx);
+				FTransvoxelTransition::polygonize_cell_Transition(TCell, vertTArray);
 			}
 		}
 	}

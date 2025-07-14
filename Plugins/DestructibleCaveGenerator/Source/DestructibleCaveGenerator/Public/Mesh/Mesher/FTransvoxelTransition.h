@@ -114,8 +114,8 @@ public:
 	void initialize_cell(FTransitionCell& Cell, const FVoxelVector3i& Idx);
 
 	// Shift by HalfResStep
-	void shift_cell_x(FTransitionCell& Cell, int XIdx);
-	bool polygonize_cell(FTransitionCell& Cell, int VertIndexArray[]);
+	void shift_cell_x_Transition(FTransitionCell& Cell, int XIdx);
+	bool polygonize_cell_Transition(FTransitionCell& Cell, int VertIndexArray[]);
 	void generate_parallel();
 	void generate_basic();
 	FMeshShapeGenerator& Generate() override;

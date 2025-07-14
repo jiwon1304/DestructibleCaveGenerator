@@ -1,6 +1,8 @@
 #include "Mesh/Mesher/TransvoxelRegular.h"
 
-UE_DISABLE_OPTIMIZATION
+#include "Core/Macros.h"
+
+DCG_DISABLE_OPTIMIZATION
 
 void FTransvoxelRegular::initialize_cell(FRegularCell& Cell, const FVoxelVector3i& Idx)
 {

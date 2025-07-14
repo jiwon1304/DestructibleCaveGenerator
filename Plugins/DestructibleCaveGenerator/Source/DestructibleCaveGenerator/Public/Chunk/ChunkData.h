@@ -5,17 +5,11 @@
 #include "CoreMinimal.h"
 #include "Container/LinearArray3D.h"
 #include "Container/MortonArray32.h"
+#include "Core/Macros.h"
 #include "UObject/Object.h"
 #include "ChunkData.generated.h"
 
 using mat_type = uint8;
-
-#define CHUNK_SIZE 16
-// normal 계산을 위해서 필수. gradient 또는 polygon단위 normal 계산에 이용
-// gradient계산을 위해서는 1로 충분
-#define CHUNK_MARGIN 1 
-#define CHUNK_DENSITY_MIN -1.f
-#define CHUNK_DENSITY_MAX 1.f
 
 struct FVoxelData
 {

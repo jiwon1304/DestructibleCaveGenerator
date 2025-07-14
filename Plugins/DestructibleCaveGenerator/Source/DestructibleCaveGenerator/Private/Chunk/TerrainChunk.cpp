@@ -1,7 +1,5 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
-UE_DISABLE_OPTIMIZATION
-
 #include "Chunk/TerrainChunk.h"
 
 #include "MaterialDomain.h"

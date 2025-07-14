@@ -1,6 +1,6 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
-UE_DISABLE_OPTIMIZATION
+// UE_DISABLE_OPTIMIZATION
 
 #include "Mesh/MarchingCubes.h"
 
