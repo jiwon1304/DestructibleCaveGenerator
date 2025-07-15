@@ -37,10 +37,10 @@ void UTerrainDestructComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (bAutoApplyOnBeginPlay)
+	/*if (bAutoApplyOnBeginPlay)
 	{
 		ApplyDestruction();
-	}
+	}*/
 }
 
 void UTerrainDestructComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -48,10 +48,10 @@ void UTerrainDestructComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	//DrawDebugSphere(GetWorld(), ShapeComponent->GetComponentLocation(), static_cast<USphereComponent*>(ShapeComponent)->GetScaledSphereRadius(), 16, FColor::Red, false, 5.0f);
 
-	if (bTickApplyEnabled)
+	/*if (bTickApplyEnabled)
 	{
 		ApplyDestruction();
-	}
+	}*/
 	if (ChunkManager)
 	{
 		ChunkManager->GetChunkCoordsInRange(CoordsInFillDistance,GetComponentLocation(),FillDistance);

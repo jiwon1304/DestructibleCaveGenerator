@@ -52,6 +52,7 @@ void ADestructibleProjectile::BeginPlay()
 {
 	Super::BeginPlay();
 	SetLifeSpan(10.f);
+	SetActorTickInterval(0.2f);
 
 }
 

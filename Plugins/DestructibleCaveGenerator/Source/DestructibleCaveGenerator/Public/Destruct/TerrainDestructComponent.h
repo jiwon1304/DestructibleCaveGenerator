@@ -33,10 +33,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction")
 	float Strength = -1.0f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction")
-	bool bTickApplyEnabled = false;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction")
-	bool bAutoApplyOnBeginPlay = false;
+	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction")
+	bool bTickApplyEnabled = false;*/
+	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction")
+	bool bAutoApplyOnBeginPlay = false;*/
 
 	UFUNCTION(BlueprintCallable, Category = "Destruction")
 	int32 ApplyDestruction();

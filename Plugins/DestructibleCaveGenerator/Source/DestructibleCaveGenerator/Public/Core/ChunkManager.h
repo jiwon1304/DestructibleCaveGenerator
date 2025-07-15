@@ -8,6 +8,7 @@
 #include "UObject/Object.h"
 #include "Chunk/ChunkGenerationTask.h"
 #include "Container/ThreadSafeMap.h"
+#include "Mesh/CustomProceduralMeshComponent.h"
 #include "Mesh/MarchingCubes.h"
 #include "ChunkManager.generated.h"
 
@@ -166,6 +167,13 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float VoxelSize = 100.0f;
+
+	/**
+	 * 각 청크의 BoundScale
+	 * 늘리면 Flickering 현상이 줄어들음
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float BoundsScale=5.0f;
 
 	// (디버그) 청크의 경계 표시		
 	void DrawDebugBounds(UWorld* World, FColor Color);

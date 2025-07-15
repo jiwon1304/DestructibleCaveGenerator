@@ -126,7 +126,7 @@ public:
 	{
 		const double* StartTime = StartTimes.Find(Section);
 		const float* Limit = TimeLimits.Find(Section);
-		if (!Limit)return true;
+		if (!Limit||*Limit<=0)return true;
 		if (StartTime && Limit)
 		{
 			double Now = FPlatformTime::Seconds();

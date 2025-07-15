@@ -40,6 +40,7 @@ void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  FCaveMarchi
 	// 최적화 옵션 (선택)
 	ProceduralMesh->SetCastShadow(false);
 
+	ProceduralMesh->BoundsScale=Manager->ChunkManager->BoundsScale;
 	// 최적화 옵션
 	ProceduralMesh->bUseComplexAsSimpleCollision = true;
 	ProceduralMesh->bUseAsyncCooking = true;

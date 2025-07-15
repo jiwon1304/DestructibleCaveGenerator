@@ -653,7 +653,7 @@ void ATerrainManager::FlushDestructionFX()
 }*/
 void ATerrainManager::TriggerDestructionFXImmediate(uint8 MaterialType, const TArray<FVector>& Locations,const int SpawnCount)
 {
-	if (!Locations.Num())
+	if (!Locations.Num()||SpawnCount<=0)
 		return;
 
 	if (UNiagaraComponent* NiagaraComp = NiagaraEmitters.FindRef(MaterialType))
