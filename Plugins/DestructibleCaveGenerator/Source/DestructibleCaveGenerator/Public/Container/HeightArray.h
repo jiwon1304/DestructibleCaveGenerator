@@ -26,8 +26,8 @@ public:
     /* ------- 값 쓰기 / 읽기 ------- */
     FORCEINLINE void Set(int16 X, int16 Y, ElementType Value)
     {
-        ensure(X >= 0 && X < PaddedSize);
-        ensure(Y >= 0 && Y < PaddedSize);
+        ensure(X >= -Margin && X < PaddedSize + Margin);
+        ensure(Y >= -Margin && Y < PaddedSize + Margin);
 
         const Derived* Self = static_cast<const Derived*>(this);
         const uint32 Index  = (Margin == 0)
@@ -41,8 +41,8 @@ public:
 
     FORCEINLINE ElementType Get(int16 X, int16 Y) const
     {
-        ensure(X >= 0 && X < PaddedSize);
-        ensure(Y >= 0 && Y < PaddedSize);
+        ensure(X >= -Margin && X < PaddedSize + Margin);
+        ensure(Y >= -Margin && Y < PaddedSize + Margin);
 
         const Derived* Self = static_cast<const Derived*>(this);
         const uint32 Index  = (Margin == 0)

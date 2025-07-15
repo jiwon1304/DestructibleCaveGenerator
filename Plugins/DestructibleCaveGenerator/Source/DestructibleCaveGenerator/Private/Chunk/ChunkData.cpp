@@ -355,7 +355,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 
 	//TODO
 	//Full inside 일 때는 검사 생략
-	const float FadeThickness = 5.0f; // 부드러운 경계 두께 (원하는 값으로 조절)
+	const float FadeThickness = VoxelSize * 1; // 부드러운 경계 두께 (원하는 값으로 조절)
 
 	//전부 포함이면 8분할 할 필요가 없이 바로 처리
 	//일정 깊이 이상이면 분할하는게 더 오래 걸리기에 bMaxDepth부터는 8분할로 나누지 않음

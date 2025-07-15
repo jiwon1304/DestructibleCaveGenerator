@@ -110,7 +110,7 @@ public:
 		}
 		else
 		{
-			return UE::Math::TVector<ElementType>(0,0,1);
+			return UE::Math::TVector<ElementType>(0,0,0);
 		}
 	}
 
