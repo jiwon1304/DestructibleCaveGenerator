@@ -1,5 +1,5 @@
 // Copyright J2K2. All Rights Reserved.
-
+// Published by J2K2. 2025.
 #include "Utils/VoxelUtils.h"
 #include "Utils/MarchingCubesTable.h"
 

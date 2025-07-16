@@ -5,7 +5,6 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "Mesh/LODCalculator.h"
 #include "Mesh/MarchingCubes.h"
 #include "TerrainChunk.generated.h"
 

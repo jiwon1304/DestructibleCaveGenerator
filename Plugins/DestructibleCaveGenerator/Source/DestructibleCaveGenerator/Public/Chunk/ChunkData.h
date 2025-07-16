@@ -1,4 +1,5 @@
 // Copyright J2K2. All Rights Reserved.
+// Published by J2K2. 2025.
 
 #pragma once
 
@@ -11,18 +12,22 @@
 
 struct FDestructionEvent;
 using mat_type = uint8;
-
+/**
+ * Additional data per voxel such as biome type and hardness.
+ */
 struct FVoxelData
 {
 	// 바이옴 정보
 	uint8 BiomeType = 0;
 
-	// 경도
+	/** Hardness level used for tools or destruction resistance */
 	uint8 Hardness = 0;
 };
 
 // using ChunkMaterialArray = TMortonArray32<mat_type, CHUNK_SIZE + 1, CHUNK_MARGIN>;
 // using ChunkVoxelDataArray = TMortonArray32<FVoxelData, CHUNK_SIZE + 1, CHUNK_MARGIN>;
+
+// Voxel storage per material type
 using ChunkDensityArray = TLinearArray3D<float, CHUNK_SIZE + 1, CHUNK_MARGIN>; 
 using ChunkVoxelDataArray = TLinearArray3D<FVoxelData, CHUNK_SIZE + 1, CHUNK_MARGIN>;
 
@@ -37,36 +42,48 @@ using ChunkVoxelDataArray = TLinearArray3D<FVoxelData, CHUNK_SIZE + 1, CHUNK_MAR
  * 2. 청크의 위치
  * 3. 청크 외부의 정보들
  */
-USTRUCT()
+/**
+ * Stores all voxel data for a single chunk.
+ * 
+ * This includes material-separated density fields and voxel metadata.
+ * It does NOT store the chunk's world position, transform, or global placement context.
+ */
+USTRUCT(BlueprintType)
 struct DESTRUCTIBLECAVEGENERATOR_API FChunkData
 {
 	GENERATED_BODY()
 public:
 	// ChunkMaterialArray MaterialData;
 	// ChunkVoxelDataArray VoxelData;
+	
+	/** Per-material scalar field density data */
 	TMap<mat_type, ChunkDensityArray> DensityMap;
-
+	/** Per-material voxel metadata (e.g., biome, hardness) */
 	TMap<mat_type, ChunkVoxelDataArray> DataMap;
 	
-	// 데이터 수정
+	/**
+	 * Applies destructive modification using a spherical shape.
+	 * Optionally outputs a queue of destruction events.
+	 */
 	int32 ModifyVoxelsBySphere(const FSphere& Sphere, float VoxelSize, const FIntVector& ChunkCoord, float Strength,TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents=nullptr);
 	
-	// 직렬화 (디스크 저장용)
+	/** Serializes the chunk into raw bytes (for saving to disk) */
 	void SerializeToBytes(TArray<uint8>& OutBytes) const;
+	/** Loads chunk data from raw bytes (from disk) */
 	void DeserializeFromBytes(const TArray<uint8>& InBytes);
 
-	//Mat 관련
+	/** Returns a set of all material types present in the chunk */
 	TSet<uint8> CollectUsedMaterialTypes() const;
 
-	// 전체 Density중 가장 큰 값만을 저장
+	/** Creates a max-density field across all material layers */
 	ChunkDensityArray GetMaxDensity() const;
 
-	// 모든 Array의 값을 수정
+	/** Sets the same density for the given coordinate across all material arrays */
 	void SetDensityForAllArrays(int16 x, int16 y, int16 z, float InDensity)
 	{
 		SetDensityForAllArrays(FIntVector(x, y, z), InDensity);
 	}
-
+	/** Sets the same density for the given coordinate across all material arrays */
 	void SetDensityForAllArrays(FIntVector Coord, float InDensity)
 	{
 		for (auto& Pair : DensityMap)
@@ -74,7 +91,7 @@ public:
 			Pair.Value.Set(Coord, InDensity);
 		}
 	}
-
+	/** Applies a lambda to modify density at Coord for all material types */
 	void ApplyForAllArrays(FIntVector Coord, const TFunction<float(mat_type, float)>& Func)
 	{
 		for (auto& Pair : DensityMap)
@@ -86,9 +103,11 @@ public:
 		}
 	}
 	//해당 좌표의 제일 큰 Density 가진 Mat 반환
+	/** Returns the material type with the highest density at the given voxel coordinate */
 	mat_type GetMaterialType(FIntVector Coord);
 	
 private:
+	// Recursive parallel density modification for hierarchical shapes
 	int32 ModifyDensityRecursive_Parallel(
 		const FIntVector& Min, const FIntVector& Max,
 		int32 Size, float VoxelSize, const FVector& ChunkOrigin,
@@ -99,7 +118,7 @@ private:
 		TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents,
 		int32 CurrentDepth = 0,
 		int32 MaxDepth = 2);
-
+	// Recursive single-threaded density modification
 	void ModifyDensityRecursive(
 		const FIntVector& Min, const FIntVector& Max,
 		int32 Size, float VoxelSize, const FVector& ChunkOrigin,

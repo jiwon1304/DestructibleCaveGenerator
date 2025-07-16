@@ -1,15 +1,12 @@
 // Copyright J2K2. All Rights Reserved.
-
+// Published by J2K2. 2025.
 #include "Core/ChunkManager.h"
 
-#include <ThirdParty/ShaderConductor/ShaderConductor/External/DirectXShaderCompiler/include/dxc/DXIL/DxilConstants.h>
 
 #include "ProfileTimerSubsystem.h"
-#include "VisualizeTexture.h"
 #include "Chunk/ChunkPool.h"
 #include "Core/TerrainManager.h"
 #include "Core/Scheduler/ChunkScheduler.h"
-#include "Mesh/CustomProceduralMeshComponent.h"
 
 DEFINE_LOG_CATEGORY(LogChunk)
 

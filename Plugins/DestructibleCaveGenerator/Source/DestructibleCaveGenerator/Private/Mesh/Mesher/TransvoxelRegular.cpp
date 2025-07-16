@@ -1,3 +1,5 @@
+// Copyright J2K2. All Rights Reserved.
+// Published by J2K2. 2025.
 #include "Mesh/Mesher/TransvoxelRegular.h"
 
 #include "Core/Macros.h"

@@ -7,7 +7,6 @@
 #include "ModifierManager.h"
 #include "Containers/Queue.h"
 #include "UObject/Object.h"
-#include "Chunk/ChunkGenerationTask.h"
 #include "Container/ThreadSafeMap.h"
 #include "Mesh/MarchingCubes.h"
 #include "ChunkManager.generated.h"

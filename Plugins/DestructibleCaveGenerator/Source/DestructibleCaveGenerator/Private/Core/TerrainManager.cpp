@@ -1,9 +1,8 @@
 // Copyright J2K2. All Rights Reserved.
-
+// Published by J2K2. 2025.
 #include "Core/TerrainManager.h"
 
 #include "MaterialDomain.h"
-#include "MeshPaintVisualize.h"
 #include "NiagaraComponent.h"
 #include "NiagaraDataInterfaceArrayFunctionLibrary.h"
 #include "NiagaraFunctionLibrary.h"

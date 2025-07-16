@@ -1,5 +1,5 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
+// Copyright J2K2. All Rights Reserved.
+// Published by J2K2. 2025.
 
 #include "Core/Scheduler/ChunkScheduler.h"
 
@@ -9,7 +9,6 @@
 #include "Core/TerrainManager.h"
 #include "Core/Scheduler/TimeBudgetSystem.h"
 #include "Kismet/GameplayStatics.h"
-#include "Mesh/CustomProceduralMeshComponent.h"
 
 
 FChunkTask::FChunkTask(ATerrainChunk* InChunk, float InPriority, double InCost)

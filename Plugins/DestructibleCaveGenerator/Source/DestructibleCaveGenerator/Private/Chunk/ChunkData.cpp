@@ -1,42 +1,10 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
+// Copyright J2K2. All Rights Reserved.
+// Published by J2K2. 2025.
 
 #include "Chunk/ChunkData.h"
-
-#include "LandscapeDataAccess.h"
-#include "Algo/MaxElement.h"
-
-#include "ProfileTimerSubsystem.h"
 #include "Math/VectorRegister.h" // SIMD 벡터 타입
-
-#include "Components/BoxComponent.h"
-#include "Components/ShapeComponent.h"
-#include "Components/SphereComponent.h"
 #include "Destruct/DestructTypes.h"
-#include "DSP/LateReflectionsFast.h"
-#include "ProfilingDebugging/CookStats.h"
 
-// int32 FChunkData::CoordToIndex(const FIntVector& Coord) const
-// {
-// 	constexpr int Stride = CHUNK_SIZE + 1;
-// 	return Coord.Z * Stride * Stride + Coord.Y * Stride + Coord.X;
-// }
-//
-// FIntVector FChunkData::IndexToCoord(int32 Index) const
-// {
-// 	constexpr int Stride = CHUNK_SIZE + 1;
-// 	int32 Z = Index / (Stride * Stride);
-// 	int32 Y = (Index / Stride) % Stride;
-// 	int32 X = Index % Stride;
-// 	return FIntVector(X, Y, Z);
-// }
-//
-// bool FChunkData::IsValidCoord(const FIntVector& Coord) const
-// {
-// 	return Coord.X >= -CHUNK_MARGIN && Coord.X <= CHUNK_SIZE + 1 &&
-// 		   Coord.Y >= -CHUNK_MARGIN && Coord.Y <= CHUNK_SIZE + 1 &&
-// 		   Coord.Z >= -CHUNK_MARGIN && Coord.Z <= CHUNK_SIZE + 1;
-// }
 
 struct FShapeData
 {
@@ -115,103 +83,6 @@ bool IsBoxCompletelyInsideShape(const FBox& Box, const FShapeData& ShapeData, co
 		return false;
 	}
 }
-
-/*void ModifyDensityRecursive(
-	const FIntVector& Min, const FIntVector& Max,
-	int32 Size, float VoxelSize, const FVector& ChunkOrigin,
-	const FShapeData& ShapeData, const FTransform& ShapeTransform,
-	TArray<float>& Density,
-	float Strength,
-	TFunction<void(int32, float)> SetDensityByIndex,
-	TFunction<int32(const FIntVector&)> CoordToIndex,
-	int32& NumModified,
-	int32 CurrentDepth = 0,
-	int32 MaxDepth = 2)
-{
-	const FVector WorldMin = ChunkOrigin + FVector(Min) * VoxelSize;
-	const FVector WorldMax = ChunkOrigin + FVector(Max + FIntVector(1)) * VoxelSize;
-	const FBox Bounds(WorldMin, WorldMax);
-
-	if (!ShapeOverlapsBox(Bounds, ShapeData, ShapeTransform))return;
-
-	const bool bMaxDepth = CurrentDepth >= MaxDepth;
-	const bool bFullyInside = IsBoxCompletelyInsideShape(Bounds, ShapeData, ShapeTransform);
-
-	if (bFullyInside || bMaxDepth)
-	{
-		const FTransform InverseTransform = ShapeTransform.Inverse();
-		float RadiusSquared = FMath::Square(ShapeData.Property.SphereRadius);
-
-		for (int32 z = Min.Z; z <= Max.Z; ++z)
-			for (int32 y = Min.Y; y <= Max.Y; ++y)
-				for (int32 x = Min.X; x <= Max.X; ++x)
-				{
-					const FIntVector LocalCoord(x, y, z);
-					const int32 Index = CoordToIndex(LocalCoord);
-					if (!Density.IsValidIndex(Index))
-						continue;
-
-					const FVector VoxelWorldPos = ChunkOrigin + FVector(x, y, z) * VoxelSize;
-
-					// Shape 내부에 포함되는지 판정
-					const FVector LocalPoint = InverseTransform.TransformPosition(VoxelWorldPos);
-
-					bool bInside = false;
-
-					switch (ShapeData.Type)
-					{
-					case FShapeData::EType::Sphere:
-						bInside = LocalPoint.SizeSquared() <= RadiusSquared;
-						break;
-
-					case FShapeData::EType::Box:
-						bInside =
-							FMath::Abs(LocalPoint.X) <= ShapeData.Property.BoxExtent.X &&
-							FMath::Abs(LocalPoint.Y) <= ShapeData.Property.BoxExtent.Y &&
-							FMath::Abs(LocalPoint.Z) <= ShapeData.Property.BoxExtent.Z;
-						break;
-					default:
-						// TODO : CapsuleComponent
-						break;
-					}
-
-					if (!bInside) continue;
-
-					const float OldDensity = Density[Index];
-					const float NewDensity = FMath::Clamp(OldDensity + Strength, -1.0f, 1.0f);
-
-					if (!FMath::IsNearlyEqual(OldDensity, NewDensity, KINDA_SMALL_NUMBER))
-					{
-						SetDensityByIndex(Index, NewDensity);
-						// Density[Index] = NewDensity;
-						++NumModified;
-					}
-				}
-		return;
-	}
-
-	// 계속 분할
-	// 병렬화의 경우 전부 Density를 공유하고 청크 단위 병렬화로 충분해 보여 일단 보류
-	const FIntVector Mid = (Min + Max) / 2;
-	for (int dx = 0; dx <= 1; ++dx)
-		for (int dy = 0; dy <= 1; ++dy)
-			for (int dz = 0; dz <= 1; ++dz)
-			{
-				FIntVector ChildMin(
-					dx == 0 ? Min.X : Mid.X + 1,
-					dy == 0 ? Min.Y : Mid.Y + 1,
-					dz == 0 ? Min.Z : Mid.Z + 1);
-				FIntVector ChildMax(
-					dx == 0 ? Mid.X : Max.X,
-					dy == 0 ? Mid.Y : Max.Y,
-					dz == 0 ? Mid.Z : Max.Z);
-				ModifyDensityRecursive(
-					ChildMin, ChildMax, Size, VoxelSize, ChunkOrigin,
-					ShapeData, ShapeTransform, Density, Strength,
-					SetDensityByIndex, CoordToIndex, NumModified,
-					CurrentDepth + 1, MaxDepth);
-			}
-}*/
 void FChunkData::ModifyDensityRecursive(
 	const FIntVector& Min, const FIntVector& Max,
 	int32 Size, float VoxelSize, const FVector& ChunkOrigin,

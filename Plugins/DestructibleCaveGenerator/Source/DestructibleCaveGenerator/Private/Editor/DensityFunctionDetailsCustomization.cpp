@@ -1,5 +1,5 @@
 // Copyright J2K2. All Rights Reserved.
-
+// Published by J2K2. 2025.
 #include "Editor/DensityFunctionDetailsCustomization.h"
 #include "Editor/CavePreviewGenerator.h"
 #include "Core/Noise/DensityFunction.h"

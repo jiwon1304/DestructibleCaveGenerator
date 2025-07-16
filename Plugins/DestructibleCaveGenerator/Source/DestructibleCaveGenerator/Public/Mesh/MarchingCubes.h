@@ -1,10 +1,9 @@
 // Copyright J2K2. All Rights Reserved.
-
+// Published by J2K2. 2025.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "MeshData.h"
-#include "ProceduralMeshComponent.h"
 #include "Chunk/ChunkData.h"
 #include "UObject/Object.h"
 #include "MarchingCubes.generated.h"

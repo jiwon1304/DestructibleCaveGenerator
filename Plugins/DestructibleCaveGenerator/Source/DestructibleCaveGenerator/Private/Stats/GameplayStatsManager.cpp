@@ -1,5 +1,5 @@
 // Copyright J2K2. All Rights Reserved.
-
+// Published by J2K2. 2025.
 #include "Stats/GameplayStatsManager.h"
 
 void FDestructionStats::RegisterDig(int32 NumModifiedVoxels,float VoxelSize)
