@@ -292,9 +292,11 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 	        if (!FMath::IsNearlyEqual(OldDensity, NewDensity, KINDA_SMALL_NUMBER))
 	        {
 	        	float Delta = NewDensity - OldDensity;
-	        	TFunction<float(mat_type, float)> Function = [Delta](mat_type Type, float f) -> float
+	        	TFunction<float(mat_type, float)> Function = [=](mat_type Type, float f) -> float
 	        	{
-	        		return f + Delta * FMath::Pow((float)(Type + 1), 0.7);
+	        		float Result = f + BlendedStrength * ( 1 - Type / 256.f);
+	        		return FMath::Clamp(Result, -1.f, 1.f);	
+	        		// return f + Delta * FMath::Pow((float)(Type + 1), 0.7);
 	        	};
 	        	ApplyForAllArrays(LocalCoord, Function);
 	        	if (OutDestructionEvents)

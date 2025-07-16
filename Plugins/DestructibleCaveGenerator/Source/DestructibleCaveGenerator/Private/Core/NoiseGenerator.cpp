@@ -552,31 +552,39 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 			// 복셀의 복셀 그리드 기준 위치
 			FIntVector GridPos = ChunkOrigin + LocalPosition;
 	
-			float Density = -1.f;
+			float Density = CHUNK_DENSITY_MIN;
 			
 			float RockDepth = RockDepthMap.Get(LocalPosition.X, LocalPosition.Y);
 	
 			if (GridPos.Z > RockDepth)
 			{
-				Density = -1.f;
+				Density = CHUNK_DENSITY_MIN;
 			}
 			else
 			{
 				float DirectionBias = 1.2f;
 				float TunnelWidth = 0.4f;
 
-				float Area = Generate3DNoise(LocalNoiseInstance, FVector(GridPos));
-				float Noise1 = Generate3DNoise(NoiseInstance1, FVector(GridPos.X + DirectionBias * 0.8f, GridPos.Y + DirectionBias * 0.6f, GridPos.Z + DirectionBias * 0.2f));
-				float Noise2 = Generate3DNoise(NoiseInstance2, FVector(GridPos.X + DirectionBias * 0.3f, GridPos.Y + DirectionBias * 0.9f, GridPos.Z + DirectionBias * 0.1f));
-				float Value = FMath::Max(Area, FMath::Min(Noise1, Noise2));
-				if ( Value >= -TunnelWidth * 1.2f && Value <= TunnelWidth * 1.2f)
+				float Area = Generate3DNoise(NoiseInstance1, FVector(GridPos));
+
+				// [-1,1] 범위에서 항상 증가하면서, f(x) > 0인 부분이 더 많아지게 하는 함수
+				auto f = [](float a, float x)
 				{
-					Density = FMath::Clamp(Value / TunnelWidth, -1.f, 1.f);
-				}
-				else
-				{
-					Density = -1.f;
-				}
+						return a*x*x + x - a;
+				};
+
+				Density = f(-0.4, Area);
+				// float Noise1 = Generate3DNoise(NoiseInstance1, FVector(GridPos.X + DirectionBias * 0.8f, GridPos.Y + DirectionBias * 0.6f, GridPos.Z + DirectionBias * 0.2f));
+				// float Noise2 = Generate3DNoise(NoiseInstance2, FVector(GridPos.X + DirectionBias * 0.3f, GridPos.Y + DirectionBias * 0.9f, GridPos.Z + DirectionBias * 0.1f));
+				// float Value = FMath::Max(Area, FMath::Min(Noise1, Noise2));
+				// if ( Value >= -TunnelWidth * 1.2f && Value <= TunnelWidth * 1.2f)
+				// {
+				// 	Density = FMath::Clamp(Value / TunnelWidth, -1.f, 0.1f);
+				// }
+				// else
+				// {
+				// 	Density = CHUNK_DENSITY_MIN;
+				// }
 			}
 									
 			Densities.Set(Pair.Key, Density);
@@ -616,7 +624,7 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 				}
 				else
 				{
-					NoiseValue = -1.f;
+					NoiseValue = Area;
 				}
 			}
 			Densities.Set(Pair.Key, NoiseValue);

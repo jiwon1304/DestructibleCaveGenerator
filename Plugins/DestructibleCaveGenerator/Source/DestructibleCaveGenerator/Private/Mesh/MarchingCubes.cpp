@@ -219,6 +219,7 @@ void FCaveMarchingCubes::GenerateMeshTransVoxel(
 	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
 
+	float IsoValue = 0.0f;
 	ParallelFor(DensityArray.Num(), [&](int32 Index)
 	{
 		FTransvoxelRegular* Marcher = new FTransvoxelRegular();
@@ -240,7 +241,7 @@ void FCaveMarchingCubes::GenerateMeshTransVoxel(
 		Marcher->Step = 2;
 		Marcher->bParallelCompute = false;
 
-		Marcher->IsoValue = 0.0f;
+		Marcher->IsoValue = IsoValue;
 		mat_type MatType = DensityArray[Index].Key;
 		const ChunkDensityArray& Array = DensityArray[Index].Value;
 
@@ -268,6 +269,8 @@ void FCaveMarchingCubes::GenerateMeshTransVoxel(
 			OutMesh.LOD[LODLevel].Interior = TempMeshData;
 		}
 		delete Marcher;
+
+		// IsoValue += 0.1;
 	});
 }
 
@@ -368,7 +371,7 @@ void FCaveMarchingCubes::GenerateMeshRegular(const FChunkData* ChunkData, int32 
 				OutMesh.LOD[LODLevel].BorderRegular.Face[i] = MeshDataTransition[i];
 			}
 		}
-		IsoValue += 0.3;
+		// IsoValue += 0.3;
 		delete RegularMarcher;
 	});
 }

@@ -194,7 +194,7 @@ public:
 	// (디버그) 청크의 경계 표시		
 	void DrawDebugBounds(UWorld* World, FColor Color);
 
-	void DrawDebugPoints(UWorld* World, int Stride);
+	void DrawDebugPoints(UWorld* World, int Stride, mat_type MatType, float IsoLevel);
 
 	void DrawDebugGradients(UWorld* World, int Stride);
 

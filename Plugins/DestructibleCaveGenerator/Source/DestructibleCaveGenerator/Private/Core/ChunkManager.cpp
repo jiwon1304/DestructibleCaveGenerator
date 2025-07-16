@@ -659,7 +659,7 @@ void UChunkManager::DrawDebugBounds(UWorld* World, FColor Color)
 	}
 }
 
-void UChunkManager::DrawDebugPoints(UWorld* World, int Stride)
+void UChunkManager::DrawDebugPoints(UWorld* World, int Stride, mat_type MatType, float IsoLevel)
 {
 	if (!World) return;
 	
@@ -677,7 +677,11 @@ void UChunkManager::DrawDebugPoints(UWorld* World, int Stride)
 			{
 				continue;
 			}
-			auto Densities = Data->DensityMap[0];
+			if (MatType >= Data->DensityMap.Num())
+			{
+				MatType = 0;
+			}
+			auto Densities = Data->DensityMap[MatType];
 
 			for (auto DensityPair : Densities)
 			{
@@ -688,23 +692,18 @@ void UChunkManager::DrawDebugPoints(UWorld* World, int Stride)
 					float* Valptr = DensityPair.Value;
 					float Val = *Valptr;
 
-					// Heatmap color: -1=Blue, 0=Green, 1=Red
 					FLinearColor Col;
-					if (Val <= 0)
+					if (Val <= IsoLevel)
 					{
-						// -1 (Blue) ~ 0 (Green)
-						Col = FLinearColor::LerpUsingHSV(FLinearColor::Blue, FLinearColor::Green,
-							// FMath::Pow(Val + 1.0f / 1.0f,0.5));
-							Val + 1.0f / 1.0f);
-						// Col = FLinearColor::Red;
+						// Blue (-) → Green (IsoValue)
+						float Alpha = FMath::Clamp((Val - CHUNK_DENSITY_MIN) / (IsoLevel - CHUNK_DENSITY_MIN), 0.f, 1.f);
+						Col = FLinearColor::LerpUsingHSV(FLinearColor::Blue, FLinearColor::Green, Alpha);
 					}
 					else
 					{
-						// 0 (Green) ~ 1 (Red)
-						Col = FLinearColor::LerpUsingHSV(FLinearColor::Green, FLinearColor::Red,
-							// FMath::Pow(Val / 1.0f,0.5));
-							Val / 1.0f);
-						// Col = FLinearColor::Blue;
+						// Green (IsoValue) → Red (+)
+						float Alpha = FMath::Clamp((Val - IsoLevel) / (CHUNK_DENSITY_MAX - IsoLevel), 0.f, 1.f);
+						Col = FLinearColor::LerpUsingHSV(FLinearColor::Green, FLinearColor::Red, Alpha);
 					}
 
 					DrawDebugPoint(

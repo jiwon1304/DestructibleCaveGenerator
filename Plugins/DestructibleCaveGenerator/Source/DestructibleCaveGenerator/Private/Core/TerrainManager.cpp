@@ -214,7 +214,7 @@ void ATerrainManager::DrawDebugPoints()
 {
 	if (ChunkManager)
 	{
-		ChunkManager->DrawDebugPoints(GetWorld(), PointSamplingStride);
+		ChunkManager->DrawDebugPoints(GetWorld(), PointSamplingStride, MaterialTypeForDebug, IsoSurfaceLevelForDebug);
 	}
 }
 

@@ -167,6 +167,12 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Debug", meta=(ClampMin="1"))
 	int PointSamplingStride = 4;
 
+	UPROPERTY(EditAnywhere, Category = "Debug", meta=(ClampMin="-1", ClampMax="1"))
+	float IsoSurfaceLevelForDebug = 0;
+
+	UPROPERTY(EditAnywhere, Category = "Debug", meta=(ClampMin="0", ClampMax="255"))
+	uint8 MaterialTypeForDebug = 0;
+
 	UPROPERTY(EditAnywhere, Category = "Debug", meta=(ClampMin="1"))
 	int GradientSamplingStride = 4;
 
