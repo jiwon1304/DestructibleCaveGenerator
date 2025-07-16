@@ -1,5 +1,5 @@
 // Copyright J2K2. All Rights Reserved.
-
+// Published by J2K2. 2025.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -7,48 +7,65 @@
 #include "GameplayStatsManager.generated.h"
 
 /**
- * 
+ * Statistics related to voxel terrain destruction.
  */
 USTRUCT(BlueprintType)
 struct FDestructionStats
 {
 	GENERATED_BODY()
 
-	UPROPERTY()
+	/** Number of destruction attempts (dig operations) performed */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Destruction", meta = (ToolTip = "Number of dig operations performed by the player or system."))
 	int32 NumDigOperations = 0;
 
-	UPROPERTY()
+	/** Total number of individual voxels modified during destruction */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Destruction", meta = (ToolTip = "Total number of voxels affected by destruction events."))
 	int32 NumVoxelsModified = 0;
 
-	UPROPERTY()
+	/** Estimated total destroyed volume in cubic meters */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Destruction", meta = (ToolTip = "Approximate volume of terrain removed, in cubic meters."))
 	double EstimatedDestroyedVolumeM = 0.0;
-	
+
+	/** Updates stats when a dig operation is performed */
 	void RegisterDig(int32 NumModifiedVoxels, float VoxelSize);
 };
-//일단 구현 안하고 확장 예시로 선언만
+/**
+ * Statistics related to world exploration and movement.
+ * not Available yet
+ */
 USTRUCT(BlueprintType)
 struct FExplorationStats
 {
 	GENERATED_BODY()
 
-	UPROPERTY()
+	/** Total distance traveled by the player in meters */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Exploration", meta = (ToolTip = "Cumulative distance traveled by the player, in meters."))
 	float DistanceTraveled = 0.0f;
 
-	UPROPERTY()
+	/** Number of unique terrain chunks the player has entered */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Exploration", meta = (ToolTip = "Count of unique chunks entered during exploration."))
 	int32 NumChunksEntered = 0;
 
-	// 추후 추가
+	// Future extensions (e.g., time spent underground) can be added here
 };
-UCLASS()
+/**
+ * Tracks and aggregates gameplay statistics including destruction and exploration.
+ */
+UCLASS(BlueprintType)
 class DESTRUCTIBLECAVEGENERATOR_API UGameplayStatsManager : public UObject
 {
 	GENERATED_BODY()
+
 public:
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	/** Destruction-related statistics */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Stats", meta = (ToolTip = "Tracks voxel destruction statistics such as volume and dig count."))
 	FDestructionStats Destruction;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	/** Exploration-related statistics */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Stats", meta = (ToolTip = "Tracks player exploration progress such as distance and visited chunks."))
 	FExplorationStats Exploration;
 
+	/** Clears all stored gameplay statistics */
+	UFUNCTION(BlueprintCallable, Category = "Stats", meta = (ToolTip = "Reset all destruction and exploration statistics to default."))
 	void ResetAllStats();
 };

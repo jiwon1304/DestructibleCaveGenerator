@@ -1,5 +1,5 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
+// Copyright J2K2. All Rights Reserved.
+// Published by J2K2. 2025.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -10,31 +10,40 @@ class UTerrainDestructComponent;
 class USphereComponent;
 class UProjectileMovementComponent;
 
-UCLASS()
+/**
+ * Projectile that triggers terrain destruction upon impact or overlap.
+ */
+UCLASS(BlueprintType)
 class DESTRUCTIBLECAVEGENERATOR_API ADestructibleProjectile : public AActor
 {
 	GENERATED_BODY()
 
 public:
 	ADestructibleProjectile();
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	
+	/** Whether to destroy the projectile upon any overlap */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction", meta = (ToolTip = "Whether to destroy this projectile immediately upon overlapping another actor."))
 	bool DestroyOnOverlap=true;
 protected:
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	/** Collision sphere used for hit detection */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Components", meta = (ToolTip = "Sphere collision component used to detect overlaps or hits."))
 	USphereComponent* Collision;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	/** Optional mesh used to visually represent the projectile */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Components", meta = (ToolTip = "Static mesh used to visually represent the projectile."))
 	UStaticMeshComponent* VisualMesh;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	/** Component that applies terrain destruction when projectile impacts */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Components", meta = (ToolTip = "Handles terrain destruction behavior triggered by the projectile."))
 	UTerrainDestructComponent* DestructComponent;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	/** Movement component for handling projectile velocity and simulation */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Components", meta = (ToolTip = "Controls projectile velocity, gravity, and movement behavior."))
 	UProjectileMovementComponent* ProjectileMovement;
 	
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
+	/** Overlap handler triggered when the projectile touches another actor */
 	UFUNCTION()
 	void OnProjectileOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor,
 						 UPrimitiveComponent* OtherComp, int32 OtherBodyIndex,

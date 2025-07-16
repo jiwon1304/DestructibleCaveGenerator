@@ -1,8 +1,7 @@
 // Copyright J2K2. All Rights Reserved.
-
+// Published by J2K2. 2025.
 #include "Destruct/TerrainDestructComponent.h"
 
-#include "EngineUtils.h"
 #include "Components/SphereComponent.h"
 #include "Core/ChunkManager.h"
 #include "Core/ModifierManager.h"
