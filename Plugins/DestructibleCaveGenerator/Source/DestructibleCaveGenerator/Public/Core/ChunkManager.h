@@ -1,4 +1,5 @@
 // Copyright J2K2. All Rights Reserved.
+// Published by J2K2. 2025.
 
 #pragma once
 
@@ -8,7 +9,6 @@
 #include "UObject/Object.h"
 #include "Chunk/ChunkGenerationTask.h"
 #include "Container/ThreadSafeMap.h"
-#include "Mesh/CustomProceduralMeshComponent.h"
 #include "Mesh/MarchingCubes.h"
 #include "ChunkManager.generated.h"
 
@@ -19,31 +19,33 @@ DECLARE_LOG_CATEGORY_EXTERN(LogChunk, Warning, All);
 
 
 /**
- * Chunk load 방식에 대한 Type
+ * Describes different chunk loading strategies.
  */
 UENUM()
 enum class EChunkLoadMode : uint8
 {
 	// 청크 로드까지 대기. 싱글쓰레드 이용
-	BlockingSerial,
+	BlockingSerial       UMETA(DisplayName = "Blocking (Single Thread)"),
 	// 청크 로드까지 대기. 멀티쓰레딩 이용
-	BlockingParallel,
+	BlockingParallel     UMETA(DisplayName = "Blocking (Multi Threaded)"),
 	// 비동기로 로드. FTask 이용 
-	Task,
+	Task                 UMETA(DisplayName = "Async Task"),
 	//스케줄링 후 태스크와 대기 적절히 사용
-	ScheduledTask,
+	ScheduledTask        UMETA(DisplayName = "Scheduled Task"),
 	// 비동기로 로드. FRunnable 이용
-	Runnable,
+	Runnable             UMETA(DisplayName = "Async Runnable"),
 	// 청크 로드까지 대기. GPU 이용
-	GPUBlocking,
+	GPUBlocking          UMETA(DisplayName = "Blocking GPU"),
 	// 비동기로 로드. FTask를 이용해서 GPU에 command를 전송
-	GPUTask,
+	GPUTask              UMETA(DisplayName = "Async GPU Task"),
 	// 비동기로 로드. FRunnable을 이용해서 GPU에 command를 전송
-	GPURunnable,
+	GPURunnable          UMETA(DisplayName = "Async GPU Runnable")
 };
+/**
+ * Represents the result of a chunk data generation pass.
+ */
 struct FChunkFillResult
 {
-	//ATerrainChunk* ChunkActor = nullptr; // 데이터가 적용될 액터
 	FChunkData* GeneratedData = nullptr; // 생성된 노이즈 데이터
 	FIntVector ChunkCoord;               // 청크 좌표
 
@@ -55,7 +57,8 @@ struct FChunkFillResult
 };
 
 /**
- * 
+ * UChunkManager controls the lifecycle of terrain chunks including creation,
+ * destruction, streaming, and LOD management. It supports various async modes.
  */
 UCLASS(BlueprintType)
 class DESTRUCTIBLECAVEGENERATOR_API UChunkManager : public UObject
@@ -65,6 +68,7 @@ class DESTRUCTIBLECAVEGENERATOR_API UChunkManager : public UObject
 	friend UModifierManager;
 
 private:
+	/** Reference to owning TerrainManager */
 	UPROPERTY()
 	ATerrainManager* OwnerManager = nullptr;
 
@@ -81,48 +85,58 @@ public:
 private:
 
 public:
+	/** Chunk scheduler that dispatches prepare/upload tasks */
 	UPROPERTY()
 	UChunkScheduler* ChunkScheduler = nullptr;
 	/**
 	 * 청크 풀
 	 */
+	/** Pool of reusable terrain chunks */
 	UPROPERTY()
 	class UChunkPool* ChunkPool = nullptr;
 
 	/**
 	 * 모두 로드가 된 청크
 	 */
+	/** Map of currently active (loaded) chunks */
 	TThreadSafeMap<FIntVector, ATerrainChunk*> ActiveChunks;
 
 	/**
 	 * 액터 풀 사이즈. ChunkSizeLevel의 세제곱보다 커야 합니다.
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	/** Initial chunk pool size (must be >= ChunkSize^3) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pool", meta=(ClampMin=1, ToolTip="Initial size of the chunk pool. Should be at least larger than the chunk volume (e.g., ChunkSize^3)."))
 	int32 InitialPoolSize = 128;
 
 	/**
 	 * 청크 업데이트를 실시간으로 할 것인지의 여부
 	 */
-	UPROPERTY(EditAnywhere)
+	/** Enable streaming-based chunk updates */
+	UPROPERTY(EditAnywhere, Category="Streaming", meta=(ToolTip="If true, chunks will be updated automatically around the player."))
 	bool bUpdateStreaming = true;
 
 	/**
 	 * 실시간으로 청크 업데이트를 할 때의 범위 
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (EditCondition = "bUpdateStreaming", ClampMin = 0))
+	/** Number of chunks loaded in each direction from camera */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Streaming", meta = (EditCondition = "bUpdateStreaming", ClampMin = 0, ToolTip="Number of chunks to render in each direction from the player."))
 	int32 RenderDistance = 1;
+	
+	/** Extended generation range beyond render distance (internal use) */
 	int32 FillDistance = 0; // RenderDistance보다 넓게 설정
 
 	/**
 	 * BeginPlay에서 청크를 생성할 지의 여부
 	 */
-	UPROPERTY(EditAnywhere)
+	/** If true, load initial chunk grid at BeginPlay */
+	UPROPERTY(EditAnywhere, Category="Streaming", meta=(ToolTip="Whether to load initial chunk region on BeginPlay."))
 	bool bInitialChunkLoad = false;
 
 	/**
 	 * 청크 생성 초기값으로, BeginPlay()호출 시 x,y,z방향으로 2*InitialChunkLoadNum개의 청크가 로드됩니다.
 	 */
-	UPROPERTY(EditAnywhere, meta = (EditCondition = "bInitialChunkLoad"))
+	/** Half-extent in chunks of initial region to load around player */
+	UPROPERTY(EditAnywhere, meta = (EditCondition = "bInitialChunkLoad", ToolTip="Initial half-extent of chunks loaded in X/Y/Z from the player position."))
 	uint32 InitialChunkLoadNum = 0;
 
 	/**
@@ -134,16 +148,17 @@ public:
 	/**
 	 * 멀티쓰레딩에 사용할 쓰레드 수. 0일 경우 청크 당 쓰레드 한 개가 할당됩니다.
 	 */
-	UPROPERTY(EditAnywhere, meta = (EditCondition =
-		"ChunkLoadMode != EChunkLoadMode::BlockingSerial && ChunkLoadMode != EChunkLoadMode::Task"))
+	/** Number of threads to use for parallel chunk loading (0 = auto) */
+	UPROPERTY(EditAnywhere, meta = (EditCondition = "ChunkLoadMode != EChunkLoadMode::BlockingSerial && ChunkLoadMode != EChunkLoadMode::Task"
+		, ToolTip="Number of threads to use for chunk generation. Set to 0 to auto-distribute."))
 	uint32 NumThreads = 4;
 
 	/**
 	 * 한 프레임에 메시 생성을 할 Chunk 수. 0일 경우 모든 Chunk를 처리합니다.
 	 * Chunk Load Mode가 Task일때의 옵션입니다.
 	 */
-	UPROPERTY(EditAnywhere, meta = (EditCondition =
-		"ChunkLoadMode == EChunkLoadMode::Task"))
+	/** Max number of chunks to process per tick in Task mode */
+	UPROPERTY(EditAnywhere, meta = (EditCondition = "ChunkLoadMode == EChunkLoadMode::Task", ToolTip="Max number of chunk meshes to generate per tick in Task mode."))
 	uint32 NumMeshGeneratePerTick = 4;
 
 	/**
@@ -165,14 +180,16 @@ public:
 	/**
 	 * 복셀과 복셀 사이의 거리
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	/** Voxel size (spacing between sample points) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Generation", meta=(ClampMin=1.0, ToolTip="Spacing between voxel samples."))
 	float VoxelSize = 100.0f;
 
 	/**
 	 * 각 청크의 BoundScale
 	 * 늘리면 Flickering 현상이 줄어들음
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	/** Scale applied to bounding box to prevent flickering */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Debug", meta=(ToolTip="Bounds scaling applied to each chunk to reduce flickering or occlusion culling artifacts."))
 	float BoundsScale=5.0f;
 
 	// (디버그) 청크의 경계 표시		
@@ -216,23 +233,22 @@ private:
 
 public:
 	// 청크 좌표 변환
-	UFUNCTION(BlueprintPure)
+	UFUNCTION(BlueprintPure, Category="Coordinate", meta=(ToolTip="Converts world position to chunk coordinates."))
 	FIntVector WorldToChunkCoord(const FVector& WorldLocation) const;
 
-	UFUNCTION(BlueprintPure)
+	UFUNCTION(BlueprintPure, Category="Coordinate", meta=(ToolTip="Converts chunk coordinates to world space position."))
 	FVector ChunkToWorldLocation(const FIntVector& ChunkCoord) const;
 
-	UFUNCTION(BlueprintPure)
+	UFUNCTION(BlueprintPure, Category="Coordinate", meta=(ToolTip="Returns all chunk coordinates intersecting the given box."))
 	TSet<FIntVector> GetChunkCoordsInAABB(FBox Box) const;
 
-	//Distance 칸만큼 떨어진 Chunk들을 가져옴
-	UFUNCTION(BlueprintPure)
+	UFUNCTION(BlueprintPure, Category="Coordinate", meta=(ToolTip="Collects all chunk coordinates within a given range from a center position (in chunk units)."))
 	void GetChunkCoordsInRange(TSet<FIntVector>& OutCoords,const FVector& Center, int32 DistanceInChunks);
 public:
 	// 청크 검색 (Octree 기반)
-	UFUNCTION(BlueprintCallable)
+	UFUNCTION(BlueprintCallable, Category="Query", meta=(ToolTip="Returns all loaded chunks within a sphere centered at the given position."))
 	TArray<ATerrainChunk*> GetChunksInRadius(const FVector& Center, float Radius);
-	UFUNCTION(BlueprintCallable)
+	UFUNCTION(BlueprintCallable, Category="Query", meta=(ToolTip="Returns all loaded chunks within a given axis-aligned bounding box."))
 	TArray<ATerrainChunk*> GetChunksInBox(const FBox& Box);
 
 private:
@@ -242,7 +258,7 @@ private:
 	/**
 	 * UChunkData -> FMeshData 변환에 사용
 	 */
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere, Category="Generation", meta=(ToolTip="Instance of marching cubes used to extract mesh from voxel data."))
 	FCaveMarchingCubes MarchingCubes;
 
 	/**

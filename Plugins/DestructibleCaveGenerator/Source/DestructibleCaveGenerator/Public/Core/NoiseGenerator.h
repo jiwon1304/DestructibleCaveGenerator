@@ -1,4 +1,5 @@
 // Copyright J2K2. All Rights Reserved.
+// Published by J2K2. 2025.
 
 #pragma once
 
@@ -72,19 +73,24 @@ struct FDomainWarpSettings
 {
     GENERATED_BODY()
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DomainWarp")
+    /** Whether domain warping is enabled */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp")
     bool bEnableDomainWarp = false;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DomainWarp")
+    /** Type of domain warp algorithm */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp")
     EDomainWarpType DomainWarpType = EDomainWarpType::None;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DomainWarp")
+    /** Seed for domain warp noise */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp")
     int32 DomainWarpSeed = 1337;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DomainWarp")
+    /** Frequency of domain warp */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp")
     float DomainWarpFrequency = 0.01f;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DomainWarp")
+    /** Amplitude of domain warp */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp")
     float DomainWarpAmplitude = 1.0f;
 };
 
@@ -93,16 +99,19 @@ struct FNoiseSettings
 {
     GENERATED_BODY()
 
+    /** Type of base noise */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
     ENoiseType NoiseType = ENoiseType::OpenSimplex2;
 
+    /** Seed for the noise generator */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
     int32 Seed = 1337;
 
+    /** Base frequency for noise */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
     float Frequency = 0.1f;
 
-    // Fractal
+    // --- Fractal Options ---
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fractal")
     EFractalType FractalType = EFractalType::None;
 
@@ -118,7 +127,7 @@ struct FNoiseSettings
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fractal", meta=(EditCondition="FractalType==EFractalType::PingPong"))
     float FractalPingPongStrength = 2.0f;
 
-    // Cellular
+    // --- Cellular Options ---
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cellular", meta=(EditCondition="NoiseType==ENoiseType::Cellular"))
     ECellularDistanceFunc CellularDistanceFunc = ECellularDistanceFunc::EuclideanSq;
 
@@ -128,10 +137,11 @@ struct FNoiseSettings
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cellular", meta=(EditCondition="NoiseType==ENoiseType::Cellular"))
     float CellularJitter = 1.0f;
 
-    // Domain Warp (별도 구조체)
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="DomainWarp")
+    /** Optional domain warp settings */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp")
     FDomainWarpSettings DomainWarp;
 };
+
 
 struct FChunkData;
 class UNoiseRouter;
@@ -143,64 +153,78 @@ class UNoiseGenerator : public UObject
 
 public:
     //쓰레드 세이프할 수 있도록 각 Setting별 인스턴스 미리 생성
+    /** Initialize internal noise instances and presets */
     void Initialize();
-    /** Material 지정 */
+    
+    /** Assign material list for runtime use */
     void SetMaterials(const TArray<UMaterialInterface*>& InMaterials) { Materials = InMaterials; }
     
+    /** Main noise settings */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
     FNoiseSettings Settings;
 
     // NoiseRouter 참조 (DensityFunction 시스템 사용 시)
+    /** External density function system (used when GenerationMode = CavePresets or Hybrid) */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
     class UNoiseRouter* NoiseRouter = nullptr;
 
     // === 새로운 CavePreset 시스템 ===
     
     /** CavePreset 관리자 참조 */
+    /** Reference to the CavePreset manager */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cave System")
     class UCavePresetManager* CavePresetManager = nullptr;
 
     /** 노이즈 생성 모드 */
+    /** Mode used for terrain noise generation */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cave System")
     ENoiseGenerationMode GenerationMode = ENoiseGenerationMode::CavePresets;
 
     /** 하이브리드 모드에서의 블렌딩 비율 (0.0 = Legacy, 1.0 = CavePreset) */
+    /** Blend ratio used in hybrid mode (0 = Legacy, 1 = CavePreset) */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cave System",
               meta=(EditCondition="GenerationMode==ENoiseGenerationMode::Hybrid", ClampMin="0.0", ClampMax="1.0"))
     float HybridBlendRatio = 0.5f;
 
     // === Blueprint 인터페이스 ===
-    
+    // === Blueprint Interface ===
+
     /** 노이즈 생성 모드 설정 */
+    /** Set active noise generation mode */
     UFUNCTION(BlueprintCallable, Category="Cave System")
     void SetGenerationMode(ENoiseGenerationMode NewMode);
 
     /** CavePresetManager 설정 */
+    /** Assign CavePresetManager */
     UFUNCTION(BlueprintCallable, Category="Cave System")
     void SetCavePresetManager(UCavePresetManager* Manager);
 
     /** 하이브리드 블렌딩 비율 설정 */
+    /** Set blend ratio for hybrid mode */
     UFUNCTION(BlueprintCallable, Category="Cave System")
     void SetHybridBlendRatio(float Ratio);
 
     // === 기존 메서드 (개선됨) ===
-    
+    /** Fill given chunk data with noise values */
     void FillChunkData(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
-
+    
+    /** Generate 3D noise value at world position */
     UFUNCTION(BlueprintCallable, Category="Noise")
     float Generate3DNoise(const FVector& Position) const;
+    /** Generate 3D noise using a specific noise instance */
     float Generate3DNoise(const TSharedPtr<FastNoiseLite>& InNoiseInstance, const FVector& Position) const;
-
+    /** Generate 2D noise value at world position */
     UFUNCTION(BlueprintCallable, Category="Noise")
     float Generate2DNoise(const FVector2D& Position) const;
 
 private:
     /** 생성용 Material */
+    /** Internal materials used for terrain generation */
     UPROPERTY()
     TArray<UMaterialInterface*> Materials;
     
     // === 생성 모드별 구현 ===
-    
+    // --- Chunk Filling Implementations ---
     /** Legacy FNoiseSettings 방식으로 청크 데이터 채우기 */
     void FillChunkDataLegacy(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
     
@@ -214,7 +238,8 @@ private:
     void FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
     
     // === FastNoiseLite 인스턴스 캐시 ===
-    
+    // --- FastNoiseLite Caching ---
+
     /** 메인 노이즈 인스턴스를 위한 TMap 캐시 */
     mutable TMap<uint32, TSharedPtr<FastNoiseLite>> NoiseInstances;
     

@@ -1,4 +1,5 @@
 // Copyright J2K2. All Rights Reserved.
+// Published by J2K2. 2025.
 
 #pragma once
 
@@ -12,7 +13,11 @@ class UNiagaraComponent;
 class UNiagaraSystem;
 class ATerrainChunk;
 class UCavePreset;
-
+/**
+ * TerrainManager manages procedural terrain generation and destruction,
+ * including chunk streaming, noise-based voxel generation, LOD control,
+ * and integration with cave presets and destruction effects.
+ */
 UCLASS(BlueprintType, Blueprintable)
 class DESTRUCTIBLECAVEGENERATOR_API ATerrainManager : public AActor
 {
@@ -21,87 +26,80 @@ class DESTRUCTIBLECAVEGENERATOR_API ATerrainManager : public AActor
 public:
 	ATerrainManager();
 	~ATerrainManager();
-	// 청크 관리자
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	/** Main chunk manager handling terrain chunk lifecycle */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Terrain")
 	class UChunkManager* ChunkManager;
 
-	// 노이즈 생성기
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	/** Noise generator for voxel density calculation */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Terrain")
 	class UNoiseGenerator* NoiseGenerator;
 
-	// LOD 계산기
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	/** LOD calculator for terrain chunks */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Terrain")
 	class ULODCalculator* LODCalculator;
 
-	//지형 런타임 변형
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	/** Runtime terrain modifier system */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Terrain")
 	class UModifierManager* ModifierManager;
-	UFUNCTION(BlueprintCallable)
+	
+	UFUNCTION(BlueprintCallable, Category="Terrain")
 	UModifierManager* GetModifierManager() const { return ModifierManager; }
-	UPROPERTY(EditAnywhere, Category = "Performance|TimeBudget")
+	
+
+	/** Configuration for time budget-based tick scheduling */
+	UPROPERTY(EditAnywhere, Category = "Performance|TimeBudget", meta=(ToolTip="Time budget configuration to control chunk update CPU usage per frame"))
 	FTimeBudgetConfig TimeBudgetConfig;
 
+	/** Runtime state of the time budget system */
 	FTimeBudgetState TimeBudgetState;
-
+	
 
 	//파티클 관련 코드, 추후 별도 매니저로 이동
-	// 파티클용 Niagara 매핑
-	/*
-	UPROPERTY(EditAnywhere, Category = "Destruction|Particles")
-	TMap<uint8, UNiagaraSystem*> MaterialTypeToParticleMap;
-
-	// 디폴트 파티클 시스템 (FX_ParticleTest)
-	UPROPERTY(EditAnywhere, Category = "Destruction|Particles")
-	UNiagaraSystem* DefaultDestructionParticle;
-	
-	UFUNCTION(BlueprintCallable, Category = "Destruction|Particles")
-	void SpawnDestructionParticle(uint8 MaterialType, const FVector& Location/*, const FVector& Velocity = FVector::ZeroVector#1#);
-	*/
 	// Niagara 시스템 기본값
-	UPROPERTY(EditAnywhere, Category = "Destruction FX")
+	/** Default Niagara system for destruction FX */
+	UPROPERTY(EditAnywhere, Category = "Destruction FX", meta=(ToolTip="Default particle system for destruction effects"))
 	UNiagaraSystem* DefaultDestructionSystem;
 
-	// 머티리얼 타입별 NiagaraComponent 맵
+	/** Mapping of material type to pooled NiagaraComponents for FX reuse */
 	UPROPERTY()
 	TMap<uint8, UNiagaraComponent*> NiagaraEmitters;
 
-	// 머티리얼 타입별 파괴 위치 큐
-	TMap<uint8, TArray<FVector>> MaterialDestructionPositions;
+	/*// 머티리얼 타입별 파괴 위치 큐
+	TMap<uint8, TArray<FVector>> MaterialDestructionPositions;*/
 private:
 	void InitDestructionFX();
-
-	/*UFUNCTION(BlueprintCallable, Category = "DestructionFX")
-	void QueueDestructionFX(uint8 MaterialType, const FVector& WorldPos);
-private:
-	void FlushDestructionFX();*/
 public:
+	/** Immediately spawn destruction FX at given locations */
 	UFUNCTION(BlueprintCallable, Category = "DestructionFX")
 	void TriggerDestructionFXImmediate(uint8 MaterialType, const TArray<FVector>& Locations,const int SpawnCount=0);
 
 public:
 	
 	// === 새로운 CavePreset 시스템 ===
+	// === CavePreset System ===
 	
-	/** CavePreset 관리자 */
+
+	/** Cave preset manager instance */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cave System")
 	class UCavePresetManager* CavePresetManager;
 
 	// === 기본 프리셋 라이브러리 ===
 	
-	/** 기본 프리셋 클래스들 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cave System")
+	/** Default cave presets registered by name and class */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cave System", meta=(ToolTip="Preset name to class mapping used to initialize presets at startup"))
 	TMap<FName, TSubclassOf<class UCavePreset>> DefaultPresetClasses;
 
-	/** 시작 시 기본 프리셋들을 자동으로 로드할지 여부 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cave System")
+	/** Whether to load default cave presets at BeginPlay */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cave System", meta=(ToolTip="Load all default presets when BeginPlay is called"))
 	bool bAutoLoadDefaultPresets = true;
 
-	// 참조 위치 (플레이어 위치)
+	/** Current player reference location for distance-based processing */
 	FVector ReferenceLocation;
 
 	// === Blueprint 인터페이스 ===
 	//나중에 다른 정보나 배열로 바꿀 수 있음
 	//Chunk 등에서 카메라 기반으로 처리할 때 사용
+	/** Cached reference to player camera (used for LOD calculations) */
 	UPROPERTY()
 	APlayerCameraManager* CachedCameraManager;
 	
@@ -155,30 +153,35 @@ public:
 
 	// 거리 기반 LOD 업데이트
 	// 메시 생성 및 로드
+	/** Updates terrain LODs based on ReferenceLocation */
 	UFUNCTION(BlueprintCallable)
 	void UpdateLOD();
 
-	UPROPERTY(EditAnywhere)
+	// === Debug Draw Settings ===
+	UPROPERTY(EditAnywhere, Category = "Debug")
 	bool bDrawDebugPoint = false;
 
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere, Category = "Debug")
 	bool bDrawDebugGradient = false;
 
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere, Category = "Debug", meta=(ClampMin="1"))
 	int PointSamplingStride = 4;
 
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere, Category = "Debug", meta=(ClampMin="1"))
 	int GradientSamplingStride = 4;
-	
-	UPROPERTY(EditAnywhere)
+
+	UPROPERTY(EditAnywhere, Category = "Debug")
 	bool bDrawBounds = false;
-	UPROPERTY(EditAnywhere)
+
+	UPROPERTY(EditAnywhere, Category = "Debug")
 	bool bLogTimeBudget = false;
+
 	// === 이벤트 ===
 	
 	/** 지형 새로고침 시 호출되는 이벤트 */
 	DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnTerrainRefreshed, const TArray<FIntVector>&, RefreshedChunks);
-	UPROPERTY(BlueprintAssignable)
+	/** Called when terrain is refreshed */
+	UPROPERTY(BlueprintAssignable, Category = "Events")
 	FOnTerrainRefreshed OnTerrainRefreshed;
 	
 protected:
@@ -225,8 +228,8 @@ private:
 	void DrawDebugPoints();
 	void DrawDebugGradients();
 public:
-	//UPROPERTY(EditDefaultsOnly)
-	UPROPERTY(EditAnywhere)
+	/** Material asset list indexed by MaterialType (uint8) */
+	UPROPERTY(EditAnywhere, Category="Terrain", meta=(ToolTip="Materials used for different voxel types"))
 	TArray<UMaterialInterface*> MaterialList;
 
 	UMaterialInterface* GetMaterial(uint8 Type) const;

@@ -1,21 +1,25 @@
 // Copyright J2K2. All Rights Reserved.
+// Published by J2K2. 2025.
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
 #include "ModifierManager.generated.h"
-// 청크 단위 delegate
-//DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FVoxelDestructionEvent, FIntVector, ChunkCoord, const TArray<FDestructionEvent>&, Events);
 
-// 전역 리스트 delegate
-//DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVoxelDestructionGlobalEvent, const TArray<FDestructionEvent>&, Events);
-// 단일 청크 이벤트
+/**
+ * Delegate triggered when a single chunk is modified by voxel destruction.
+ */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVoxelDestructionEvent, const FDestructionEventContext&, Context);
 
-// 전체 이벤트 (여러 청크)
+/**
+ * Delegate triggered globally when multiple chunks are modified at once.
+ */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVoxelDestructionGlobalEvent, const TArray<FDestructionEventContext>&, Contexts);
 
+/**
+ * Internal structure to represent a pending dig operation.
+ */
 struct FPendingDigOperation
 {
 	FSphere Sphere;
@@ -24,7 +28,8 @@ struct FPendingDigOperation
 };
 
 /**
- * 
+ * UModifierManager handles runtime voxel destruction (and possibly addition/smoothing in the future).
+ * Delegates changes to the appropriate TerrainManager and manages retry logic for chunk modification.
  */
 UCLASS(BlueprintType)
 class DESTRUCTIBLECAVEGENERATOR_API UModifierManager : public UObject
@@ -32,32 +37,36 @@ class DESTRUCTIBLECAVEGENERATOR_API UModifierManager : public UObject
 	GENERATED_BODY()
 
 public:
-	/** 초기화 함수 (TerrainManager 주입 등) */
+	/** Initialize the manager with a reference to the TerrainManager */
 	void Initialize(class ATerrainManager* InTerrainManager);
+
+	/** Called per-frame to handle retry logic */
 	void Tick(float DeltaTime);
 
-	/** ShapeComponent 기반 파괴 (Sphere, Box, Capsule 등 다형 지원) */
-	int32 DigWithShape(const UShapeComponent* ShapeComponent,float Strength);
-	
+	/** Attempt to dig using a generic ShapeComponent (e.g., Sphere, Box, Capsule) */
+	UFUNCTION(BlueprintCallable, Category="Voxel")
+	int32 DigWithShape(const UShapeComponent* ShapeComponent, float Strength);
+
+	/** Dig with a spherical volume */
+	UFUNCTION(BlueprintCallable, Category="Voxel")
 	int32 DigWithSphere(const FSphere& Sphere, float Strength);
-	int32 DigWithSphere(const FSphere& Sphere, float Strength,TSet<FIntVector>& FailedCoords,const TSet<FIntVector>* MaskingCoords=nullptr);
 
-	/** 향후 AddTerrain, SmoothTerrain 등으로 확장 가능 */
-	/*void AddTerrainSphere(const FVector& Center, float Radius, float Strength);
-	void SmoothTerrainSphere(const FVector& Center, float Radius);*/
+	/** Dig with sphere and expose FailedCoords + MaskingCoords for controlled editing */
+	int32 DigWithSphere(const FSphere& Sphere, float Strength, TSet<FIntVector>& FailedCoords, const TSet<FIntVector>* MaskingCoords = nullptr);
 
-	//Map으로 ChunkCoord-복셀 정보 배열로 매핑됨
-	UPROPERTY(BlueprintAssignable)
+	/** Event triggered per chunk upon voxel destruction */
+	UPROPERTY(BlueprintAssignable, Category="Voxel")
 	FVoxelDestructionEvent OnVoxelDestruction;
-	//복셀 정보 배열를 전부 합쳐서 한번에 보냄
-	UPROPERTY(BlueprintAssignable)
+
+	/** Event triggered globally with all affected chunks */
+	UPROPERTY(BlueprintAssignable, Category="Voxel")
 	FVoxelDestructionGlobalEvent OnVoxelDestructionGlobal;
+
 private:
-	/** Chunk 및 Voxel 수정에 필요한 TerrainManager
-	 *  ChunkManager만 가져도 될지 확인 필요
-	 */
+	/** Reference to TerrainManager used for voxel manipulation */
 	UPROPERTY()
 	ATerrainManager* TerrainManager;
 
+	/** List of pending retry operations */
 	TArray<FPendingDigOperation> RetryList;
 };
