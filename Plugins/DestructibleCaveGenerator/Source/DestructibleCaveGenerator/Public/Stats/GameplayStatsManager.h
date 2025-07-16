@@ -65,7 +65,7 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Stats", meta = (ToolTip = "Tracks player exploration progress such as distance and visited chunks."))
 	FExplorationStats Exploration;
 
-	/** Clears all stored gameplay statistics */
+	/*/** Clears all stored gameplay statistics #1#
 	UFUNCTION(BlueprintCallable, Category = "Stats", meta = (ToolTip = "Reset all destruction and exploration statistics to default."))
-	void ResetAllStats();
+	void ResetAllStats();*/
 };

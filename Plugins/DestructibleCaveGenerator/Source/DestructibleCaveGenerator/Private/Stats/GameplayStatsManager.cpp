@@ -2,8 +2,6 @@
 
 #include "Stats/GameplayStatsManager.h"
 
-#include "Core/ChunkManager.h"
-
 void FDestructionStats::RegisterDig(int32 NumModifiedVoxels,float VoxelSize)
 {
 	NumDigOperations++;
