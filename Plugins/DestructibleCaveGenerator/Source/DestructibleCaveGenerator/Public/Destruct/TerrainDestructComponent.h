@@ -8,6 +8,28 @@
 
 class UChunkManager;
 class UModifierManager;
+UENUM(BlueprintType)
+enum class ETerrainDestructShapeType : uint8
+{
+	Sphere,
+	//Box,
+	// Capsule, Cylinder, Mesh 등 확장 가능
+};
+
+USTRUCT(BlueprintType)
+struct FTerrainDestructShape
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere)
+	ETerrainDestructShapeType ShapeType = ETerrainDestructShapeType::Sphere;
+
+	UPROPERTY(EditAnywhere, meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Sphere"))
+	float Radius = 300.0f;
+
+	/*UPROPERTY(EditAnywhere, meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Box"))
+	FVector HalfExtent = FVector(300.0f);*/
+};
 /**
  * Component that applies terrain destruction using a shape (e.g., sphere, box) as a volume.
  * Can be used by projectiles or other actors to affect the voxel terrain.
@@ -19,29 +41,27 @@ class DESTRUCTIBLECAVEGENERATOR_API UTerrainDestructComponent : public USceneCom
 
 public:
 	UTerrainDestructComponent();
-
 protected:
 	virtual void BeginPlay() override;
-
 public:
 	// Called every frame
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
 	                           FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void OnRegister() override;
 
-public:
+	/*
 	//나중에 다른걸로 변경해야함
-	/** Shape used to define the area of terrain destruction (e.g., SphereComponent) */
+	/** Shape used to define the area of terrain destruction (e.g., SphereComponent) #1#
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Terrain", meta = (ExposeOnSpawn = true, ToolTip = "Shape used to define the destruction area (e.g., Sphere, Box). Must be a UShapeComponent.")) 
 	UShapeComponent* ShapeComponent;
+	*/
+	/** Destruction shape definition */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction")
+	FTerrainDestructShape DestructShape;
 
 	/** Destruction strength applied to affected voxels. Negative values may mean full removal. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction", meta = (ToolTip = "Strength of the destruction applied to voxels within the shape. If negative, full removal may be assumed."))
 	float Strength = -1.0f;
-	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction")
-	bool bTickApplyEnabled = false;*/
-	/*UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction")
-	bool bAutoApplyOnBeginPlay = false;*/
 
 	/**
 	 * Applies destruction using the current shape and strength settings.
