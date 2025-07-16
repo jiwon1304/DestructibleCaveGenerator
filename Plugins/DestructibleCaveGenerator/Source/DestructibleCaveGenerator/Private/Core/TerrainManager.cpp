@@ -617,7 +617,7 @@ void ATerrainManager::InitDestructionFX()
 
 		if (NiagaraComp)
 		{
-			NiagaraComp->SetAutoActivate(false);
+			//NiagaraComp->SetAutoActivate(false);
 			NiagaraComp->SetVariableMaterial(FName("User.ChunkMaterial"), MaterialList[i]);
 			NiagaraEmitters.Add(i, NiagaraComp);
 		}
