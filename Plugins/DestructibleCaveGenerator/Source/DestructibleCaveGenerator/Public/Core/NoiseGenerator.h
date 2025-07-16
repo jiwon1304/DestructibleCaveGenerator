@@ -161,7 +161,7 @@ public:
     
     /** Main noise settings */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
-    FNoiseSettings Settings;
+    TArray<FNoiseSettings> Settings;
 
     // NoiseRouter 참조 (DensityFunction 시스템 사용 시)
     /** External density function system (used when GenerationMode = CavePresets or Hybrid) */
