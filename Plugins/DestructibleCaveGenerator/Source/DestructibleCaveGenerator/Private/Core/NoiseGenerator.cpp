@@ -3,17 +3,11 @@
 #include "Core/NoiseGenerator.h"
 #include "Chunk/ChunkData.h"
 #include "Container/HeightArray.h"
-#include "Core/Noise/NoiseRouter.h"
-#include "Core/Noise/DensityContext.h"
-#include "Core/CavePresetManager.h"
-#include "Core/Noise/CavePreset.h"
-#include "Core/Noise/DensityFunction.h"
 #include "Container/ThreadSafeMap.h"
 
 //TSharedPtr<FastNoiseLite> NoiseInstance;
 void UNoiseGenerator::Initialize()
 {
-	/*TSharedPtr<FastNoiseLite>NoiseInstance =  *///GetNoiseInstance(Settings);
 	for (auto Setting : Settings)
 	{
 		GetNoiseInstance(Setting);
@@ -38,6 +32,7 @@ TSharedPtr<FastNoiseLite> UNoiseGenerator::GetNoiseInstance(const FNoiseSettings
     {
         return NoiseInstances[Hash];
     }
+	
 	//병렬 처리 시 이 구간에 오면 안됨
     TSharedPtr<FastNoiseLite> NewInstance = MakeShared<FastNoiseLite>();
     SetupFNL(*NewInstance, InSettings, false);
@@ -140,37 +135,6 @@ void UNoiseGenerator::SetGenerationMode(ENoiseGenerationMode NewMode)
 	UE_LOG(LogTemp, Log, TEXT("UNoiseGenerator::SetGenerationMode - Changed to %d"), (int32)GenerationMode);
 }
 
-void UNoiseGenerator::SetCavePresetManager(UCavePresetManager* Manager)
-{
-	CavePresetManager = Manager;
-	
-	if (Manager)
-	{
-		UE_LOG(LogTemp, Log, TEXT("UNoiseGenerator::SetCavePresetManager - Successfully set CavePresetManager"));
-		
-		// 현재 ActivePreset 상태 확인
-		UCavePreset* ActivePreset = Manager->GetActiveCavePreset();
-		if (ActivePreset)
-		{
-			UE_LOG(LogTemp, Log, TEXT("UNoiseGenerator::SetCavePresetManager - ActivePreset is set: %s"), *ActivePreset->GetName());
-		}
-		else
-		{
-			UE_LOG(LogTemp, Warning, TEXT("UNoiseGenerator::SetCavePresetManager - ActivePreset is null, CavePresets mode will fallback to Legacy"));
-		}
-	}
-	else
-	{
-		UE_LOG(LogTemp, Warning, TEXT("UNoiseGenerator::SetCavePresetManager - Manager is null"));
-	}
-}
-
-void UNoiseGenerator::SetHybridBlendRatio(float Ratio)
-{
-	HybridBlendRatio = FMath::Clamp(Ratio, 0.0f, 1.0f);
-	UE_LOG(LogTemp, Log, TEXT("UNoiseGenerator::SetHybridBlendRatio - Set to %f"), HybridBlendRatio);
-}
-
 void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
 {
 	if (!ChunkData) return;
@@ -180,14 +144,6 @@ void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& Chu
 	{
 	case ENoiseGenerationMode::Legacy:
 		FillChunkDataLegacy(ChunkData, ChunkCoord);
-		break;
-		
-	case ENoiseGenerationMode::CavePresets:
-		FillChunkDataCavePresets(ChunkData, ChunkCoord);
-		break;
-		
-	case ENoiseGenerationMode::Hybrid:
-		FillChunkDataHybrid(ChunkData, ChunkCoord);
 		break;
 
 	case ENoiseGenerationMode::DemoScene:
@@ -204,26 +160,24 @@ void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& Chu
 void UNoiseGenerator::FillChunkDataLegacy(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::FillChunkDataLegacy)
-	const bool bUseNoiseRouter = (NoiseRouter && NoiseRouter->LayerFunctions.Contains("FinalDensity"));
 
 	// 루프에 진입하기 전에 필요한 NoiseInstance를 지역 변수에 단 한 번만 가져옴
 	TSharedPtr<FastNoiseLite> LocalNoiseInstance = nullptr;
-	if (!bUseNoiseRouter)
+
+	//미리 생성되어 있어야 함
+	const TSharedPtr<FastNoiseLite>* FoundInstance = NoiseInstances.Find(GetSettingsHash(Settings[0]));
+	if (FoundInstance)
 	{
-		//미리 생성되어 있어야 함
-		const TSharedPtr<FastNoiseLite>* FoundInstance = NoiseInstances.Find(GetSettingsHash(Settings[0]));
-		if (FoundInstance)
-		{
-			LocalNoiseInstance = *FoundInstance;
-		}
-		else
-		{
-			// 병렬 처리 중에 이 경로로 들어오면 안 됩니다.
-			// 만약 들어왔다면, Init 단계에서 인스턴스가 생성되지 않았다는 의미입니다.
-			ensureAlwaysMsgf(false, TEXT("Noise instance for legacy mode was not pre-cached!"));
-			return; // 또는 에러 처리
-		}
+		LocalNoiseInstance = *FoundInstance;
 	}
+	else
+	{
+		// 병렬 처리 중에 이 경로로 들어오면 안 됩니다.
+		// 만약 들어왔다면, Init 단계에서 인스턴스가 생성되지 않았다는 의미입니다.
+		ensureAlwaysMsgf(false, TEXT("Noise instance for legacy mode was not pre-cached!"));
+		return; // 또는 에러 처리
+	}
+
 	for (int32 idx = 0; idx < Materials.Num(); ++idx)
 	{
 		ChunkDensityArray Densities;
@@ -237,19 +191,7 @@ void UNoiseGenerator::FillChunkDataLegacy(FChunkData* ChunkData, const FIntVecto
 			// 복셀의 복셀 그리드 기준 위치
 			FIntVector GridPos = ChunkOrigin + LocalPosition;
 
-			float NoiseValue = 0.f;
-
-			// DensityFunction 시스템이 연결되어 있다면 FDensityContext 기반 평가 사용
-			if (bUseNoiseRouter)
-			{
-				FDensityContext Context(GridPos.X, GridPos.Z, GridPos.Y);
-				NoiseValue += NoiseRouter->EvaluateNoiseLayer("FinalDensity", Context);
-			}
-			else
-			{
-				NoiseValue += Generate3DNoise(LocalNoiseInstance,FVector(GridPos + FIntVector(7*idx,3*idx,12345*idx)));
-				//NoiseValue += Generate3DNoise(FVector(GridPos + FIntVector(7*idx,3*idx,12345*idx)));
-			}
+			float NoiseValue = Generate3DNoise(LocalNoiseInstance,FVector(GridPos + FIntVector(7*idx,3*idx,12345*idx)));
 									
 			Densities.Set(Pair.Key, NoiseValue);
 		}
@@ -257,148 +199,26 @@ void UNoiseGenerator::FillChunkDataLegacy(FChunkData* ChunkData, const FIntVecto
 	}	
 }
 
-void UNoiseGenerator::FillChunkDataCavePresets(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
-{
-	// 상세한 디버그 로그 추가
-	if (!CavePresetManager)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("UNoiseGenerator::FillChunkDataCavePresets - CavePresetManager is null, falling back to Legacy"));
-		FillChunkDataLegacy(ChunkData, ChunkCoord);
-		return;
-	}
-	
-	UCavePreset* ActivePreset = CavePresetManager->GetActiveCavePreset();
-	if (!ActivePreset)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("UNoiseGenerator::FillChunkDataCavePresets - ActivePreset is null (CavePresetManager exists but no active preset), falling back to Legacy"));
-		
-		// 사용 가능한 프리셋 목록 출력
-		TArray<FName> AvailablePresets = CavePresetManager->GetAvailablePresetNames();
-		if (AvailablePresets.Num() > 0)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("UNoiseGenerator::FillChunkDataCavePresets - Available presets in library: %d"), AvailablePresets.Num());
-			for (const FName& PresetName : AvailablePresets)
-			{
-				UE_LOG(LogTemp, Warning, TEXT("UNoiseGenerator::FillChunkDataCavePresets - Available preset: %s"), *PresetName.ToString());
-			}
-		}
-		else
-		{
-			UE_LOG(LogTemp, Warning, TEXT("UNoiseGenerator::FillChunkDataCavePresets - No presets available in library"));
-		}
-		
-		FillChunkDataLegacy(ChunkData, ChunkCoord);
-		return;
-	}
-	
-	UE_LOG(LogTemp, VeryVerbose, TEXT("UNoiseGenerator::FillChunkDataCavePresets - Using ActivePreset: %s"), *ActivePreset->GetName());
-
-	UDensityFunction* DensityFunc = CavePresetManager->GetCurrentDensityFunction();
-	if (!DensityFunc)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("UNoiseGenerator::FillChunkDataCavePresets - No DensityFunction available, falling back to Legacy"));
-		FillChunkDataLegacy(ChunkData, ChunkCoord);
-		return;
-	}
-	
-	for (int32 x = -CHUNK_MARGIN; x < CHUNK_SIZE + CHUNK_MARGIN + 1; ++x)
-	{
-		for (int32 y = -CHUNK_MARGIN; y < CHUNK_SIZE + CHUNK_MARGIN + 1; ++y)
-		{
-			for (int32 z = -CHUNK_MARGIN; z < CHUNK_SIZE + CHUNK_MARGIN + 1; ++z)
-			{
-				FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
-				FIntVector LocalPosition = FIntVector(x, y, z);
-				FIntVector GridPos = ChunkOrigin + LocalPosition;
-
-				// DensityFunction 평가
-				FDensityContext Context(GridPos.X, GridPos.Z, GridPos.Y);
-				float DensityValue = DensityFunc->Evaluate(Context);
-
-				ChunkData->SetDensityForAllArrays(x,y,z,DensityValue);
-				// // DensityFunction 기반 머티리얼 결정
-				// mat_type MaterialType;
-				// if (DensityValue < -0.5f) MaterialType = 0;      // 공기
-				// else if (DensityValue < 0.0f) MaterialType = 3;  // 동굴 경계
-				// else if (DensityValue < 0.5f) MaterialType = 1;  // 일반 암석
-				// else MaterialType = 2;                           // 단단한 암석
-				//
-				// ChunkData.MaterialData.Set(x,y,z, MaterialType);
-			}
-		}
-	}
-}
-
-void UNoiseGenerator::FillChunkDataHybrid(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
-{
-
-	for (int32 x = -CHUNK_MARGIN; x < CHUNK_SIZE + CHUNK_MARGIN + 1; ++x)
-	{
-		for (int32 y = -CHUNK_MARGIN; y < CHUNK_SIZE + CHUNK_MARGIN + 1; ++y)
-		{
-			for (int32 z = -CHUNK_MARGIN; z < CHUNK_SIZE + CHUNK_MARGIN + 1; ++z)
-			{
-				FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
-				FIntVector LocalPosition = FIntVector(x, y, z);
-				FIntVector GridPos = ChunkOrigin + LocalPosition;
-
-				// Legacy 노이즈값
-				float LegacyValue = Generate3DNoise(FVector(GridPos));
-				
-				// CavePreset 값
-				float CavePresetValue = 0.0f;
-				if (CavePresetManager && CavePresetManager->GetActiveCavePreset())
-				{
-					if (UDensityFunction* DensityFunc = CavePresetManager->GetCurrentDensityFunction())
-					{
-						FDensityContext Context(GridPos.X, GridPos.Z, GridPos.Y);
-						CavePresetValue = DensityFunc->Evaluate(Context);
-					}
-				}
-				
-				// 블렌딩
-				float BlendedValue = FMath::Lerp(LegacyValue, CavePresetValue, HybridBlendRatio);
-
-				// // 블렌딩된 값에 기반한 머티리얼 결정
-				// mat_type MaterialType;
-				// if (BlendedValue < -0.3f) MaterialType = 0;
-				// else if (BlendedValue < 0.0f) MaterialType = 3;
-				// else if (BlendedValue < 0.3f) MaterialType = 1;
-				// else MaterialType = 2;
-				//
-				// ChunkData.MaterialData.Set(x,y,z, MaterialType);
-
-				ChunkData->SetDensityForAllArrays(x,y,z,BlendedValue);
-
-			}
-		}
-	}
-}
-
 // FCaveMarchingCubes::GenerateMeshDemoScene 참고
 void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::FillChunkDataLegacy)
-	//const bool bUseNoiseRouter = (NoiseRouter && NoiseRouter->LayerFunctions.Contains("FinalDensity"));
-
+	
 	// 루프에 진입하기 전에 필요한 NoiseInstance를 지역 변수에 단 한 번만 가져옴
 	TSharedPtr<FastNoiseLite> LocalNoiseInstance = nullptr;
-	// if (!bUseNoiseRouter)
-	// {
-		//미리 생성되어 있어야 함
-		const TSharedPtr<FastNoiseLite>* FoundInstance = NoiseInstances.Find(GetSettingsHash(Settings[0]));
-		if (FoundInstance)
-		{
-			LocalNoiseInstance = *FoundInstance;
-		}
-		else
-		{
-			// 병렬 처리 중에 이 경로로 들어오면 안 됩니다.
-			// 만약 들어왔다면, Init 단계에서 인스턴스가 생성되지 않았다는 의미입니다.
-			ensureAlwaysMsgf(false, TEXT("Noise instance for legacy mode was not pre-cached!"));
-			return; // 또는 에러 처리
-		}
-	//}
+
+	const TSharedPtr<FastNoiseLite>* FoundInstance = NoiseInstances.Find(GetSettingsHash(Settings[0]));
+	if (FoundInstance)
+	{
+		LocalNoiseInstance = *FoundInstance;
+	}
+	else
+	{
+		// 병렬 처리 중에 이 경로로 들어오면 안 됩니다.
+		// 만약 들어왔다면, Init 단계에서 인스턴스가 생성되지 않았다는 의미입니다.
+		ensureAlwaysMsgf(false, TEXT("Noise instance for legacy mode was not pre-cached!"));
+		return; // 또는 에러 처리
+	}
 
 	UE_LOG(LogTemp, Log, TEXT("[NOTICE] Please Make 4 Settings at Noise Generator!!!"));
 	TSharedPtr<FastNoiseLite> NoiseInstance1 = *NoiseInstances.Find(GetSettingsHash(Settings[1]));
@@ -631,5 +451,4 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 		}
 		ChunkData->DensityMap.Add(idx, MoveTemp(Densities));
 	}
-	
 }

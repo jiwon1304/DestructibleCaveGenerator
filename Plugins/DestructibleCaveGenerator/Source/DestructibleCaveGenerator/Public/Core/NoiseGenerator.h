@@ -13,8 +13,6 @@ UENUM(BlueprintType)
 enum class ENoiseGenerationMode : uint8
 {
     Legacy      UMETA(DisplayName = "Legacy FNoiseSettings"),
-    CavePresets UMETA(DisplayName = "CavePreset DensityFunction"),
-    Hybrid      UMETA(DisplayName = "Hybrid Blending"),
     DemoScene   UMETA(DisplayName = "DemoScene")
 };
 
@@ -163,28 +161,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
     TArray<FNoiseSettings> Settings;
 
-    // NoiseRouter 참조 (DensityFunction 시스템 사용 시)
-    /** External density function system (used when GenerationMode = CavePresets or Hybrid) */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
-    class UNoiseRouter* NoiseRouter = nullptr;
-
-    // === 새로운 CavePreset 시스템 ===
-    
-    /** CavePreset 관리자 참조 */
-    /** Reference to the CavePreset manager */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cave System")
-    class UCavePresetManager* CavePresetManager = nullptr;
-
     /** 노이즈 생성 모드 */
     /** Mode used for terrain noise generation */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cave System")
-    ENoiseGenerationMode GenerationMode = ENoiseGenerationMode::CavePresets;
-
-    /** 하이브리드 모드에서의 블렌딩 비율 (0.0 = Legacy, 1.0 = CavePreset) */
-    /** Blend ratio used in hybrid mode (0 = Legacy, 1 = CavePreset) */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cave System",
-              meta=(EditCondition="GenerationMode==ENoiseGenerationMode::Hybrid", ClampMin="0.0", ClampMax="1.0"))
-    float HybridBlendRatio = 0.5f;
+    ENoiseGenerationMode GenerationMode = ENoiseGenerationMode::DemoScene;
 
     // === Blueprint 인터페이스 ===
     // === Blueprint Interface ===
@@ -194,17 +174,7 @@ public:
     UFUNCTION(BlueprintCallable, Category="Cave System")
     void SetGenerationMode(ENoiseGenerationMode NewMode);
 
-    /** CavePresetManager 설정 */
-    /** Assign CavePresetManager */
-    UFUNCTION(BlueprintCallable, Category="Cave System")
-    void SetCavePresetManager(UCavePresetManager* Manager);
-
-    /** 하이브리드 블렌딩 비율 설정 */
-    /** Set blend ratio for hybrid mode */
-    UFUNCTION(BlueprintCallable, Category="Cave System")
-    void SetHybridBlendRatio(float Ratio);
-
-    // === 기존 메서드 (개선됨) ===
+    // === 기존 메서드 ===
     /** Fill given chunk data with noise values */
     void FillChunkData(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
     
@@ -228,12 +198,6 @@ private:
     /** Legacy FNoiseSettings 방식으로 청크 데이터 채우기 */
     void FillChunkDataLegacy(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
     
-    /** CavePreset DensityFunction 방식으로 청크 데이터 채우기 */
-    void FillChunkDataCavePresets(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
-    
-    /** Hybrid 방식으로 청크 데이터 채우기 */
-    void FillChunkDataHybrid(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
-
     /** DemoScene용 */
     void FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
     

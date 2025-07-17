@@ -12,7 +12,6 @@
 class UNiagaraComponent;
 class UNiagaraSystem;
 class ATerrainChunk;
-class UCavePreset;
 /**
  * TerrainManager manages procedural terrain generation and destruction,
  * including chunk streaming, noise-based voxel generation, LOD control,
@@ -75,24 +74,6 @@ public:
 
 public:
 	
-	// === 새로운 CavePreset 시스템 ===
-	// === CavePreset System ===
-	
-
-	/** Cave preset manager instance */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cave System")
-	class UCavePresetManager* CavePresetManager;
-
-	// === 기본 프리셋 라이브러리 ===
-	
-	/** Default cave presets registered by name and class */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cave System", meta=(ToolTip="Preset name to class mapping used to initialize presets at startup"))
-	TMap<FName, TSubclassOf<class UCavePreset>> DefaultPresetClasses;
-
-	/** Whether to load default cave presets at BeginPlay */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cave System", meta=(ToolTip="Load all default presets when BeginPlay is called"))
-	bool bAutoLoadDefaultPresets = true;
-
 	/** Current player reference location for distance-based processing */
 	FVector ReferenceLocation;
 
@@ -102,22 +83,6 @@ public:
 	/** Cached reference to player camera (used for LOD calculations) */
 	UPROPERTY()
 	APlayerCameraManager* CachedCameraManager;
-	
-	/** CavePreset 설정 */
-	UFUNCTION(BlueprintCallable, Category = "Cave System")
-	void SetCavePreset(class UCavePreset* NewPreset, bool bBlendTransition = true);
-
-	/** 이름으로 CavePreset 설정 */
-	UFUNCTION(BlueprintCallable, Category = "Cave System")
-	void SetCavePresetByName(FName PresetName, bool bBlendTransition = true);
-
-	/** 현재 CavePreset 반환 */
-	UFUNCTION(BlueprintCallable, Category = "Cave System")
-	class UCavePreset* GetCurrentCavePreset() const;
-
-	/** 사용 가능한 CavePreset 목록 반환 */
-	UFUNCTION(BlueprintCallable, Category = "Cave System")
-	TArray<FName> GetAvailableCavePresets() const;
 
 	/** 노이즈 생성 모드 설정 */
 	UFUNCTION(BlueprintCallable, Category = "Cave System")
@@ -140,16 +105,6 @@ public:
 	/** 특정 영역 내 청크들 새로고침 */
 	UFUNCTION(BlueprintCallable, Category = "Cave System")
 	void RefreshChunksInBounds(const FBox& Bounds);
-
-	// === 프리셋 관리 ===
-	
-	/** CavePreset 추가 */
-	UFUNCTION(BlueprintCallable, Category = "Cave System")
-	void AddCavePreset(FName PresetName, class UCavePreset* Preset);
-
-	/** 클래스에서 CavePreset 생성 */
-	UFUNCTION(BlueprintCallable, Category = "Cave System")
-	class UCavePreset* CreateCavePresetFromClass(TSubclassOf<class UCavePreset> PresetClass);
 
 	// 거리 기반 LOD 업데이트
 	// 메시 생성 및 로드
@@ -198,20 +153,7 @@ protected:
 	virtual void PostInitializeComponents()override;
 
 private:
-	// === 초기화 ===
 	
-	/** CavePreset 시스템 초기화 */
-	void InitializeCavePresetSystem();
-	
-	/** 기본 프리셋들 로드 */
-	void LoadDefaultPresets();
-
-	// === 이벤트 핸들러 ===
-	
-	/** CavePreset 변경 시 호출 */
-	UFUNCTION()
-	void OnCavePresetChanged(class UCavePreset* NewPreset);
-
 	// === 청크 재생성 관련 ===
 	
 	/** 재생성이 필요한 청크들 */
