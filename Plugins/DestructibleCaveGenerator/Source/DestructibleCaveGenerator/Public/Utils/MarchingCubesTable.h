@@ -1,4 +1,4 @@
-// Copyright J2K2. All Rights Reserved.
+// Copyright 2025 J2K2. All Rights Reserved.
 
 #pragma once
 constexpr int32 MarchingCubesTable[256][16] =

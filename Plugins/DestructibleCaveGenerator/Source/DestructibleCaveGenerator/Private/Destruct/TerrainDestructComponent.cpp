@@ -1,5 +1,5 @@
-// Copyright J2K2. All Rights Reserved.
-// Published by J2K2. 2025.
+// Copyright 2025 J2K2. All Rights Reserved.
+
 #include "Destruct/TerrainDestructComponent.h"
 
 #include "Components/SphereComponent.h"
@@ -7,7 +7,6 @@
 #include "Core/ModifierManager.h"
 #include "Core/TerrainManager.h"
 #include "Core/TerrainSubsystem.h"
-
 
 UTerrainDestructComponent::UTerrainDestructComponent()
 {
@@ -19,7 +18,6 @@ UTerrainDestructComponent::UTerrainDestructComponent()
 void UTerrainDestructComponent::BeginPlay()
 {
 	Super::BeginPlay();
-
 }
 
 void UTerrainDestructComponent::TickComponent(float DeltaTime, ELevelTick TickType,

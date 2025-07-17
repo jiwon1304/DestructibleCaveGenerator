@@ -1,5 +1,5 @@
-// Copyright J2K2. All Rights Reserved.
-// Published by J2K2. 2025.
+// Copyright 2025 J2K2. All Rights Reserved.
+
 using UnrealBuildTool;
 using System.IO;
 
@@ -11,7 +11,6 @@ public class DestructibleCaveGenerator : ModuleRules
 		
 		PublicIncludePaths.AddRange(
 			new string[] {
-				// FastNoiseLite ThirdParty 라이브러리 경로 추가
 				Path.Combine(ModuleDirectory, "../ThirdParty")
 			}
 			);

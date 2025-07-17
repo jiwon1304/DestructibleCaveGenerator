@@ -1,5 +1,4 @@
-// Copyright J2K2. All Rights Reserved.
-// Published by J2K2. 2025.
+// Copyright 2025 J2K2. All Rights Reserved.
 
 #include "Core/Scheduler/ChunkScheduler.h"
 
@@ -9,7 +8,6 @@
 #include "Core/TerrainManager.h"
 #include "Core/Scheduler/TimeBudgetSystem.h"
 #include "Kismet/GameplayStatics.h"
-
 
 FChunkTask::FChunkTask(ATerrainChunk* InChunk, float InPriority, double InCost)
 	: Chunk(InChunk), Priority(InPriority), EstimatedCost(InCost)

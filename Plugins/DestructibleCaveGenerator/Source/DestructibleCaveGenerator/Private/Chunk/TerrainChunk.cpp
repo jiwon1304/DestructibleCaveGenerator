@@ -1,5 +1,5 @@
-// Copyright J2K2. All Rights Reserved.
-// Published by J2K2. 2025.
+// Copyright 2025 J2K2. All Rights Reserved.
+
 #include "Chunk/TerrainChunk.h"
 
 #include "MaterialDomain.h"
@@ -7,7 +7,6 @@
 #include "Core/ChunkManager.h"
 #include "Core/TerrainManager.h"
 #include "Mesh/CustomProceduralMeshComponent.h"
-
 
 // Sets default values
 ATerrainChunk::ATerrainChunk()

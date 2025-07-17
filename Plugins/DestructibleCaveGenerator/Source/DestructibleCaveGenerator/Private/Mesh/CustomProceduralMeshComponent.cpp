@@ -1,4 +1,5 @@
 // Copyright Epic Games, Inc. All Rights Reserved. 
+// Modified from UE original source code
 
 #include "Mesh/CustomProceduralMeshComponent.h"
 #include "BodySetupEnums.h"

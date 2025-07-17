@@ -1,3 +1,5 @@
+// Copyright 2025 J2K2. All Rights Reserved.
+
 // 관련 매크로
 #pragma once
 

@@ -1,5 +1,6 @@
-// Copyright J2K2. All Rights Reserved.
-// Published by J2K2. 2025.
+// Copyright Epic Games, Inc. All Rights Reserved. 
+// Modified from UE original source code
+
 #include "Mesh/Mesher/VoxelMesher.h"
 
 #ifdef VOXEL_USE_GRADIENT_AS_NORMAL

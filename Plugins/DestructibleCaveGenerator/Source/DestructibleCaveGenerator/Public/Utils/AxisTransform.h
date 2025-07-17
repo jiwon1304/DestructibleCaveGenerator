@@ -1,3 +1,5 @@
+// Copyright 2025 J2K2. All Rights Reserved.
+
 #pragma once
 
 namespace AxisTransform
