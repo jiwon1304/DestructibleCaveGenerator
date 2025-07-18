@@ -34,7 +34,8 @@ public class DestructibleCaveGenerator : ModuleRules
 				"RenderCore",
 				"Renderer",
 				"TraceLog",
-				"PhysicsCore"
+				"PhysicsCore",
+				"InputCore"
 				// ... add other public dependencies that you statically link with here ...
 			}
 			);

@@ -1,6 +1,7 @@
 {
 	"FileVersion": 3,
 	"Version": 1,
+	"EngineVersion": "5.5.4",
 	"VersionName": "1.0",
 	"FriendlyName": "DestructibleCaveGenerator",
 	"Description": "",
@@ -39,8 +40,7 @@
 		},
 		{
 			"Name": "Niagara",
-			"Enabled": true,
-			"Optional": true
+			"Enabled": true
 		}
 	]
 }

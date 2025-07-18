@@ -4,12 +4,14 @@
 
 #include "EngineUtils.h"
 #include "Core/TerrainManager.h"
+#include "GameFramework/InputSettings.h"
 #include "Stats/GameplayStatsManager.h"
 
 void UTerrainSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	StatsManager = NewObject<UGameplayStatsManager>(this);
+	SetupInput();
 }
 
 void UTerrainSubsystem::Deinitialize()
@@ -36,4 +38,42 @@ ATerrainManager* UTerrainSubsystem::GetTerrainManager()
 		}
 	}
 	return TerrainManager;
+}
+void UTerrainSubsystem::SetupInput()
+{
+	if (UInputSettings* Settings = const_cast<UInputSettings*>(GetDefault<UInputSettings>()))
+	{
+		// Axis Mappings
+		TArray<FInputAxisKeyMapping> AxisMappings = {
+			{ "MoveUp", EKeys::E,            1.0f },
+			{ "MoveUp", EKeys::LeftControl, -1.0f },
+			{ "MoveUp", EKeys::Q,           -1.0f },
+			{ "MoveUp", EKeys::SpaceBar,     1.0f }
+		};
+
+		for (const FInputAxisKeyMapping& Mapping : AxisMappings)
+		{
+			if (!Settings->GetAxisMappings().Contains(Mapping))
+			{
+				Settings->AddAxisMapping(Mapping);
+			}
+		}
+
+		// Action Mappings
+		TArray<FInputActionKeyMapping> ActionMappings = {
+			{ "ProfileCommand", EKeys::P },
+			{ "ToggleGhostMode", EKeys::R },
+			{ "ToggleLight", EKeys::F }
+		};
+
+		for (const FInputActionKeyMapping& Mapping : ActionMappings)
+		{
+			if (!Settings->GetActionMappings().Contains(Mapping))
+			{
+				Settings->AddActionMapping(Mapping);
+			}
+		}
+
+		Settings->SaveKeyMappings();
+	}
 }

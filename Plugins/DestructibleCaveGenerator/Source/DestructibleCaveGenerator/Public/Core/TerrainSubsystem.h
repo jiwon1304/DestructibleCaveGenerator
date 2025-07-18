@@ -29,6 +29,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Terrain")
 	ATerrainManager* GetTerrainManager();
 
+	void SetupInput();
+
 	UFUNCTION(BlueprintCallable,Category = "Terrain Subsystem")
 	UGameplayStatsManager* GetStatsManager() const { return StatsManager; }
 private:
