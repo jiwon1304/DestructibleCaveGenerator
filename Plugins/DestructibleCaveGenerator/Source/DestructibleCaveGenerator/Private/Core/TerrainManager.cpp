@@ -27,6 +27,7 @@ ATerrainManager::ATerrainManager()
 	LODCalculator = CreateDefaultSubobject<ULODCalculator>(TEXT("LODCalculator"));
 	ModifierManager = CreateDefaultSubobject<UModifierManager>(TEXT("ModifierManager"));
 
+	MaterialList.Add(UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface));
 	//Procedural 부착용
 	//RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 

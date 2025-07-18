@@ -149,6 +149,9 @@ class UNoiseGenerator : public UObject
     GENERATED_BODY()
 
 public:
+    /** Create default noise settings */
+    UNoiseGenerator();
+    
     //쓰레드 세이프할 수 있도록 각 Setting별 인스턴스 미리 생성
     /** Initialize internal noise instances and presets */
     void Initialize(TArray<UMaterialInterface*> InMaterials);
@@ -160,7 +163,7 @@ public:
     /** 노이즈 생성 모드 */
     /** Mode used for terrain noise generation */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cave System")
-    ENoiseGenerationMode GenerationMode = ENoiseGenerationMode::DemoScene;
+    ENoiseGenerationMode GenerationMode = ENoiseGenerationMode::Legacy;
 
     // === Blueprint 인터페이스 ===
     // === Blueprint Interface ===

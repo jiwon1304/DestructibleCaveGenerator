@@ -7,6 +7,14 @@
 
 DCG_DISABLE_OPTIMIZATION
 
+UNoiseGenerator::UNoiseGenerator()
+{
+	if (Settings.IsEmpty())
+	{
+		Settings.Add(FNoiseSettings());
+	}
+}
+
 //TSharedPtr<FastNoiseLite> NoiseInstance;
 void UNoiseGenerator::Initialize(TArray<UMaterialInterface*> InMaterials)
 {
