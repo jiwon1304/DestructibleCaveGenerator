@@ -38,7 +38,7 @@ void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize,int32 InMinSize, 
 
 void UChunkPool::RequestResize(int32 NewSize)
 {
-    UE_LOG(LogChunk, Warning, TEXT("PoolResized %d->%d"),CurrentPoolSize,NewSize);
+    UE_LOG(LogDCG, Warning, TEXT("PoolResized %d->%d"),CurrentPoolSize,NewSize);
     TargetPoolSize = FMath::Clamp(FMath::RoundUpToPowerOfTwo(NewSize), MinPoolSize, MaxPoolSize);
     ResizeState = (TargetPoolSize > CurrentPoolSize) ? EChunkPoolResizeState::Expanding :
                   (TargetPoolSize < CurrentPoolSize) ? EChunkPoolResizeState::Shrinking :
@@ -84,7 +84,7 @@ void UChunkPool::TickResize()
         ResizeState = EChunkPoolResizeState::None;
     }
 
-    //UE_LOG(LogChunk, Warning, TEXT("Resized to %d"), CurrentPoolSize)
+    //UE_LOG(LogDCG, Warning, TEXT("Resized to %d"), CurrentPoolSize)
 }
 
 ATerrainChunk* UChunkPool::RentChunk()
@@ -110,7 +110,7 @@ ATerrainChunk* UChunkPool::RentChunk()
         }
         else
         {
-            UE_LOG(LogTemp, Error, TEXT("Failed to create chunk during RentChunk"));
+            UE_LOG(LogDCG, Error, TEXT("Failed to create chunk during RentChunk"));
         }
         return NewChunk;
     }
@@ -182,7 +182,7 @@ ATerrainChunk* UChunkPool::CreateNewChunk() const
     UWorld* World = GetWorld(); // 더 안전하고 보편적
     if (!World || !*ChunkClass)
     {
-        UE_LOG(LogTemp, Error, TEXT("UChunkPool::CreateNewChunk: Invalid World or ChunkClass"));
+        UE_LOG(LogDCG, Error, TEXT("UChunkPool::CreateNewChunk: Invalid World or ChunkClass"));
         return nullptr;
     }
     FActorSpawnParameters SpawnParams;

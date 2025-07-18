@@ -151,11 +151,8 @@ class UNoiseGenerator : public UObject
 public:
     //쓰레드 세이프할 수 있도록 각 Setting별 인스턴스 미리 생성
     /** Initialize internal noise instances and presets */
-    void Initialize();
-    
-    /** Assign material list for runtime use */
-    void SetMaterials(const TArray<UMaterialInterface*>& InMaterials) { Materials = InMaterials; }
-    
+    void Initialize(TArray<UMaterialInterface*> InMaterials);
+
     /** Main noise settings */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
     TArray<FNoiseSettings> Settings;

@@ -68,7 +68,7 @@ void ATerrainManager::BeginPlay()
 	}
 	if (NoiseGenerator)
 	{
-		NoiseGenerator->Initialize();
+		NoiseGenerator->Initialize(MaterialList);
 	}
 	/*static ConstructorHelpers::FObjectFinder<UNiagaraSystem> DefaultParticleFinder(
 	TEXT("/All/Plugins/DestructibleCaveGenerator/FX_ParticleTest.FX_ParticleTest"));
@@ -224,14 +224,14 @@ void ATerrainManager::SetNoiseGenerationMode(ENoiseGenerationMode Mode)
 	if (NoiseGenerator)
 	{
 		NoiseGenerator->SetGenerationMode(Mode);
-		UE_LOG(LogTemp, Log, TEXT("ATerrainManager::SetNoiseGenerationMode - Set to %d"), (int32)Mode);
+		UE_LOG(LogDCG, Log, TEXT("ATerrainManager::SetNoiseGenerationMode - Set to %d"), (int32)Mode);
 
 		// 모드 변경 시 지형 새로고침
 		RefreshTerrain(true);
 	}
 	else
 	{
-		UE_LOG(LogTemp, Warning, TEXT("ATerrainManager::SetNoiseGenerationMode - NoiseGenerator is null"));
+		UE_LOG(LogDCG, Warning, TEXT("ATerrainManager::SetNoiseGenerationMode - NoiseGenerator is null"));
 	}
 }
 
@@ -244,7 +244,7 @@ void ATerrainManager::RefreshTerrain(bool bForceRegeneration)
 {
 	if (!ChunkManager || !ChunkManager->ChunkPool)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("ATerrainManager::RefreshTerrain - ChunkManager or ChunkPool is null"));
+		UE_LOG(LogDCG, Warning, TEXT("ATerrainManager::RefreshTerrain - ChunkManager or ChunkPool is null"));
 		return;
 	}
 
@@ -261,7 +261,7 @@ void ATerrainManager::RefreshTerrain(bool bForceRegeneration)
 		}
 
 		MarkChunksForRegeneration(AllChunks);
-		UE_LOG(LogTemp, Log, TEXT("ATerrainManager::RefreshTerrain - Marked %d chunks for regeneration"),
+		UE_LOG(LogDCG, Log, TEXT("ATerrainManager::RefreshTerrain - Marked %d chunks for regeneration"),
 		       AllChunks.Num());
 	}
 }
@@ -302,7 +302,7 @@ void ATerrainManager::RefreshChunksInRadius(const FVector& Center, float Radius)
 	}
 
 	MarkChunksForRegeneration(ChunksToRefresh);
-	UE_LOG(LogTemp, Log, TEXT("ATerrainManager::RefreshChunksInRadius - Marked %d chunks for regeneration"),
+	UE_LOG(LogDCG, Log, TEXT("ATerrainManager::RefreshChunksInRadius - Marked %d chunks for regeneration"),
 	       ChunksToRefresh.Num());
 }
 
@@ -340,7 +340,7 @@ void ATerrainManager::RefreshChunksInBounds(const FBox& Bounds)
 	}
 
 	MarkChunksForRegeneration(ChunksToRefresh);
-	UE_LOG(LogTemp, Log, TEXT("ATerrainManager::RefreshChunksInBounds - Marked %d chunks for regeneration"),
+	UE_LOG(LogDCG, Log, TEXT("ATerrainManager::RefreshChunksInBounds - Marked %d chunks for regeneration"),
 	       ChunksToRefresh.Num());
 }
 
@@ -351,7 +351,7 @@ void ATerrainManager::MarkChunksForRegeneration(const TArray<FIntVector>& ChunkC
 		ChunksToRegenerate.Add(ChunkCoord);
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("ATerrainManager::MarkChunksForRegeneration - Added %d chunks to regeneration queue"),
+	UE_LOG(LogDCG, Log, TEXT("ATerrainManager::MarkChunksForRegeneration - Added %d chunks to regeneration queue"),
 	       ChunkCoords.Num());
 }
 
@@ -382,7 +382,7 @@ void ATerrainManager::ProcessChunkRegeneration()
 	if (ProcessedChunks.Num() > 0)
 	{
 		OnTerrainRefreshed.Broadcast(ProcessedChunks);
-		UE_LOG(LogTemp, Log, TEXT("ATerrainManager::ProcessChunkRegeneration - Processed %d chunks"),
+		UE_LOG(LogDCG, Log, TEXT("ATerrainManager::ProcessChunkRegeneration - Processed %d chunks"),
 		       ProcessedChunks.Num());
 	}
 }

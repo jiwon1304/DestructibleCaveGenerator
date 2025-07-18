@@ -8,7 +8,6 @@
 #include "Core/Scheduler/ChunkScheduler.h"
 #include "DrawDebugHelpers.h"
 #include "Async/ParallelFor.h"
-DEFINE_LOG_CATEGORY(LogChunk)
 
 UChunkManager::UChunkManager()
 {
@@ -66,7 +65,7 @@ ATerrainChunk* UChunkManager::LoadChunk(const FIntVector& ChunkCoord, const UNoi
 
 	// 풀에 여유가 없으면 PendingChunks에 추가
 	// PendingChunks.Enqueue(ChunkCoord);
-	UE_LOG(LogChunk, Warning, TEXT("Pool is empty."))
+	UE_LOG(LogDCG, Warning, TEXT("Pool is empty."))
 	return nullptr;
 }
 
@@ -251,7 +250,7 @@ void UChunkManager::UpdateChunks(const FVector& ReferenceLocation, UNoiseGenerat
 	//     break;
 
 	default:
-		UE_LOG(LogTemp, Error, TEXT("Invalid EChunkLoadMode specified."));
+		UE_LOG(LogDCG, Error, TEXT("Invalid EChunkLoadMode specified."));
 		break;
 	}
 	////PROFILE_END("UpdateChunks")
@@ -679,7 +678,7 @@ void UChunkManager::DrawDebugPoints(UWorld* World, int Stride, mat_type MatType,
 			}
 			if (MatType >= Data->DensityMap.Num())
 			{
-				MatType = 0;
+				return;
 			}
 			auto Densities = Data->DensityMap[MatType];
 

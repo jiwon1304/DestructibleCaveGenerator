@@ -2,7 +2,7 @@
 
 #include "Mesh/Mesher/TransvoxelRegular.h"
 
-#include "Core/Macros.h"
+#include "Core/DCGMacros.h"
 
 DCG_DISABLE_OPTIMIZATION
 

@@ -12,3 +12,5 @@
 #define CHUNK_MARGIN 1 
 #define CHUNK_DENSITY_MIN -1.f
 #define CHUNK_DENSITY_MAX 1.f
+
+DECLARE_LOG_CATEGORY_EXTERN(LogDCG, Display, All);

@@ -62,7 +62,7 @@ int32 UTerrainDestructComponent::ApplyDestruction()
 
 	if (!ModifierManager)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("UTerrainDestructComponent: Failed to find ModifierManager"));
+		UE_LOG(LogDCG, Warning, TEXT("UTerrainDestructComponent: Failed to find ModifierManager"));
 		return 0;
 	}
 
@@ -80,7 +80,7 @@ int32 UTerrainDestructComponent::ApplyDestruction()
 		}*/
 
 	default:
-		UE_LOG(LogTemp, Warning, TEXT("UTerrainDestructComponent: Unknown shape type."));
+		UE_LOG(LogDCG, Warning, TEXT("UTerrainDestructComponent: Unknown shape type."));
 		break;
 	}
 

@@ -5,12 +5,19 @@
 #include "Container/HeightArray.h"
 #include "Container/ThreadSafeMap.h"
 
+DCG_DISABLE_OPTIMIZATION
+
 //TSharedPtr<FastNoiseLite> NoiseInstance;
-void UNoiseGenerator::Initialize()
+void UNoiseGenerator::Initialize(TArray<UMaterialInterface*> InMaterials)
 {
 	for (auto Setting : Settings)
 	{
 		GetNoiseInstance(Setting);
+	}
+	Materials = InMaterials;
+	if (Materials.IsEmpty())
+	{
+		UE_LOG(LogDCG, Error, TEXT("Material List is not set."))
 	}
 }
 uint32 UNoiseGenerator::GetSettingsHash(const FNoiseSettings& InSettings) const
@@ -115,7 +122,7 @@ float UNoiseGenerator::Generate3DNoise(const TSharedPtr<FastNoiseLite>& InNoiseI
 	if (!InNoiseInstance.IsValid())
 	{
 		// 유효하지 않은 인스턴스가 들어온 경우 에러를 로그하고 0을 반환
-		UE_LOG(LogTemp, Warning, TEXT("Generate3DNoise called with an invalid NoiseInstance."));
+		UE_LOG(LogDCG, Warning, TEXT("Generate3DNoise called with an invalid NoiseInstance."));
 		return 0.f;
 	}
 
@@ -132,7 +139,7 @@ float UNoiseGenerator::Generate2DNoise(const FVector2D& Position) const
 void UNoiseGenerator::SetGenerationMode(ENoiseGenerationMode NewMode)
 {
 	GenerationMode = NewMode;
-	UE_LOG(LogTemp, Log, TEXT("UNoiseGenerator::SetGenerationMode - Changed to %d"), (int32)GenerationMode);
+	UE_LOG(LogDCG, Log, TEXT("UNoiseGenerator::SetGenerationMode - Changed to %d"), (int32)GenerationMode);
 }
 
 void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
@@ -151,7 +158,7 @@ void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& Chu
 		break;
 			
 	default:
-		UE_LOG(LogTemp, Warning, TEXT("UNoiseGenerator::FillChunkData - Unknown GenerationMode, falling back to Legacy"));
+		UE_LOG(LogDCG, Warning, TEXT("UNoiseGenerator::FillChunkData - Unknown GenerationMode, falling back to Legacy"));
 		FillChunkDataLegacy(ChunkData, ChunkCoord);
 		break;
 	}
@@ -177,7 +184,7 @@ void UNoiseGenerator::FillChunkDataLegacy(FChunkData* ChunkData, const FIntVecto
 		ensureAlwaysMsgf(false, TEXT("Noise instance for legacy mode was not pre-cached!"));
 		return; // 또는 에러 처리
 	}
-
+	
 	for (int32 idx = 0; idx < Materials.Num(); ++idx)
 	{
 		ChunkDensityArray Densities;
@@ -191,7 +198,7 @@ void UNoiseGenerator::FillChunkDataLegacy(FChunkData* ChunkData, const FIntVecto
 			// 복셀의 복셀 그리드 기준 위치
 			FIntVector GridPos = ChunkOrigin + LocalPosition;
 
-			float NoiseValue = Generate3DNoise(LocalNoiseInstance,FVector(GridPos + FIntVector(7*idx,3*idx,12345*idx)));
+			float NoiseValue = Generate3DNoise(LocalNoiseInstance,FVector(GridPos + FIntVector(idx<<10,idx<<14,idx<<6)));
 									
 			Densities.Set(Pair.Key, NoiseValue);
 		}
@@ -207,6 +214,11 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 	// 루프에 진입하기 전에 필요한 NoiseInstance를 지역 변수에 단 한 번만 가져옴
 	TSharedPtr<FastNoiseLite> LocalNoiseInstance = nullptr;
 
+	if (Settings.IsEmpty())
+	{
+		UE_LOG(LogDCG, Error, TEXT("You need at least one noise setting in NoiseGenerator."))
+		return;
+	}
 	const TSharedPtr<FastNoiseLite>* FoundInstance = NoiseInstances.Find(GetSettingsHash(Settings[0]));
 	if (FoundInstance)
 	{

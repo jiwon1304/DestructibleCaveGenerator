@@ -13,7 +13,6 @@
 class ATerrainChunk;
 class UChunkScheduler;
 struct FMarchingCubes;
-DECLARE_LOG_CATEGORY_EXTERN(LogChunk, Warning, All);
 
 
 /**

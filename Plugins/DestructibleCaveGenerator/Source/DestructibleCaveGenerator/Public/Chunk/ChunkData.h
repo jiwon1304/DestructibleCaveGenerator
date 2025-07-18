@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "Container/LinearArray3D.h"
 #include "Container/MortonArray32.h"
-#include "Core/Macros.h"
+#include "Core/DCGMacros.h"
 #include "UObject/Object.h"
 #include "Containers/Queue.h"
 #include "ChunkData.generated.h"

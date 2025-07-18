@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/DCGMacros.h"
 #include "TimeBudgetSystem.generated.h"
 /**
  * Enum representing distinct task categories used in time budgeting.
@@ -92,7 +93,7 @@ public:
 		const int32 SectionCount = static_cast<int32>(ETimeBudgetSection::Max);
 		if (Config.SectionWeights.Num() != SectionCount)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("FTimeBudgetState::Initialize - SectionWeights size mismatch. Expected %d, got %d"), SectionCount, Config.SectionWeights.Num());
+			UE_LOG(LogDCG, Warning, TEXT("FTimeBudgetState::Initialize - SectionWeights size mismatch. Expected %d, got %d"), SectionCount, Config.SectionWeights.Num());
 			return;
 		}
 		if (Config.bUseFixedTimes)
@@ -113,7 +114,7 @@ public:
 			}
 			if (TotalWeight <= 0.f)
 			{
-				UE_LOG(LogTemp, Warning, TEXT("FTimeBudgetState::Initialize - Total weight is zero or negative"));
+				UE_LOG(LogDCG, Warning, TEXT("FTimeBudgetState::Initialize - Total weight is zero or negative"));
 				return;
 			}
 
@@ -174,7 +175,7 @@ public:
 	}
 	void LogSectionTimes() const
 	{
-		UE_LOG(LogTemp, Log, TEXT("[TimeBudget] --- Frame Time Budget ---"));
+		UE_LOG(LogDCG, Log, TEXT("[TimeBudget] --- Frame Time Budget ---"));
 		for (int32 i = 0; i < static_cast<int32>(ETimeBudgetSection::Max); ++i)
 		{
 			ETimeBudgetSection Section = static_cast<ETimeBudgetSection>(i);
@@ -185,11 +186,11 @@ public:
 			FString SectionName = StaticEnum<ETimeBudgetSection>()->GetNameStringByValue(i);
 			if (Spent && Limit)
 			{
-				UE_LOG(LogTemp, Log, TEXT("  [%s] Spent: %.2f ms / Limit: %.2f ms"), *SectionName, *Spent, *Limit);
+				UE_LOG(LogDCG, Log, TEXT("  [%s] Spent: %.2f ms / Limit: %.2f ms"), *SectionName, *Spent, *Limit);
 			}
 			else
 			{
-				UE_LOG(LogTemp, Warning, TEXT("  [%s] No data (Spent or Limit missing)"), *SectionName);
+				UE_LOG(LogDCG, Warning, TEXT("  [%s] No data (Spent or Limit missing)"), *SectionName);
 			}
 		}
 	}

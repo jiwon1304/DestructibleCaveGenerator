@@ -1,7 +1,7 @@
 // Copyright 2025 J2K2. All Rights Reserved.
 
 #include "Mesh/Mesher/FTransvoxelTransition.h"
-#include "Core/Macros.h"
+#include "Core/DCGMacros.h"
 #include "ThirdParty/Transvoxel/Transvoxel.h"
 
 DCG_DISABLE_OPTIMIZATION

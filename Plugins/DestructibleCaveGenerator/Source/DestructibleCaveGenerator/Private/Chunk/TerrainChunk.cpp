@@ -191,7 +191,7 @@ UMaterialInterface* ATerrainChunk::GetMaterial(uint8 MaterialType) const
 		return OverrideMaterialMap[MaterialType];
 
 	if (Manager.IsValid())	return Manager->GetMaterial(MaterialType);
-	UE_LOG(LogChunk,Error,TEXT("TerrainChunk::Tick : Material type %d not found"),MaterialType);
+	UE_LOG(LogDCG,Error,TEXT("TerrainChunk::Tick : Material type %d not found"),MaterialType);
 	return UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface);
 }
 
