@@ -50,7 +50,8 @@ public class DestructibleCaveGenerator : ModuleRules
 				"Engine",
 				"Slate",
 				"SlateCore", 
-				"SubPlugin", "Niagara",
+				//"SubPlugin", 
+				"Niagara",
 				// ... add private dependencies that you statically link with here ...
 			}
 			);

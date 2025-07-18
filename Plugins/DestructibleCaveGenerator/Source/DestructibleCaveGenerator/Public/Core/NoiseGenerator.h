@@ -16,7 +16,7 @@ enum class ENoiseGenerationMode : uint8
 };
 
 UENUM(BlueprintType)
-enum class ENoiseType : uint8
+enum class ECaveNoiseType : uint8
 {
     OpenSimplex2,
     OpenSimplex2S,
@@ -98,7 +98,7 @@ struct FNoiseSettings
 
     /** Type of base noise */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
-    ENoiseType NoiseType = ENoiseType::OpenSimplex2;
+    ECaveNoiseType NoiseType = ECaveNoiseType::OpenSimplex2;
 
     /** Seed for the noise generator */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
@@ -125,13 +125,13 @@ struct FNoiseSettings
     float FractalPingPongStrength = 2.0f;
 
     // --- Cellular Options ---
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cellular", meta=(EditCondition="NoiseType==ENoiseType::Cellular"))
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cellular", meta=(EditCondition="NoiseType==ECaveNoiseType::Cellular"))
     ECellularDistanceFunc CellularDistanceFunc = ECellularDistanceFunc::EuclideanSq;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cellular", meta=(EditCondition="NoiseType==ENoiseType::Cellular"))
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cellular", meta=(EditCondition="NoiseType==ECaveNoiseType::Cellular"))
     ECellularReturnType CellularReturnType = ECellularReturnType::Distance;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cellular", meta=(EditCondition="NoiseType==ENoiseType::Cellular"))
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cellular", meta=(EditCondition="NoiseType==ECaveNoiseType::Cellular"))
     float CellularJitter = 1.0f;
 
     /** Optional domain warp settings */

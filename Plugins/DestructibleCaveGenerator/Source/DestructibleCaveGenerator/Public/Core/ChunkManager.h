@@ -134,20 +134,20 @@ public:
 	 * 청크 생성 초기값으로, BeginPlay()호출 시 x,y,z방향으로 2*InitialChunkLoadNum개의 청크가 로드됩니다.
 	 */
 	/** Half-extent in chunks of initial region to load around player */
-	UPROPERTY(EditAnywhere, meta = (EditCondition = "bInitialChunkLoad", ToolTip="Initial half-extent of chunks loaded in X/Y/Z from the player position."))
+	UPROPERTY(EditAnywhere, Category="Streaming", meta = (EditCondition = "bInitialChunkLoad", ToolTip="Initial half-extent of chunks loaded in X/Y/Z from the player position."))
 	uint32 InitialChunkLoadNum = 0;
 
 	/**
 	 * 청크 생성 모드. 동기/비동기/GPU를 지원합니다.
 	 */
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere,Category="Chunk Manager")
 	EChunkLoadMode ChunkLoadMode = EChunkLoadMode::BlockingSerial;
 
 	/**
 	 * 멀티쓰레딩에 사용할 쓰레드 수. 0일 경우 청크 당 쓰레드 한 개가 할당됩니다.
 	 */
 	/** Number of threads to use for parallel chunk loading (0 = auto) */
-	UPROPERTY(EditAnywhere, meta = (EditCondition = "ChunkLoadMode != EChunkLoadMode::BlockingSerial && ChunkLoadMode != EChunkLoadMode::Task"
+	UPROPERTY(EditAnywhere,Category="Chunk Manager", meta = (EditCondition = "ChunkLoadMode != EChunkLoadMode::BlockingSerial && ChunkLoadMode != EChunkLoadMode::Task"
 		, ToolTip="Number of threads to use for chunk generation. Set to 0 to auto-distribute."))
 	uint32 NumThreads = 4;
 
@@ -156,7 +156,7 @@ public:
 	 * Chunk Load Mode가 Task일때의 옵션입니다.
 	 */
 	/** Max number of chunks to process per tick in Task mode */
-	UPROPERTY(EditAnywhere, meta = (EditCondition = "ChunkLoadMode == EChunkLoadMode::Task", ToolTip="Max number of chunk meshes to generate per tick in Task mode."))
+	UPROPERTY(EditAnywhere,Category="Chunk Manager", meta = (EditCondition = "ChunkLoadMode == EChunkLoadMode::Task", ToolTip="Max number of chunk meshes to generate per tick in Task mode."))
 	uint32 NumMeshGeneratePerTick = 4;
 
 	/**
@@ -222,11 +222,11 @@ private:
 	 * 청크를 풀에서 가져옵니다. 만약 가능한 청크가 없으면 nullptr를 반환합니다.
 	 * game thread 전용입니다.
 	 */
-	UFUNCTION(BlueprintCallable)
+	UFUNCTION(BlueprintCallable,Category = "Terrain Manager")
 	ATerrainChunk* LoadChunk(const FIntVector& ChunkCoord, const UNoiseGenerator* NoiseGenerator);
 	
 	// 청크를 풀로 반납합니다.
-	UFUNCTION(BlueprintCallable)
+	UFUNCTION(BlueprintCallable,Category = "Terrain Manager")
 	void UnloadChunk(const FIntVector& ChunkCoord);
 
 public:

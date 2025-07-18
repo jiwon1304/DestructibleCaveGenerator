@@ -30,7 +30,7 @@ struct DESTRUCTIBLECAVEGENERATOR_API FCaveMarchingCubes
 public:
 	void GenerateMesh(const FChunkData* ChunkData, int32 LODLevel, FVoxelMultiMeshData& OutMultiMesh);
 
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere,Category="Marching Cubes")
 	EMarchingCubesType Type;
 private:
 	static void GenerateMeshLegacy(const FChunkData* ChunkData, int32 LODLevel, FVoxelMultiMeshData& OutMultiMesh);

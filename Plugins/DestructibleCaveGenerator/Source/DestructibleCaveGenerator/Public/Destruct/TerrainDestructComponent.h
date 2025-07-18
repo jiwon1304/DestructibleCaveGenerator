@@ -21,10 +21,10 @@ struct FTerrainDestructShape
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere,Category="Destruct Shape")
 	ETerrainDestructShapeType ShapeType = ETerrainDestructShapeType::Sphere;
 
-	UPROPERTY(EditAnywhere, meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Sphere"))
+	UPROPERTY(EditAnywhere,Category="Destruct Shape", meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Sphere"))
 	float Radius = 300.0f;
 
 	/*UPROPERTY(EditAnywhere, meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Box"))

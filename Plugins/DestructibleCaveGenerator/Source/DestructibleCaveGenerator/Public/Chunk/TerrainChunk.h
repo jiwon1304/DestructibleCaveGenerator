@@ -57,7 +57,7 @@ public:
 
 	// 메시
 	/** Procedural mesh component used to render this chunk */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, meta=(ToolTip="Procedural mesh component used to visualize this terrain chunk."))
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly,Category="Terrain Chunk", meta=(ToolTip="Procedural mesh component used to visualize this terrain chunk."))
 	class UCustomProceduralMeshComponent* ProceduralMesh;
 
 	// 청크 데이터 : ChunkCoordinate로 UChunkManager를 통해 접근할것
@@ -65,11 +65,11 @@ public:
 
 	// 청크 좌표
 	/** World-space coordinate index of this chunk */
-	UPROPERTY(BlueprintReadOnly, meta=(ToolTip="Logical grid coordinate of this terrain chunk."))
+	UPROPERTY(BlueprintReadOnly,Category="Terrain Chunk", meta=(ToolTip="Logical grid coordinate of this terrain chunk."))
 	FIntVector ChunkCoordinate;
 	// 현재 LOD 레벨
 	/** Current LOD level used for this chunk */
-	UPROPERTY(BlueprintReadOnly, meta=(ToolTip="Current LOD level assigned to this chunk."))
+	UPROPERTY(BlueprintReadOnly,Category="Terrain Chunk", meta=(ToolTip="Current LOD level assigned to this chunk."))
 	int32 CurrentLOD = 0;
 
 	/** Chunk initialization entry point */
@@ -94,12 +94,12 @@ public:
 	void ClearMesh();
 	// 청크 활성화/비활성화
 	/** Activate or deactivate this chunk */
-	UFUNCTION(BlueprintCallable, meta=(ToolTip="Set chunk active state (rendering, update logic)."))
+	UFUNCTION(BlueprintCallable,Category="Terrain Chunk", meta=(ToolTip="Set chunk active state (rendering, update logic)."))
 	void SetActive(bool bActive);
 
 	// 청크 리셋 (풀링용)
 	/** Reset chunk to reusable state for pooling */
-	UFUNCTION(BlueprintCallable, meta=(ToolTip="Reset this chunk before returning to pool."))
+	UFUNCTION(BlueprintCallable,Category="Terrain Chunk", meta=(ToolTip="Reset this chunk before returning to pool."))
 	void ResetChunk();
 
 	/**
@@ -143,6 +143,6 @@ private:
 	FTimerHandle VertexCleanupTimer;
 
 	/** Runtime debug visibility */
-	UPROPERTY(EditAnywhere, meta=(ToolTip="Whether this chunk is active in-game when spawned."))
+	UPROPERTY(EditAnywhere,Category="Terrain Chunk", meta=(ToolTip="Whether this chunk is active in-game when spawned."))
 	bool bActiveInGame = false;
 };

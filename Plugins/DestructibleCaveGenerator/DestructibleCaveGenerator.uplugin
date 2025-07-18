@@ -25,10 +25,6 @@
 		{
 			"Name": "ProceduralMeshComponent",
 			"Enabled": true
-		},
-		{
-			"Name": "SubPlugin",
-			"Enabled": true
 		}
 	]
 }

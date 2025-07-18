@@ -77,7 +77,7 @@ void UNoiseGenerator::SetupFNL(FastNoiseLite& FNL, const FNoiseSettings& InSetti
 		}
 
 		// Cellular
-		if (InSettings.NoiseType == ENoiseType::Cellular) {
+		if (InSettings.NoiseType == ECaveNoiseType::Cellular) {
 			FNL.SetCellularDistanceFunction(static_cast<FastNoiseLite::CellularDistanceFunction>(InSettings.CellularDistanceFunc));
 			FNL.SetCellularReturnType(static_cast<FastNoiseLite::CellularReturnType>(InSettings.CellularReturnType));
 			FNL.SetCellularJitter(InSettings.CellularJitter);

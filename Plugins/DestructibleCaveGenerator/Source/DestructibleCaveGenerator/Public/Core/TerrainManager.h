@@ -108,7 +108,7 @@ public:
 	// 거리 기반 LOD 업데이트
 	// 메시 생성 및 로드
 	/** Updates terrain LODs based on ReferenceLocation */
-	UFUNCTION(BlueprintCallable)
+	UFUNCTION(BlueprintCallable,Category="LOD")
 	void UpdateLOD();
 
 	// === Debug Draw Settings ===

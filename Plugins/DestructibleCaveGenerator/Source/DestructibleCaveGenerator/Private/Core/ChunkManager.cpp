@@ -3,7 +3,6 @@
 #include "Core/ChunkManager.h"
 
 
-#include "ProfileTimerSubsystem.h"
 #include "Chunk/ChunkPool.h"
 #include "Core/TerrainManager.h"
 #include "Core/Scheduler/ChunkScheduler.h"
@@ -193,7 +192,7 @@ TArray<ATerrainChunk*> UChunkManager::GetChunksInRadius(const FVector& Center, f
 
 TArray<ATerrainChunk*> UChunkManager::GetChunksInBox(const FBox& Box)
 {
-	PROFILE_BEGIN("GetChunksInBox")
+	//PROFILE_BEGIN("GetChunksInBox")
 	TArray<ATerrainChunk*> Result;
 
 	ActiveChunks.ForEach([&](const FIntVector& Key, ATerrainChunk* Chunk)
@@ -211,13 +210,13 @@ TArray<ATerrainChunk*> UChunkManager::GetChunksInBox(const FBox& Box)
 			Result.Add(Chunk);
 		}
 	});
-	PROFILE_END("GetChunksInBox")
+	////PROFILE_END("GetChunksInBox")
 	return Result;
 }
 
 void UChunkManager::UpdateChunks(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
 {
-	PROFILE_BEGIN("UpdateChunks")
+	//PROFILE_BEGIN("UpdateChunks")
 	switch (ChunkLoadMode)
 	{
 	case EChunkLoadMode::BlockingSerial:
@@ -254,7 +253,7 @@ void UChunkManager::UpdateChunks(const FVector& ReferenceLocation, UNoiseGenerat
 		UE_LOG(LogTemp, Error, TEXT("Invalid EChunkLoadMode specified."));
 		break;
 	}
-	PROFILE_END("UpdateChunks")
+	////PROFILE_END("UpdateChunks")
 }
 #pragma region LegacyUpdateChunks
 void UChunkManager::UpdateChunksBlockingSerial(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
@@ -317,25 +316,25 @@ void UChunkManager::UpdateChunksBlockingParallel(const FVector& ReferenceLocatio
 	});
 
 
-	PROFILE_BEGIN("Parallel-GenMesh")
+	//PROFILE_BEGIN("Parallel-GenMesh")
 	for (ATerrainChunk* Chunk : ChunksToGenerateMesh)
 	{
-		PROFILE_SCOPE_TIME("Genmesh-SingleTime")
+		//PROFILE_SCOPE_TIME("Genmesh-SingleTime")
 		Chunk->UploadMesh();
 		//Chunk->SetActorRelativeScale3D(FVector(VoxelSize, VoxelSize, VoxelSize));
 	}
-	PROFILE_END("Parallel-GenMesh")
+	//PROFILE_END("Parallel-GenMesh")
 }
 
 void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
 {
-	PROFILE_BEGIN("UpdateChunksTask")
+	//PROFILE_BEGIN("UpdateChunksTask")
 	// 완료된 Task 처리
 	// 0. 완료된 Task 처리
 	uint32 NumTaskDone = 0;
 	TArray<UE::Tasks::TTask<ATerrainChunk*>> CompletedTasks;
 
-	PROFILE_BEGIN("UpdateChunksTask-GetResult")
+	//PROFILE_BEGIN("UpdateChunksTask-GetResult")
 	// 분리된 처리 루프: IsCompleted 된 것만 추출
 	while (!PrepareMeshTasks.IsEmpty())
 	{
@@ -352,8 +351,8 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
 			break;
 	}
 
-	PROFILE_END("UpdateChunksTask-GetResult")
-	PROFILE_BEGIN("UpdateChunksTask-GenerateMesh")
+	//PROFILE_END("UpdateChunksTask-GetResult")
+	//PROFILE_BEGIN("UpdateChunksTask-GenerateMesh")
 	// 안전하게 GetResult (확실히 Completed된 상태)
 	for (UE::Tasks::TTask<ATerrainChunk*>& Task : CompletedTasks)
 	{
@@ -363,9 +362,9 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
 			//ChunkDone->SetActorRelativeScale3D(FVector(VoxelSize, VoxelSize, VoxelSize));
 		}
 	}
-	PROFILE_END("UpdateChunksTask-GenerateMesh")
+	//PROFILE_END("UpdateChunksTask-GenerateMesh")
 
-	PROFILE_BEGIN("UpdateChunksTask-GetRequiredChunks")
+	//PROFILE_BEGIN("UpdateChunksTask-GetRequiredChunks")
 	// 1. 기준 좌표
 	TSet<FIntVector> RequiredChunks = GetRequiredChunks(ReferenceLocation,RenderDistance);
 	TSet<FIntVector> FillChunks = GetRequiredChunks(ReferenceLocation, FillDistance);
@@ -379,7 +378,7 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
 	const uint32 NumChunksToGenerateMesh = ChunksToGenerateMesh.Num();
 	/*if (NumChunksToGenerateMesh == 0)
 	{
-	    PROFILE_END("UpdateChunksTask")
+	    //PROFILE_END("UpdateChunksTask")
 	    return;
 	}*/
 
@@ -403,8 +402,8 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
 			                  });
 		PrepareMeshTasks.Enqueue(MoveTemp(Task));
 	}
-	PROFILE_END("UpdateChunksTask-GetRequiredChunks")
-	PROFILE_END("UpdateChunksTask")
+	//PROFILE_END("UpdateChunksTask-GetRequiredChunks")
+	//PROFILE_END("UpdateChunksTask")
 }
 #pragma endregion
 void UChunkManager::UpdateChunksScheduled(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)

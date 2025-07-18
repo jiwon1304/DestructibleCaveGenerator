@@ -2,7 +2,7 @@
 
 #include "Core/Scheduler/ChunkScheduler.h"
 
-#include "ProfileTimerSubsystem.h"
+//#include "ProfileTimerSubsystem.h"
 #include "Chunk/TerrainChunk.h"
 #include "Core/ChunkManager.h"
 #include "Core/TerrainManager.h"
@@ -31,7 +31,7 @@ void UChunkScheduler::SetTerrainManger(ATerrainManager* InManager)
 void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateMesh, const FVector& PlayerLocation)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::PrepareNewChunks);
-	PROFILE_BEGIN("PrepareNewChunks")
+	//PROFILE_BEGIN("PrepareNewChunks")
 	// 0. 완료된 Task 처리
 	TArray<UE::Tasks::TTask<FChunkTask>> CompletedTasks;
 	TArray<UE::Tasks::TTask<FChunkTask>> TempQueue;
@@ -91,7 +91,7 @@ void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateM
 		NewMeshTasks.Enqueue(MoveTemp(Task));
 	}
 
-	PROFILE_END("PrepareNewChunks")
+	//PROFILE_END("PrepareNewChunks")
 }
 
 //#define PrepareParellel
@@ -100,7 +100,7 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::PrepareExistingChunks);
 	if (/*ChunksToUpdateMesh.IsEmpty() || */!ChunkManager)
 		return;
-	PROFILE_BEGIN("PrepareExistingChunks")
+	//PROFILE_BEGIN("PrepareExistingChunks")
 	ChunksToUpdateMesh.Sort([this](const ATerrainChunk& A, const ATerrainChunk& B)
 	{
 		return EvaluatePriority(&A) < EvaluatePriority(&B);
@@ -163,7 +163,7 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 			                  });
 		UpdateMeshTaskMap.Add(Chunk, MoveTemp(Task));
 	}
-	/*PROFILE_BEGIN("GenQueue_Physics")
+	/*//PROFILE_BEGIN("GenQueue_Physics")
 	FChunkTask PhysicsTask;
 	int32 Count = 0;
 	while (GenQueue_Physics.Dequeue(PhysicsTask))
@@ -189,8 +189,8 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 			++Count;
 		}
 	}
-	PROFILE_END("GenQueue_Physics")*/
-	PROFILE_END("PrepareExistingChunks")
+	//PROFILE_END("GenQueue_Physics")*/
+	//PROFILE_END("PrepareExistingChunks")
 }
 
 
@@ -205,7 +205,7 @@ void UChunkScheduler::ProcessGenQueue()
 
 void UChunkScheduler::ProcessGenQueue_Physics()
 {
-	PROFILE_BEGIN("GenQueue_Physics")
+	//PROFILE_BEGIN("GenQueue_Physics")
 	FChunkTask PhysicsTask;
 	int32 Count = 0;
 	while (GenQueue_Physics.Dequeue(PhysicsTask))
@@ -231,14 +231,14 @@ void UChunkScheduler::ProcessGenQueue_Physics()
 			++Count;
 		}
 	}
-	PROFILE_END("GenQueue_Physics")
+	//PROFILE_END("GenQueue_Physics")
 }
 
 void UChunkScheduler::ProcessGenQueue_Render()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::ProcessGenQueue_Render);
 	//FScopeLock Lock(&RenderQueueLock);
-	PROFILE_BEGIN("ProcessGenQueue_Render")
+	//PROFILE_BEGIN("ProcessGenQueue_Render")
 
 	TMap<ATerrainChunk*, FChunkTask> FrustumMap;
 	TMap<ATerrainChunk*, FChunkTask> NonFrustumMap;
@@ -338,14 +338,14 @@ void UChunkScheduler::ProcessGenQueue_Render()
 	{
 		if (Task.MatchesChunk())GenQueue_Render.Enqueue(Task);
 	}
-	PROFILE_END("ProcessGenQueue_Render")
+	//PROFILE_END("ProcessGenQueue_Render")
 }
 
 
 void UChunkScheduler::ProcessGenQueue_Background()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::ProcessGenQueue_Background);
-	PROFILE_BEGIN("ProcessGenQueue_Background")
+	//PROFILE_BEGIN("ProcessGenQueue_Background")
 
 	TArray<FChunkTask> AllTasks;
 	{
@@ -411,7 +411,7 @@ void UChunkScheduler::ProcessGenQueue_Background()
 	{
 		if (Task.MatchesChunk())GenQueue_Background.Enqueue(MoveTemp(Task));
 	}
-	PROFILE_END("ProcessGenQueue_Background")
+	//PROFILE_END("ProcessGenQueue_Background")
 }
 
 
