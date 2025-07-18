@@ -12,7 +12,9 @@
 #include "Core/NoiseGenerator.h"
 #include "Core/Scheduler/ChunkScheduler.h"
 #include "Mesh/LODCalculator.h"
-
+#include "Materials/Material.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 // Sets default values
 ATerrainManager::ATerrainManager()
 {
@@ -427,7 +429,7 @@ void ATerrainManager::InitDestructionFX()
 			EAttachLocation::KeepRelativeOffset,
 			false);*/
 		UNiagaraComponent* NiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-			GetWorld(),
+			reinterpret_cast<UObject*> (GetWorld()),
 			DefaultDestructionSystem,
 			GetActorLocation(),
 			GetActorRotation()

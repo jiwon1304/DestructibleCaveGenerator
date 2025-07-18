@@ -8,6 +8,7 @@
 #include "Core/TerrainManager.h"
 #include "Core/Scheduler/TimeBudgetSystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "SceneManagement.h"
 
 FChunkTask::FChunkTask(ATerrainChunk* InChunk, float InPriority, double InCost)
 	: Chunk(InChunk), Priority(InPriority), EstimatedCost(InCost)
@@ -477,7 +478,7 @@ bool UChunkScheduler::IsInViewFrustum(ATerrainChunk* Chunk) const
 void UChunkScheduler::UpdateCameraViewProjection(UWorld* WorldContext)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::UpdateCameraViewProjection);
-	APlayerController* PC = UGameplayStatics::GetPlayerController(WorldContext, 0);
+	APlayerController* PC = UGameplayStatics::GetPlayerController(reinterpret_cast<UObject*>(WorldContext), 0);
 	if (!PC || !PC->PlayerCameraManager) return;
 
 	// 1. View 정보 가져오기 (이전과 동일)

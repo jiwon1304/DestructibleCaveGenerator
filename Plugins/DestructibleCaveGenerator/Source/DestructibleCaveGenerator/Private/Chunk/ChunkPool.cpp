@@ -1,7 +1,7 @@
 // Copyright 2025 J2K2. All Rights Reserved.
 
 #include "Chunk/ChunkPool.h"
-
+#include "Engine/World.h"
 #include "Core/ChunkManager.h"
 
 UChunkPool::UChunkPool()

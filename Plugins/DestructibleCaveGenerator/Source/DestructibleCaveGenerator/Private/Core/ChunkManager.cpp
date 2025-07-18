@@ -6,7 +6,8 @@
 #include "Chunk/ChunkPool.h"
 #include "Core/TerrainManager.h"
 #include "Core/Scheduler/ChunkScheduler.h"
-
+#include "DrawDebugHelpers.h"
+#include "Async/ParallelFor.h"
 DEFINE_LOG_CATEGORY(LogChunk)
 
 UChunkManager::UChunkManager()

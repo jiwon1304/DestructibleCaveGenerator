@@ -2,6 +2,7 @@
 
 #include "Core/ModifierManager.h"
 
+#include "Stats/GameplayStatsManager.h"
 #include "Chunk/TerrainChunk.h"
 #include "Components/ShapeComponent.h"
 #include "Components/SphereComponent.h"
@@ -9,8 +10,9 @@
 #include "Core/TerrainManager.h"
 #include "Core/TerrainSubsystem.h"
 #include "Destruct/DestructTypes.h"
-#include "Stats/GameplayStatsManager.h"
-
+#include "Engine/World.h"
+#include "Async/ParallelFor.h"
+#include "Async/Async.h"
 void UModifierManager::Initialize(class ATerrainManager* InTerrainManager)
 {
 	TerrainManager = InTerrainManager;

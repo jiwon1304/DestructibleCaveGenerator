@@ -5,6 +5,9 @@
 #include "Components/SphereComponent.h"
 #include "Destruct/TerrainDestructComponent.h"
 #include "GameFramework/ProjectileMovementComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
+#include "UObject/ConstructorHelpers.h"
 
 ADestructibleProjectile::ADestructibleProjectile()
 {
@@ -23,10 +26,10 @@ ADestructibleProjectile::ADestructibleProjectile()
 
 	VisualMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("VisualMesh"));
 	VisualMesh->SetupAttachment(Collision);
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	if (SphereMesh.Succeeded())
+	UStaticMesh* SphereMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (SphereMesh)
 	{
-		VisualMesh->SetStaticMesh(SphereMesh.Object);
+		VisualMesh->SetStaticMesh(SphereMesh);
 	}
 
 	// 메시 스케일을 Collision과 일치시키기 (정확히 반지름 차이 만큼)

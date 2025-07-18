@@ -18,13 +18,29 @@
 		{
 			"Name": "DestructibleCaveGenerator",
 			"Type": "Runtime",
-			"LoadingPhase": "Default"
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Core",
+				"CoreUObject",
+				"Engine",
+				"Niagara",
+				"RenderCore",
+				"UMG"
+			],
+			"PlatformAllowList": [
+				"Win64"
+			]
 		}
 	],
 	"Plugins": [
 		{
 			"Name": "ProceduralMeshComponent",
 			"Enabled": true
+		},
+		{
+			"Name": "Niagara",
+			"Enabled": true,
+			"Optional": true
 		}
 	]
 }

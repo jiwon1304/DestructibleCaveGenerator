@@ -3,7 +3,7 @@
 #include "Chunk/ChunkData.h"
 #include "Math/VectorRegister.h" // SIMD 벡터 타입
 #include "Destruct/DestructTypes.h"
-
+#include "Async/ParallelFor.h"
 struct FShapeData
 {
 	union

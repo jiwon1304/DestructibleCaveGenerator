@@ -2,11 +2,11 @@
 
 #include "Destruct/TerrainDestructComponent.h"
 
-#include "Components/SphereComponent.h"
+#include "Core/TerrainSubsystem.h"
+#include "Engine/World.h"
 #include "Core/ChunkManager.h"
 #include "Core/ModifierManager.h"
 #include "Core/TerrainManager.h"
-#include "Core/TerrainSubsystem.h"
 
 UTerrainDestructComponent::UTerrainDestructComponent()
 {

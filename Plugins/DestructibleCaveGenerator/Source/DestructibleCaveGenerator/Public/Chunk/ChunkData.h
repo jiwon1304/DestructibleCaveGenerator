@@ -7,6 +7,7 @@
 #include "Container/MortonArray32.h"
 #include "Core/Macros.h"
 #include "UObject/Object.h"
+#include "Containers/Queue.h"
 #include "ChunkData.generated.h"
 
 struct FDestructionEvent;
@@ -110,7 +111,7 @@ private:
 	int32 ModifyDensityRecursive_Parallel(
 		const FIntVector& Min, const FIntVector& Max,
 		int32 Size, float VoxelSize, const FVector& ChunkOrigin,
-		const FShapeData& ShapeData, const FTransform& ShapeTransform,
+		const struct FShapeData& ShapeData, const FTransform& ShapeTransform,
 		const FTransform& InverseTransform, const float& RadiusSquared,
 		const ChunkDensityArray& MaxDensityArray,
 		float Strength,
@@ -121,7 +122,7 @@ private:
 	void ModifyDensityRecursive(
 		const FIntVector& Min, const FIntVector& Max,
 		int32 Size, float VoxelSize, const FVector& ChunkOrigin,
-		const FShapeData& ShapeData, const FTransform& ShapeTransform,
+		const struct FShapeData& ShapeData, const FTransform& ShapeTransform,
 		const ChunkDensityArray& MaxDensityArray,
 		float Strength,
 		int32& NumModified,

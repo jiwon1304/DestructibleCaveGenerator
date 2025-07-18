@@ -3,7 +3,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Stats/GameplayStatsManager.h"
 #include "UObject/Object.h"
+#include "Subsystems/WorldSubsystem.h"
 #include "TerrainSubsystem.generated.h"
 
 class ATerrainManager;
@@ -20,7 +22,7 @@ class DESTRUCTIBLECAVEGENERATOR_API UTerrainSubsystem : public UWorldSubsystem
 	GENERATED_BODY()
 
 public:
-	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Initialize(class FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
 	/** TerrainManager 반환 */

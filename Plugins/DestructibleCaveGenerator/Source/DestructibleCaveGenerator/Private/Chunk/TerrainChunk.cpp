@@ -7,6 +7,7 @@
 #include "Core/ChunkManager.h"
 #include "Core/TerrainManager.h"
 #include "Mesh/CustomProceduralMeshComponent.h"
+#include "Materials/Material.h"
 
 // Sets default values
 ATerrainChunk::ATerrainChunk()
@@ -112,8 +113,9 @@ void ATerrainChunk::UploadMesh(bool bEnableWireframe)
 		// }
 		if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
 		{
-			if (bEnableWireframe)ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
-			else ProceduralMesh->SetMaterial(SectionIndex, Material);
+			//if (bEnableWireframe)ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
+			//else
+			ProceduralMesh->SetMaterial(SectionIndex, Material);
 		}
 		ProceduralMesh->CreateMeshSection_LinearColor(
 			SectionIndex++,
@@ -136,8 +138,9 @@ void ATerrainChunk::UploadMesh(bool bEnableWireframe)
 				const FMeshData& Face = LODData.BorderRegular.Face[i];
 				if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
 				{
-					if (bEnableWireframe)ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
-					else ProceduralMesh->SetMaterial(SectionIndex, Material);
+					/*if (bEnableWireframe)ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
+					else */
+					ProceduralMesh->SetMaterial(SectionIndex, Material);
 				}
 				ProceduralMesh->CreateMeshSection_LinearColor(
 					SectionIndex++,

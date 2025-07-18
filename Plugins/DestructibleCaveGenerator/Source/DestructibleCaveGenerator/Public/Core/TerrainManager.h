@@ -81,7 +81,7 @@ public:
 	//Chunk 등에서 카메라 기반으로 처리할 때 사용
 	/** Cached reference to player camera (used for LOD calculations) */
 	UPROPERTY()
-	APlayerCameraManager* CachedCameraManager;
+	class APlayerCameraManager* CachedCameraManager;
 
 	/** 노이즈 생성 모드 설정 */
 	UFUNCTION(BlueprintCallable, Category = "Cave System")

@@ -31,7 +31,7 @@ public:
 	void GenerateMesh(const FChunkData* ChunkData, int32 LODLevel, FVoxelMultiMeshData& OutMultiMesh);
 
 	UPROPERTY(EditAnywhere,Category="Marching Cubes")
-	EMarchingCubesType Type;
+	EMarchingCubesType Type=EMarchingCubesType::VoxelMesher;
 private:
 	static void GenerateMeshLegacy(const FChunkData* ChunkData, int32 LODLevel, FVoxelMultiMeshData& OutMultiMesh);
 	static void GenerateMeshMesher(const FChunkData* ChunkData, int32 LODLevel, FVoxelMultiMeshData& OutMultiMesh);

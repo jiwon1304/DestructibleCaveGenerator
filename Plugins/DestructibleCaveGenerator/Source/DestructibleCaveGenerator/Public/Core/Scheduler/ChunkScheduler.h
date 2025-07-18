@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Core/ChunkManager.h"
 #include "UObject/Object.h"
+#include "ConvexVolume.h"
 #include "ChunkScheduler.generated.h"
 
 class ATerrainManager;
@@ -20,7 +21,7 @@ struct FChunkTask
 	ATerrainChunk* Chunk = nullptr;
 
 	UPROPERTY()
-	FIntVector ChunkCoord;
+	FIntVector ChunkCoord=FIntVector::ZeroValue;
 	UPROPERTY()
 	float Priority = 0.f;
 
