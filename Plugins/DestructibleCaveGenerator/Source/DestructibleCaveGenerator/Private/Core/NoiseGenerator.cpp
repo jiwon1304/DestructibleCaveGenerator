@@ -220,10 +220,10 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 		return; // 또는 에러 처리
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("[NOTICE] Please Make 4 Settings at Noise Generator!!!"));
+	/*UE_LOG(LogTemp, Log, TEXT("[NOTICE] Please Make 4 Settings at Noise Generator!!!"));
 	TSharedPtr<FastNoiseLite> NoiseInstance1 = *NoiseInstances.Find(GetSettingsHash(Settings[1]));
 	TSharedPtr<FastNoiseLite> NoiseInstance2 = *NoiseInstances.Find(GetSettingsHash(Settings[2]));
-	TSharedPtr<FastNoiseLite> NoiseInstance3 = *NoiseInstances.Find(GetSettingsHash(Settings[3]));
+	TSharedPtr<FastNoiseLite> NoiseInstance3 = *NoiseInstances.Find(GetSettingsHash(Settings[3]));*/
 
 	FIntVector2 ChunkCoord2D = {ChunkCoord.X, ChunkCoord.Y};
 	// idx = 0 풀
@@ -385,7 +385,8 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 				float DirectionBias = 1.2f;
 				float TunnelWidth = 0.4f;
 
-				float Area = Generate3DNoise(NoiseInstance1, FVector(GridPos));
+				//float Area = Generate3DNoise(NoiseInstance1, FVector(GridPos));
+				float Area = Generate3DNoise(LocalNoiseInstance, FVector(GridPos));
 
 				// [-1,1] 범위에서 항상 증가하면서, f(x) > 0인 부분이 더 많아지게 하는 함수
 				auto f = [](float a, float x)
@@ -436,7 +437,8 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 			else
 			{
 				float Area = ChunkData->DensityMap.Find(2)->Get(Pair.Key);
-				float Value = Generate3DNoise(NoiseInstance3,FVector(GridPos + FIntVector(7*idx,3*idx,12345*idx)));
+				float Value = Generate3DNoise(LocalNoiseInstance,FVector(GridPos + FIntVector(7*idx,3*idx,12345*idx)));
+				//float Value = Generate3DNoise(NoiseInstance3,FVector(GridPos + FIntVector(7*idx,3*idx,12345*idx)));
 				float CutOff = 0.3f;
 				if (Area > 0.f)
 				{

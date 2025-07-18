@@ -41,7 +41,7 @@ ATerrainManager::ATerrainManager()
 
 ATerrainManager::~ATerrainManager()
 {
-	UE_LOG(LogChunk, Error, TEXT("~ATerrainManager"));
+	//UE_LOG(LogChunk, Error, TEXT("~ATerrainManager"));
 }
 
 // Called when the game starts or when spawned
@@ -90,7 +90,7 @@ void ATerrainManager::BeginPlay()
 void ATerrainManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	Super::EndPlay(EndPlayReason);
-	UE_LOG(LogTemp, Warning, TEXT("ATerrainManager::EndPlay. Reason = %d"), (int32)EndPlayReason);
+	//UE_LOG(LogTemp, Warning, TEXT("ATerrainManager::EndPlay. Reason = %d"), (int32)EndPlayReason);
 }
 
 // Called every frame

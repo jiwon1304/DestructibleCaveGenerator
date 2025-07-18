@@ -29,7 +29,7 @@ void UChunkManager::Initialize(ATerrainManager* InManager)
 	ChunkOctree = nullptr; // 필요시 Octree 구현 및 초기화
 	// ChunkSize = 32 * ChunkSizeLevel;
 	FillDistance = RenderDistance+2;
-	UE_LOG(LogChunk, Warning, TEXT("FillDist=%d"),FillDistance)
+	//UE_LOG(LogChunk, Warning, TEXT("FillDist=%d"),FillDistance)
 }
 
 void UChunkManager::ProcessChunks()
