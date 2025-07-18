@@ -6,6 +6,7 @@
 #include "UObject/ObjectMacros.h"
 #include "UObject/Object.h"
 #include "FastNoiseLite/FastNoiseLite.h"
+#include "Materials/MaterialInstance.h"
 #include "NoiseGenerator.generated.h"
 
 UENUM(BlueprintType)

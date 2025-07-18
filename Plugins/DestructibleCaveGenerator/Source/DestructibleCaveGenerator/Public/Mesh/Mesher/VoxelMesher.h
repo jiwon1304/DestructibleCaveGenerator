@@ -10,6 +10,7 @@
 #include "Generators/MeshShapeGenerator.h"
 #include "Spatial/BlockedDenseGrid3.h"
 #include "Util/IndexUtil.h"
+#include "Async/ParallelFor.h"
 
 #define VOXEL_USE_GRADIENT_AS_NORMAL
 /**

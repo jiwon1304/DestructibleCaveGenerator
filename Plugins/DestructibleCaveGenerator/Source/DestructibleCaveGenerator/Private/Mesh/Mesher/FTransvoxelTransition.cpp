@@ -3,6 +3,7 @@
 #include "Mesh/Mesher/FTransvoxelTransition.h"
 #include "Core/DCGMacros.h"
 #include "ThirdParty/Transvoxel/Transvoxel.h"
+#include "Async/ParallelFor.h"
 
 DCG_DISABLE_OPTIMIZATION
 
