@@ -71,6 +71,8 @@ void ATerrainManager::BeginPlay()
 	{
 		NoiseGenerator->Initialize(MaterialList);
 	}
+
+	
 	/*static ConstructorHelpers::FObjectFinder<UNiagaraSystem> DefaultParticleFinder(
 	TEXT("/All/Plugins/DestructibleCaveGenerator/FX_ParticleTest.FX_ParticleTest"));
 	if (DefaultParticleFinder.Succeeded())
@@ -93,6 +95,7 @@ void ATerrainManager::BeginPlay()
 void ATerrainManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	Super::EndPlay(EndPlayReason);
+	ChunkManager->SaveChunksToDisk("TestWorld");
 	//UE_LOG(LogTemp, Warning, TEXT("ATerrainManager::EndPlay. Reason = %d"), (int32)EndPlayReason);
 }
 

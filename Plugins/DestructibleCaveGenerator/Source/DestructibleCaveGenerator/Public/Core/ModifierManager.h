@@ -60,6 +60,7 @@ public:
 	/** Event triggered globally with all affected chunks */
 	UPROPERTY(BlueprintAssignable, Category="Voxel")
 	FVoxelDestructionGlobalEvent OnVoxelDestructionGlobal;
+	
 
 private:
 	/** Reference to TerrainManager used for voxel manipulation */

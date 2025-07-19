@@ -138,6 +138,11 @@ int32 UModifierManager::DigWithSphere(const FSphere& Sphere, float Strength,TSet
 				FScopeLock Lock(&ChunkManager->ChunkDataMap.GetCriticalSection());
 				*ChunkData = LocalChunkData;
 			}
+			{
+				//파괴된 Coord 목록 저장
+				FScopeLock Lock(&TerrainManager->ChunkManager->ChunkCoordsToSaveLock);
+				TerrainManager->ChunkManager->ChunkCoordsToSave.Add(ChunkCoord);
+			}
 			LocalCount++;
 		}
 		else

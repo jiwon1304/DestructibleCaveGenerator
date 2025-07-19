@@ -862,11 +862,89 @@ int32 FChunkData::ModifyVoxelsBySphere(const FSphere& Sphere, float VoxelSize, c
 
 void FChunkData::SerializeToBytes(TArray<uint8>& OutBytes) const
 {
-}
+	OutBytes.Reset();
+	FMemoryWriter Writer(OutBytes, /*bIsPersistent=*/ true);
 
+	const uint32 Version = 1;
+	Writer << const_cast<uint32&>(Version);
+
+	// DensityMap 저장
+	int32 DensityCount = DensityMap.Num();
+	Writer << DensityCount;
+
+	for (const auto& Pair : DensityMap)
+	{
+		mat_type MaterialType = Pair.Key;
+		Writer << MaterialType;
+
+		const ChunkDensityArray& Array = Pair.Value;
+		const int32 NumElements = Array.GetNumElements();
+		const float* RawPtr = Array.GetData().GetData();
+
+		Writer.Serialize((void*)RawPtr, sizeof(float) * NumElements);
+	}
+
+	// DataMap 저장
+	int32 DataCount = DataMap.Num();
+	Writer << DataCount;
+
+	for (const auto& Pair : DataMap)
+	{
+		mat_type MaterialType = Pair.Key;
+		Writer << MaterialType;
+
+		const ChunkVoxelDataArray& Array = Pair.Value;
+		const int32 NumElements = Array.GetNumElements();
+		const FVoxelData* RawPtr = Array.GetData().GetData();
+
+		Writer.Serialize((void*)RawPtr, sizeof(FVoxelData) * NumElements);
+	}
+}
 void FChunkData::DeserializeFromBytes(const TArray<uint8>& InBytes)
 {
+	FMemoryReader Reader(InBytes, /*bIsPersistent=*/ true);
+
+	uint32 Version;
+	Reader << Version;
+
+	// DensityMap 읽기
+	int32 DensityCount = 0;
+	Reader << DensityCount;
+	DensityMap.Empty(DensityCount);
+
+	for (int32 i = 0; i < DensityCount; ++i)
+	{
+		mat_type MaterialType;
+		Reader << MaterialType;
+
+		ChunkDensityArray Array;
+		float* RawPtr = Array.GetData().GetData();
+		const int32 NumElements = Array.GetNumElements();
+
+		Reader.Serialize(RawPtr, sizeof(float) * NumElements);
+		DensityMap.Add(MaterialType, Array);
+	}
+
+	// DataMap 읽기
+	int32 DataCount = 0;
+	Reader << DataCount;
+	DataMap.Empty(DataCount);
+
+	for (int32 i = 0; i < DataCount; ++i)
+	{
+		mat_type MaterialType;
+		Reader << MaterialType;
+
+		ChunkVoxelDataArray Array;
+		FVoxelData* RawPtr = Array.GetData().GetData();
+		const int32 NumElements = Array.GetNumElements();
+
+		Reader.Serialize(RawPtr, sizeof(FVoxelData) * NumElements);
+		DataMap.Add(MaterialType, Array);
+	}
 }
+
+
 
 TSet<uint8> FChunkData::CollectUsedMaterialTypes() const
 {

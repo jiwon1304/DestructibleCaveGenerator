@@ -71,7 +71,6 @@ private:
 
 public:
 	UChunkManager();
-
 	void Initialize(ATerrainManager* InManager);
 
 	void ProcessChunks();
@@ -97,7 +96,7 @@ public:
 	 */
 	/** Map of currently active (loaded) chunks */
 	TThreadSafeMap<FIntVector, ATerrainChunk*> ActiveChunks;
-
+	
 	/**
 	 * 액터 풀 사이즈. ChunkSizeLevel의 세제곱보다 커야 합니다.
 	 */
@@ -247,6 +246,18 @@ public:
 	TArray<ATerrainChunk*> GetChunksInRadius(const FVector& Center, float Radius);
 	UFUNCTION(BlueprintCallable, Category="Query", meta=(ToolTip="Returns all loaded chunks within a given axis-aligned bounding box."))
 	TArray<ATerrainChunk*> GetChunksInBox(const FBox& Box);
+public:
+	//Disk Save/Load
+	UFUNCTION(BlueprintCallable, Category="IO", meta=(ToolTip="Save Chunk Datas"))
+	void SaveChunksToDisk(const FString& MapName);
+	UFUNCTION(BlueprintCallable, Category="IO", meta=(ToolTip="Load Chunk Datas"))
+	void LoadChunksFromDisk(const FString& MapName);
+	static FString GetChunkSaveFilePath(const FString& MapName);
+
+	//Chunks To Save(Modified etc...)
+	FCriticalSection ChunkCoordsToSaveLock;
+	UPROPERTY()
+	TSet<FIntVector> ChunkCoordsToSave;
 
 private:
 	// Octree for spatial partitioning
