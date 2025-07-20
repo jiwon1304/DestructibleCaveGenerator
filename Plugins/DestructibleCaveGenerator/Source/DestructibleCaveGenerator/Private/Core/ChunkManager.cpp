@@ -9,7 +9,9 @@
 #include "DrawDebugHelpers.h"
 #include "Async/ParallelFor.h"
 #include "Misc/FileHelper.h"
+#include "Serialization/MemoryWriter.h"
 #include "Serialization/MemoryReader.h"
+
 UChunkManager::UChunkManager()
 {
 }
@@ -602,7 +604,9 @@ void UChunkManager::SaveChunksToDisk(const FString& MapName)
 			TArray<uint8> Bytes;
 			(*ChunkDataPtr)->SerializeToBytes(Bytes);
 
-			Writer << Coord;
+			Writer << Coord.X;
+			Writer << Coord.Y;
+			Writer << Coord.Z;
 			int32 DataSize = Bytes.Num();
 			Writer << DataSize;
 			Writer.Serialize(Bytes.GetData(), DataSize);
@@ -646,7 +650,9 @@ void UChunkManager::LoadChunksFromDisk(const FString& MapName)
 		FIntVector Coord;
 		int32 DataSize = 0;
 
-		Reader << Coord;
+		Reader << Coord.X;
+		Reader << Coord.Y;
+		Reader << Coord.Z;
 		Reader << DataSize;
 
 		TArray<uint8> ChunkBytes;
