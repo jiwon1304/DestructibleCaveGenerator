@@ -613,11 +613,11 @@ void UChunkManager::SaveChunksToDisk(const FString& MapName)
 	IFileManager::Get().MakeDirectory(*SaveDir, true);
 	if (FFileHelper::SaveArrayToFile(TotalBytes, *SavePath))
 	{
-		UE_LOG(LogChunk, Log, TEXT("Saved %d chunks to %s"), ChunkCount, *SavePath);
+		UE_LOG(LogDCG, Log, TEXT("Saved %d chunks to %s"), ChunkCount, *SavePath);
 	}
 	else
 	{
-		UE_LOG(LogChunk, Warning, TEXT("Failed to save chunks to %s"), *SavePath);
+		UE_LOG(LogDCG, Warning, TEXT("Failed to save chunks to %s"), *SavePath);
 	}
 }
 
@@ -628,7 +628,7 @@ void UChunkManager::LoadChunksFromDisk(const FString& MapName)
 	TArray<uint8> TotalBytes;
 	if (!FFileHelper::LoadFileToArray(TotalBytes, *LoadPath))
 	{
-		UE_LOG(LogChunk, Warning, TEXT("No saved chunk file found at %s"), *LoadPath);
+		UE_LOG(LogDCG, Warning, TEXT("No saved chunk file found at %s"), *LoadPath);
 		return;
 	}
 
@@ -659,7 +659,7 @@ void UChunkManager::LoadChunksFromDisk(const FString& MapName)
 		FScopeLock Lock(&ChunkCoordsToSaveLock);
 		ChunkCoordsToSave.Add(Coord);
 	}
-	UE_LOG(LogChunk, Log, TEXT("Loaded %d chunks from disk."), ChunkCount);
+	UE_LOG(LogDCG, Log, TEXT("Loaded %d chunks from disk."), ChunkCount);
 }
 
 void UChunkManager::LaunchChunkDataTasks(
