@@ -4,6 +4,8 @@
 #include "Math/VectorRegister.h" // SIMD 벡터 타입
 #include "Destruct/DestructTypes.h"
 #include "Async/ParallelFor.h"
+#include "Serialization/MemoryWriter.h"
+#include "Serialization/MemoryReader.h"
 struct FShapeData
 {
 	union

@@ -8,7 +8,8 @@
 #include "Core/Scheduler/ChunkScheduler.h"
 #include "DrawDebugHelpers.h"
 #include "Async/ParallelFor.h"
-
+#include "Misc/FileHelper.h"
+#include "Serialization/MemoryReader.h"
 UChunkManager::UChunkManager()
 {
 }
