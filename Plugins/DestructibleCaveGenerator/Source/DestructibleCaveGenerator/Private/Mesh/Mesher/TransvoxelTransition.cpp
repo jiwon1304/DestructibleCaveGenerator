@@ -1,11 +1,9 @@
 // Copyright 2025 J2K2. All Rights Reserved.
 
-#include "Mesh/Mesher/FTransvoxelTransition.h"
+#include "Mesh/Mesher/TransvoxelTransition.h"
 #include "Core/DCGMacros.h"
 #include "ThirdParty/Transvoxel/Transvoxel.h"
 #include "Async/ParallelFor.h"
-
-DCG_DISABLE_OPTIMIZATION
 
 void FTransvoxelTransition::initialize_cell(FTransitionCell& Cell, const FVoxelVector3i& Idx)
 {
@@ -145,8 +143,20 @@ bool FTransvoxelTransition::polygonize_cell_Transition(FTransitionCell& Cell, in
 #else
 		FVoxelVector3f CornerNormal0 = Cell.n[CornerIndex0];
 		FVoxelVector3f CornerNormal1 = Cell.n[CornerIndex1];
-		VertIndexArray[v] = edge_vertex_id(CornerPos0, CornerPos1, CornerValue0, CornerValue1,
-			CornerNormal0, CornerNormal1);
+
+		// if (0x9 <= CornerIndex0 && 0x9 <= CornerIndex1) // CornerPos0.Z != 0 && CornerPos1.Z != 0 -> on duplicated corner
+		// {
+		// 	VertIndexArray[v] = edge_vertex_id_duplicated_face(CornerPos0, CornerPos1,
+		// 														CornerValue0, CornerValue1,
+		// 														CornerNormal0, CornerNormal1,
+		// 														CornerIndex0, CornerIndex1);
+		// }
+		// // 하나가 duplicate face에 존재할 경우
+		// else
+		// {
+			VertIndexArray[v] = edge_vertex_id(CornerPos0, CornerPos1, CornerValue0, CornerValue1,
+				CornerNormal0, CornerNormal1);
+		// }
 #endif
 	}
 
@@ -187,6 +197,52 @@ bool FTransvoxelTransition::polygonize_cell_Transition(FTransitionCell& Cell, in
 
 void FTransvoxelTransition::generate_parallel()
 {
+	int vertTArray[12];
+	// Transition Cell (Full-res to Duplicate)
+	{
+		int ZIdx = 0;
+		FTransitionCell TCell;
+		for (int yi = CellMinDimensions.Y; yi <= CellMaxDimensions.Y; yi += 2)
+		{
+			if (CancelF())
+			{
+				return;
+			}
+			// compute full Cell at x=0, then slide along x row, which saves half of value computes
+			FVoxelVector3i Idx(0, yi, ZIdx);
+			FTransvoxelTransition::initialize_cell(TCell, Idx);
+			FTransvoxelTransition::polygonize_cell_Transition(TCell, vertTArray);
+			for (int XIdx = 2; XIdx <= CellMaxDimensions.X; XIdx += 2)
+			{
+				FTransvoxelTransition::shift_cell_x_Transition(TCell, XIdx);
+				FTransvoxelTransition::polygonize_cell_Transition(TCell, vertTArray);
+			}
+		}
+	}
+
+	// Duplicate to Half-res
+	{
+		int ZIdx = 1;
+		FRegularCell RCell;
+		for (int yi = CellMinDimensions.Y; yi <= CellMaxDimensions.Y; yi += 2)
+		{
+			if (CancelF())
+			{
+				return;
+			}
+			// compute full Cell at x=0, then slide along x row, which saves half of value computes
+			FVoxelVector3i Idx(0, yi, ZIdx);
+			// FTransvoxelRegular::initialize_cell(RCell, Idx);
+			FTransvoxelTransition::initialize_cell_half_z(RCell, Idx);
+			FTransvoxelRegular::polygonize_cell(RCell, vertTArray);
+			for (int XIdx = 2; XIdx <= CellMaxDimensions.X; XIdx += 2)
+			{
+				FTransvoxelTransition::shift_cell_x_half_z(RCell, XIdx);
+				FTransvoxelRegular::polygonize_cell(RCell, vertTArray);
+			}
+		}
+	}
+
 }
 
 void FTransvoxelTransition::generate_basic()
@@ -220,7 +276,7 @@ void FTransvoxelTransition::generate_basic()
 	{
 		int ZIdx = 0;
 		FTransitionCell TCell;
-		for (int yi = CellMinDimensions.Y; yi <= CellMaxDimensions.Y; yi += HalfResStep)
+		for (int yi = CellMinDimensions.Y; yi <= CellMaxDimensions.Y; yi += 2)
 		{
 			if (CancelF())
 			{
@@ -230,7 +286,7 @@ void FTransvoxelTransition::generate_basic()
 			FVoxelVector3i Idx(0, yi, ZIdx);
 			FTransvoxelTransition::initialize_cell(TCell, Idx);
 			FTransvoxelTransition::polygonize_cell_Transition(TCell, vertTArray);
-			for (int XIdx = HalfResStep; XIdx <= CellMaxDimensions.X; XIdx += HalfResStep)
+			for (int XIdx = 2; XIdx <= CellMaxDimensions.X; XIdx += 2)
 			{
 				FTransvoxelTransition::shift_cell_x_Transition(TCell, XIdx);
 				FTransvoxelTransition::polygonize_cell_Transition(TCell, vertTArray);
@@ -240,9 +296,9 @@ void FTransvoxelTransition::generate_basic()
 
 	// Duplicate to Half-res
 	{
-		int ZIdx = FullResStep;
+		int ZIdx = 1;
 		FRegularCell RCell;
-		for (int yi = CellMinDimensions.Y; yi <= CellMaxDimensions.Y; yi += HalfResStep)
+		for (int yi = CellMinDimensions.Y; yi <= CellMaxDimensions.Y; yi += 2)
 		{
 			if (CancelF())
 			{
@@ -253,7 +309,7 @@ void FTransvoxelTransition::generate_basic()
 			// FTransvoxelRegular::initialize_cell(RCell, Idx);
 			FTransvoxelTransition::initialize_cell_half_z(RCell, Idx);
 			FTransvoxelRegular::polygonize_cell(RCell, vertTArray);
-			for (int XIdx = HalfResStep; XIdx <= CellMaxDimensions.X; XIdx += HalfResStep)
+			for (int XIdx = 2; XIdx <= CellMaxDimensions.X; XIdx += 2)
 			{
 				FTransvoxelTransition::shift_cell_x_half_z(RCell, XIdx);
 				FTransvoxelRegular::polygonize_cell(RCell, vertTArray);
@@ -368,7 +424,7 @@ void FTransvoxelTransition::SetDimensions()
 	int NZ = HalfResStep; // will not be used
 
 #ifdef VOXEL_USE_GRADIENT_AS_NORMAL
-	CellMaxDimensions = FVoxelVector3i(NX-FullResStep, NY-FullResStep, NZ-FullResStep);
+	CellMaxDimensions = FVoxelVector3i(NX-1, NY-1, NZ-1);
 	CellMinDimensions = FVoxelVector3i::Zero();
 #else
 	// x, y : +
@@ -387,14 +443,14 @@ void FTransvoxelTransition::SetDimensions()
 
 void FTransvoxelTransition::initialize_cell_half_z(FRegularCell& Cell, const FVoxelVector3i& Idx)
 {
-	Cell.i[0] = FVoxelVector3i(Idx.X + 0          , Idx.Y + 0          , Idx.Z + 0           );
-	Cell.i[1] = FVoxelVector3i(Idx.X + HalfResStep, Idx.Y + 0          , Idx.Z + 0           );
-	Cell.i[2] = FVoxelVector3i(Idx.X + 0          , Idx.Y + HalfResStep, Idx.Z + 0           );
-	Cell.i[3] = FVoxelVector3i(Idx.X + HalfResStep, Idx.Y + HalfResStep, Idx.Z + 0           );
-	Cell.i[4] = FVoxelVector3i(Idx.X + 0          , Idx.Y + 0          , Idx.Z + FullResStep );
-	Cell.i[5] = FVoxelVector3i(Idx.X + HalfResStep, Idx.Y + 0          , Idx.Z + FullResStep );
-	Cell.i[6] = FVoxelVector3i(Idx.X + 0          , Idx.Y + HalfResStep, Idx.Z + FullResStep );
-	Cell.i[7] = FVoxelVector3i(Idx.X + HalfResStep, Idx.Y + HalfResStep, Idx.Z + FullResStep );
+	Cell.i[0] = FVoxelVector3i(Idx.X + 0, Idx.Y + 0, Idx.Z + 0);
+	Cell.i[1] = FVoxelVector3i(Idx.X + 2, Idx.Y + 0, Idx.Z + 0);
+	Cell.i[2] = FVoxelVector3i(Idx.X + 0, Idx.Y + 2, Idx.Z + 0);
+	Cell.i[3] = FVoxelVector3i(Idx.X + 2, Idx.Y + 2, Idx.Z + 0);
+	Cell.i[4] = FVoxelVector3i(Idx.X + 0, Idx.Y + 0, Idx.Z + 1 );
+	Cell.i[5] = FVoxelVector3i(Idx.X + 2, Idx.Y + 0, Idx.Z + 1 );
+	Cell.i[6] = FVoxelVector3i(Idx.X + 0, Idx.Y + 2, Idx.Z + 1 );
+	Cell.i[7] = FVoxelVector3i(Idx.X + 2, Idx.Y + 2, Idx.Z + 1 );
 	
 	initialize_cell_values_half_z(Cell, false);
 }
@@ -414,7 +470,7 @@ void FTransvoxelTransition::shift_cell_x_half_z(FRegularCell& Cell, int XIdx)
 #endif
 
 	Cell.i[0].X = XIdx;			Cell.i[2].X = XIdx;			Cell.i[4].X = XIdx;			Cell.i[6].X = XIdx;
-	Cell.i[1].X = XIdx+HalfResStep;	Cell.i[3].X = XIdx+HalfResStep;	Cell.i[5].X = XIdx+HalfResStep;	Cell.i[7].X = XIdx+HalfResStep;
+	Cell.i[1].X = XIdx+2;		Cell.i[3].X = XIdx+2;		Cell.i[5].X = XIdx+2;		Cell.i[7].X = XIdx+2;
 
 	initialize_cell_values_half_z(Cell, true);
 }
@@ -422,7 +478,7 @@ void FTransvoxelTransition::shift_cell_x_half_z(FRegularCell& Cell, int XIdx)
 void FTransvoxelTransition::initialize_cell_values_half_z(FRegularCell& Cell, bool Shift)
 {
 	// 버텍스 위치와 샘플링 위치가 다름
-	const FVoxelVector3i SamplingOffset = FVoxelVector3i(0,0,-FullResStep); 
+	const FVoxelVector3i SamplingOffset = FVoxelVector3i(0,0,-1); 
 	// const FVoxelVector3i SamplingOffset = FVoxelVector3i(0,0,0); 
 	if (Shift)
 	{
@@ -513,17 +569,12 @@ int FTransvoxelTransition::edge_vertex_id(const FVoxelVector3i& Idx1, const FVox
 	double t = denom > 0.0 ? (Pos - pa_f).Size() / denom : 0.0;
 
 	FVoxelVector3f Norm = FMath::Lerp(N1, N2, t).GetSafeNormal();
-
-	// if (Idx1.Z == FullResStep && Idx2.Z == FullResStep)
-	// {
-	// 	Pos = Pos + static_cast<FVoxelVector>(GetOffset(Pos, Norm));
-	// }
 	
 	return AppendOrFindVertexID(hash, Pos, Norm);
 }
 
-int FTransvoxelTransition::edge_vertex_id_half_z(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1,
-	double F2, FVoxelVector3f N1, FVoxelVector3f N2)
+int FTransvoxelTransition::edge_vertex_id_duplicated_face(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1,
+	double F2, FVoxelVector3f N1, FVoxelVector3f N2, int CornerIdx1, int CornerIdx2)
 {
 	int64 hash = edge_hash(Idx1, Idx2);
 
@@ -549,43 +600,53 @@ int FTransvoxelTransition::edge_vertex_id_half_z(const FVoxelVector3i& Idx1, con
 
 	FVoxelVector3f Norm = FMath::Lerp(N1, N2, t).GetSafeNormal();
 
-	// if (Idx1.Z == FullResStep && Idx2.Z == FullResStep)
+	// secondary vertex일 경우
+	// if (CornerIdx1 <= 0x8)
 	// {
+	// 	// CornerIdx1가 normal을 가져오는 곳
 	// 	Pos = Pos + static_cast<FVoxelVector>(GetOffset(Pos, Norm));
 	// }
-	
+	// else
+	// {
+		// Pos = Pos + static_cast<FVoxelVector>(GetOffset(Pos, Norm));
+	// }
+	//
 	return AppendOrFindVertexID(hash, Pos, Norm);
 }
 
+/**
+ * 
+ * @param Coord 
+ * @param Normal FullRes face's normal
+ * @return 
+ */
 FVoxelMesher::FVoxelVector3f FTransvoxelTransition::GetOffset(const FVoxelVector& Coord, const FVoxelVector3f& Normal) const
 {
 	// Voxel-Based Terrain for Real-Time Virtual Simulations p55
-	const auto GetDelta = [this](float x) -> float
-	{
-		if (abs(x-FullResStep) < 0.1 || abs(CHUNK_SIZE-FullResStep - x) < 0.1)
-		{
-			return 1.f;
-		}
-		else
-		{
-			return 0.f;
-		}
-		
-		// if (0 < x && x < HalfResStep)
-		// {
-		// 	return (1 - x / static_cast<float>(HalfResStep)) * 0.5;
-		// }
-		// else if (CHUNK_SIZE > x && x > CHUNK_SIZE - HalfResStep)
-		// {
-		// 	return (CHUNK_SIZE - 1 - x / static_cast<float>(HalfResStep)) * 0.5;
-		// }
-		// else
-		// {
-		// 	return 0.f;
-		// }
-	};
 
-	FVoxelVector3f Delta = FVoxelVector3f( GetDelta(Coord.X),GetDelta(Coord.Y), GetDelta(Coord.Z) );
+	FVoxelVector3f Delta;
+	switch (Direction)
+	{
+	case WorldX_Plus:
+		Delta = FVoxelVector3f(1, 0, 0);
+		break;
+	case WorldY_Plus:
+		Delta = FVoxelVector3f(0, 1, 0);
+		break;
+	case WorldZ_Plus:
+		Delta = FVoxelVector3f(0, 0, 1);
+		break;
+	case WorldX_Minus:
+		Delta = FVoxelVector3f(-1, 0, 0);
+		break;
+	case WorldY_Minus:
+		Delta = FVoxelVector3f(0, -1, 0);
+		break;
+	case WorldZ_Minus:
+		Delta = FVoxelVector3f(0, 0, -1);
+		break;
+	}
+	Delta *= 0.25;
 	
 	float Nx = Normal.X, Ny = Normal.Y, Nz = Normal.Z;
 	UE::Geometry::FMatrix3f Mat ={
@@ -594,6 +655,7 @@ FVoxelMesher::FVoxelVector3f FTransvoxelTransition::GetOffset(const FVoxelVector
 		-Nz * Nx,		-Ny * Nz,		1 - Nz * Nz };
 
 	FVoxelVector3f Result = Mat * Delta;
+
 	return Result;
 }
 

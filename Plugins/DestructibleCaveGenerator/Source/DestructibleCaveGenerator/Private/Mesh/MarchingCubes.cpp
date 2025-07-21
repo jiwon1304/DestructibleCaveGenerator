@@ -5,83 +5,16 @@
 #include "Mesh/MarchingCubes.h"
 
 #include "Generators/MarchingCubes.h"
+
+#include "BlueprintBoundNodeSpawner.h"
 #include "Chunk/ChunkData.h"
-#include "Mesh/Mesher/FTransvoxelTransition.h"
+#include "Mesh/MeshUtils.h"
+#include "Mesh/Mesher/TransvoxelTransition.h"
 #include "Mesh/Mesher/TransvoxelRegular.h"
 
-void ConvertMeshShapeGeneratorToMeshData(const UE::Geometry::FMeshShapeGenerator* Generator,
-                                         FMeshData& OutMeshData)
-{
-	// 정점 변환
-	const TArray<FVector3d>& InVertices = Generator->Vertices;
-	OutMeshData.Vertices.Reset(InVertices.Num());
-	for (const FVector3d& V : InVertices)
-	{
-		OutMeshData.Vertices.Add(FVector(V.X, V.Y, V.Z));
-	}
 
-
-	// 삼각형 인덱스 복사
-	const TArray<UE::Geometry::FIndex3i>& InTriangles = Generator->Triangles;
-	OutMeshData.Triangles.Reset(InTriangles.Num() * 3);
-	for (const UE::Geometry::FIndex3i& Tri : InTriangles)
-	{
-		OutMeshData.Triangles.Add(Tri.A);
-		OutMeshData.Triangles.Add(Tri.B);
-		OutMeshData.Triangles.Add(Tri.C);
-	}
-
-#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
-	{
-		const TArray<FVector3f>& InNormals = Generator->Normals;
-		OutMeshData.Normals.Reset(InNormals.Num());
-		for (const FVector3f& N : InNormals)
-		{
-			OutMeshData.Normals.Add(FVector(N.X, N.Y, N.Z));
-		}
-	}
-#else
-	{
-		// 노멀은 직접 계산 (Generator.Normals는 사용 안 함)
-		OutMeshData.Normals.SetNumZeroed(OutMeshData.Vertices.Num());
-		for (int32 i = 0; i < OutMeshData.Triangles.Num(); i += 3)
-		{
-			const int32 I0 = OutMeshData.Triangles[i];
-			const int32 I1 = OutMeshData.Triangles[i + 1];
-			const int32 I2 = OutMeshData.Triangles[i + 2];
-			
-			const FVector& V0 = OutMeshData.Vertices[I0];
-			const FVector& V1 = OutMeshData.Vertices[I1];
-			const FVector& V2 = OutMeshData.Vertices[I2];
-			FVector Normal = FVector::CrossProduct(V2 - V0, V1 - V0).GetSafeNormal();
-		
-			OutMeshData.Normals[I0] += Normal;
-			OutMeshData.Normals[I1] += Normal;
-			OutMeshData.Normals[I2] += Normal;
-		}
-		for (FVector& N : OutMeshData.Normals)
-		{
-			N.Normalize();
-		}
-	}
-#endif
-
-	if (!Generator->UVs.IsEmpty())
-	{
-		const TArray<FVector2f>& InUVs = Generator->UVs;
-		OutMeshData.UVs.Reset(InUVs.Num());
-		for (const FVector2f& UV : InUVs)
-		{
-			OutMeshData.UVs.Add({UV.X, UV.Y});
-		}
-	}
-	else
-	{
-	}
-	OutMeshData.Tangents.Empty();
-}
-
-void FCaveMarchingCubes::GenerateMesh(const FChunkData* ChunkData, int32 LODLevel, FVoxelMultiMeshData& OutMultiMesh)
+void FCaveMarchingCubes::GenerateMesh(const FChunkData* ChunkData, int32 LODLevel,
+	FChunkLODLevel& OutMultiMesh)
 {
 	switch (Type)
 	{
@@ -109,7 +42,7 @@ void FCaveMarchingCubes::GenerateMesh(const FChunkData* ChunkData, int32 LODLeve
 void FCaveMarchingCubes::GenerateMeshLegacy(
 	const FChunkData* ChunkData,
 	int32 LODLevel,
-	FVoxelMultiMeshData& OutMultiMesh)
+	FChunkLODLevel& OutMultiMesh)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(GenerateMeshLegacy)
 
@@ -143,17 +76,17 @@ void FCaveMarchingCubes::GenerateMeshLegacy(
 		Marcher->Generate();
 
 		FMeshData TempMeshData;
-		ConvertMeshShapeGeneratorToMeshData(Marcher, TempMeshData);
+		DCGMeshUtils::ConvertMeshShapeGeneratorToMeshData(Marcher, TempMeshData);
 		{
 			FScopeLock Lock(&MeshMapSection);
-			FVoxelLODResources& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
-			OutMesh.LOD[LODLevel].Interior = TempMeshData;
+			FChunkMaterialSection& OutMesh = OutMultiMesh.MaterialSections.FindOrAdd(MatType);
+			OutMesh.Interior = TempMeshData;
 		}
 		delete Marcher;
 	});
 }
 
-void FCaveMarchingCubes::GenerateMeshMesher(const FChunkData* ChunkData, int32 LODLevel, FVoxelMultiMeshData& OutMultiMesh)
+void FCaveMarchingCubes::GenerateMeshMesher(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh)
 {
 	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
@@ -200,11 +133,11 @@ void FCaveMarchingCubes::GenerateMeshMesher(const FChunkData* ChunkData, int32 L
 		Marcher->Generate();
 
 		FMeshData TempMeshData;
-		ConvertMeshShapeGeneratorToMeshData(Marcher, TempMeshData);
+		DCGMeshUtils::ConvertMeshShapeGeneratorToMeshData(Marcher, TempMeshData);
 		{
 			FScopeLock Lock(&MeshMapSection);
-			FVoxelLODResources& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
-			OutMesh.LOD[LODLevel].Interior = TempMeshData;
+			FChunkMaterialSection& OutMesh = OutMultiMesh.MaterialSections.FindOrAdd(MatType);
+			OutMesh.Interior = TempMeshData;
 		}
 		delete Marcher;
 	});
@@ -214,7 +147,7 @@ void FCaveMarchingCubes::GenerateMeshMesher(const FChunkData* ChunkData, int32 L
 void FCaveMarchingCubes::GenerateMeshTransVoxel(
 	const FChunkData* ChunkData,
 	int32 LODLevel,
-	FVoxelMultiMeshData& OutMultiMesh)
+	FChunkLODLevel& OutMultiMesh)
 {
 	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
@@ -262,20 +195,18 @@ void FCaveMarchingCubes::GenerateMeshTransVoxel(
 		Marcher->Generate();
 
 		FMeshData TempMeshData;
-		ConvertMeshShapeGeneratorToMeshData(Marcher, TempMeshData);
+		DCGMeshUtils::ConvertMeshShapeGeneratorToMeshData(Marcher, TempMeshData);
 		{
 			FScopeLock Lock(&MeshMapSection);
-			FVoxelLODResources& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
-			OutMesh.LOD[LODLevel].Interior = TempMeshData;
+			FChunkMaterialSection& OutMesh = OutMultiMesh.MaterialSections.FindOrAdd(MatType);
+			OutMesh.Interior = MoveTemp(TempMeshData);
 		}
 		delete Marcher;
-
-		// IsoValue += 0.1;
 	});
 }
 
 void FCaveMarchingCubes::GenerateMeshRegular(const FChunkData* ChunkData, int32 LODLevel,
-	FVoxelMultiMeshData& OutMultiMesh)
+	FChunkLODLevel& OutMultiMesh)
 {
 	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
@@ -319,7 +250,7 @@ void FCaveMarchingCubes::GenerateMeshRegular(const FChunkData* ChunkData, int32 
 		RegularMarcher->Generate();
 
 		FMeshData InteriorMeshData;
-		ConvertMeshShapeGeneratorToMeshData(RegularMarcher, InteriorMeshData);
+		DCGMeshUtils::ConvertMeshShapeGeneratorToMeshData(RegularMarcher, InteriorMeshData);
 				
 		FMeshData MeshDataTransition[6];
 		for (int i = 0; i < 6; ++i)
@@ -359,16 +290,16 @@ void FCaveMarchingCubes::GenerateMeshRegular(const FChunkData* ChunkData, int32 
 			RegularMarcher->Bounds = FTransvoxelRegular::FVoxelAxisAlignedBox3i(TransitionMin, TransitionMax);
 			RegularMarcher->Generate();
 
-			ConvertMeshShapeGeneratorToMeshData(RegularMarcher, MeshDataTransition[i]);
+			DCGMeshUtils::ConvertMeshShapeGeneratorToMeshData(RegularMarcher, MeshDataTransition[i]);
 		}
 
 		{
 			FScopeLock Lock(&MeshMapSection);
-			FVoxelLODResources& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
-			OutMesh.LOD[LODLevel].Interior = InteriorMeshData;
+			FChunkMaterialSection& OutMesh = OutMultiMesh.MaterialSections.FindOrAdd(MatType);
+			OutMesh.Interior = MoveTemp(InteriorMeshData);
 			for (int i = 0; i < 6; ++i)
 			{
-				OutMesh.LOD[LODLevel].BorderRegular.Face[i] = MeshDataTransition[i];
+				OutMesh.BorderTransitions.Borders[i] = MoveTemp(MeshDataTransition[i]);
 			}
 		}
 		// IsoValue += 0.3;
@@ -376,26 +307,27 @@ void FCaveMarchingCubes::GenerateMeshRegular(const FChunkData* ChunkData, int32 
 	});
 }
 
-void FCaveMarchingCubes::GenerateMeshTransition(const FChunkData* ChunkData, int32 LODLevel,
-                                                FVoxelMultiMeshData& OutMultiMesh)
+void FCaveMarchingCubes::GenerateMeshTransition(const FChunkData* ChunkData,
+	int32 LODLevel,
+	FChunkLODLevel& OutMultiMesh)
 {
 	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
 
+	const int32 Step = 1u << LODLevel;
+	constexpr int32 NumFaces = 6;
 	float IsoValue = 0;
 	ParallelFor(DensityArray.Num(), [&](int32 Index)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(FCaveMarchingCubes::GenerateMeshTransition::ParallelFor)
+		
 		FTransvoxelRegular* RegularMarcher = new FTransvoxelRegular();
 		RegularMarcher->Reset();
-		// const int32 Step = 1u << LODLevel;
-		const int32 Step = 2;
-		
-		// 0~ChunkSize 범위로 정규화된 공간
-		const UE::Geometry::FVector3i WorldMin = UE::Geometry::FVector3i(Step, Step, Step);
-		const UE::Geometry::FVector3i WorldMax =
-			UE::Geometry::FVector3i(CHUNK_SIZE - Step,
-									CHUNK_SIZE - Step,
-									CHUNK_SIZE - Step);
+
+		constexpr UE::Geometry::FVector3i WorldMin = UE::Geometry::FVector3i(
+			0, 0, 0);
+		constexpr UE::Geometry::FVector3i WorldMax = UE::Geometry::FVector3i(
+			CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
 
 		RegularMarcher->Bounds = FVoxelMesher::FVoxelAxisAlignedBox3i(WorldMin, WorldMax);
 		RegularMarcher->Step = Step;
@@ -418,61 +350,74 @@ void FCaveMarchingCubes::GenerateMeshTransition(const FChunkData* ChunkData, int
 			return -Array.GetGradient(Coord);
 		};
 #endif
-		
+
 		RegularMarcher->Generate();
 
-		FMeshData InteriorMeshData;
-		ConvertMeshShapeGeneratorToMeshData(RegularMarcher, InteriorMeshData);
-
-		delete RegularMarcher;
-
-		FTransvoxelTransition* TransitionMarcher = new FTransvoxelTransition();
-		TransitionMarcher->Step = Step / 2;
-		TransitionMarcher->bParallelCompute = false;
-		TransitionMarcher->IsoValue = IsoValue;
-
-		TransitionMarcher->Implicit = [&Array](UE::Geometry::FVector3i Pos) -> double
+		if (LODLevel == 0)
 		{
+			FMeshData FullMeshData;
+			DCGMeshUtils::ConvertMeshShapeGeneratorToMeshData(RegularMarcher, FullMeshData);
+			FScopeLock Lock(&MeshMapSection);
+			FChunkMaterialSection& OutMesh = OutMultiMesh.MaterialSections.FindOrAdd(MatType);
+			OutMesh.Interior = MoveTemp(FullMeshData);
+		}
+		else
+		{
+			FMeshData InteriorMeshData;
+			DCGMeshUtils::SeparateInterior(RegularMarcher, InteriorMeshData);
+
+			FChunkMeshSectionBorders BorderRegularMeshData;
+			DCGMeshUtils::SeparateBorders(RegularMarcher, BorderRegularMeshData);
+
+			FMeshData BorderFullMeshData;
+			DCGMeshUtils::SeparateBordersFull(RegularMarcher, BorderFullMeshData);
+			
+			FTransvoxelTransition* TransitionMarcher = new FTransvoxelTransition();
+			TransitionMarcher->Step = Step / 2;
+			TransitionMarcher->bParallelCompute = false;
+			TransitionMarcher->IsoValue = IsoValue;
+
+			TransitionMarcher->Implicit = [&Array](UE::Geometry::FVector3i Pos) -> double
+			{
 			FIntVector Coord(Pos.X, Pos.Y, Pos.Z);
 			return Array.Get(Coord);
-		};
+			};
 
 #ifdef VOXEL_USE_GRADIENT_AS_NORMAL
-		TransitionMarcher->ImplicitGradient = [&Array](UE::Geometry::FVector3i Pos) -> FVector3f
-		{
-			FIntVector Coord(Pos.X, Pos.Y, Pos.Z);
-			return -Array.GetGradient(Coord);
-		};
+			TransitionMarcher->ImplicitGradient = [&Array](UE::Geometry::FVector3i Pos) -> FVector3f
+				{
+					FIntVector Coord(Pos.X, Pos.Y, Pos.Z);
+					return -Array.GetGradient(Coord);
+				};
 #endif
 
-		constexpr int32 InitialFace = 1;
-		constexpr int32 NumFaces = InitialFace + 1;
-		FMeshData MeshDataTransition[NumFaces];
-		for (int i = InitialFace; i < NumFaces; ++i)
-		{
-			TransitionMarcher->Reset();
-
-			TransitionMarcher->Direction = static_cast<FTransvoxelTransition::EWorldZMapping>(i);
-			UE::Geometry::FVector3i TransitionMin(0,0,0);
-			UE::Geometry::FVector3i TransitionMax(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
-
-			TransitionMarcher->Bounds = FTransvoxelRegular::FVoxelAxisAlignedBox3i(TransitionMin, TransitionMax);
-			TransitionMarcher->Generate();
-
-			ConvertMeshShapeGeneratorToMeshData(TransitionMarcher, MeshDataTransition[i]);
-		}
-		delete TransitionMarcher;
-
-		{
-			FScopeLock Lock(&MeshMapSection);
-			FVoxelLODResources& OutMesh = OutMultiMesh.MaterialMeshMap.FindOrAdd(MatType);
-			OutMesh.LOD[LODLevel].Interior = InteriorMeshData;
-			for (int i = InitialFace; i < NumFaces; ++i)
+			FChunkMeshSectionBorders BorderTransitionMeshData;
+			for (int i = 0; i < NumFaces; ++i)
 			{
-				OutMesh.LOD[LODLevel].BorderRegular.Face[i] = MeshDataTransition[i];
+				TransitionMarcher->Reset();
+
+				TransitionMarcher->Direction = static_cast<FTransvoxelTransition::EWorldZMapping>(i);
+				UE::Geometry::FVector3i TransitionMin(0,0,0);
+				UE::Geometry::FVector3i TransitionMax(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
+
+				TransitionMarcher->Bounds = FTransvoxelRegular::FVoxelAxisAlignedBox3i(TransitionMin, TransitionMax);
+				TransitionMarcher->Generate();
+
+				DCGMeshUtils::ConvertMeshShapeGeneratorToMeshData(TransitionMarcher, BorderTransitionMeshData.Borders[i]);
+			}
+			delete TransitionMarcher;
+
+			FScopeLock Lock(&MeshMapSection);
+			FChunkMaterialSection& OutMesh = OutMultiMesh.MaterialSections.FindOrAdd(MatType);
+			OutMesh.Interior = MoveTemp(InteriorMeshData);
+			OutMesh.BorderRegular = MoveTemp(BorderFullMeshData);
+			for (int i = 0; i < NumFaces; ++i)
+			{
+				DCGMeshUtils::ConcatenateMeshes(BorderRegularMeshData.Borders[i],
+					BorderTransitionMeshData.Borders[i],OutMesh.BorderTransitions.Borders[i]);
 			}
 		}
-		IsoValue += 0.3;
+		delete RegularMarcher;
 	});
 }
 

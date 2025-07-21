@@ -28,14 +28,14 @@ struct DESTRUCTIBLECAVEGENERATOR_API FCaveMarchingCubes
 	GENERATED_BODY()
 
 public:
-	void GenerateMesh(const FChunkData* ChunkData, int32 LODLevel, FVoxelMultiMeshData& OutMultiMesh);
+	void GenerateMesh(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
 
 	UPROPERTY(EditAnywhere,Category="Marching Cubes")
 	EMarchingCubesType Type=EMarchingCubesType::VoxelMesher;
 private:
-	static void GenerateMeshLegacy(const FChunkData* ChunkData, int32 LODLevel, FVoxelMultiMeshData& OutMultiMesh);
-	static void GenerateMeshMesher(const FChunkData* ChunkData, int32 LODLevel, FVoxelMultiMeshData& OutMultiMesh);
-	static void GenerateMeshTransVoxel(const FChunkData* ChunkData, int32 LODLevel, FVoxelMultiMeshData& OutMultiMesh);
-	static void GenerateMeshRegular(const FChunkData* ChunkData, int32 LODLevel, FVoxelMultiMeshData& OutMultiMesh);
-	static void GenerateMeshTransition(const FChunkData* ChunkData, int32 LODLevel, FVoxelMultiMeshData& OutMultiMesh);
+	static void GenerateMeshLegacy(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	static void GenerateMeshMesher(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	static void GenerateMeshTransVoxel(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	static void GenerateMeshRegular(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	static void GenerateMeshTransition(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
 };

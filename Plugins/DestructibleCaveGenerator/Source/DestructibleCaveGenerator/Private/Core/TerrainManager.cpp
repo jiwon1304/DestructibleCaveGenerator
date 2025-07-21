@@ -164,6 +164,11 @@ void ATerrainManager::UpdateLOD()
 	// }
 }
 
+FIntVector ATerrainManager::GetReferenceChunkCoord() const
+{
+	return FIntVector(ReferenceLocation / (CHUNK_SIZE * ChunkManager->VoxelSize));
+}
+
 void ATerrainManager::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
@@ -221,6 +226,11 @@ UMaterialInterface* ATerrainManager::GetMaterial(uint8 Type) const
 	return MaterialList.IsValidIndex(Type)
 		       ? MaterialList[Type]
 		       : UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface);
+}
+
+uint8 ATerrainManager::GetNumMaterials() const
+{
+	return MaterialList.Num();
 }
 
 void ATerrainManager::SetNoiseGenerationMode(ENoiseGenerationMode Mode)

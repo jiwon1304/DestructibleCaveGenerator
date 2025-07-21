@@ -48,4 +48,89 @@ protected:
 	void generate_basic() override;
 	void initialize_cell_values(FRegularCell& Cell, bool Shift) override;
 	void SetDimensions() override;
+
+public:
+	enum EBorderPosition
+	{
+		XPlus = 0,
+		YPlus = 1,
+		ZPlus = 2,
+		XMinus = 3,
+		YMinus = 4,
+		ZMinus = 5
+	};
+
+	void SetBoundForBorder(EBorderPosition BorderPosition)
+	{
+		/**
+		 * Only for TransvoxelRegular! (Not for TransvoxelTransition)
+		 */
+		UE::Geometry::FVector3i TransitionMin, TransitionMax;
+
+		switch (BorderPosition)
+		{
+		case 0: // XMinus (x == 0 ~ Step)
+			TransitionMin = UE::Geometry::FVector3i(0, 0, 0);
+			TransitionMax = UE::Geometry::FVector3i(Step, CHUNK_SIZE, CHUNK_SIZE);
+			break;
+		case 1: // YMinus (y == 0 ~ Step)
+			TransitionMin = UE::Geometry::FVector3i(0, 0, 0);
+			TransitionMax = UE::Geometry::FVector3i(CHUNK_SIZE, Step, CHUNK_SIZE);
+			break;
+		case 2: // ZMinus (z == 0 ~ Step)
+			TransitionMin = UE::Geometry::FVector3i(0, 0, 0);
+			TransitionMax = UE::Geometry::FVector3i(CHUNK_SIZE, CHUNK_SIZE, Step);
+			break;
+		case 3: // XMPlus (x == CHUNK_SIZE - Step ~ CHUNK_SIZE)
+			TransitionMin = UE::Geometry::FVector3i(CHUNK_SIZE - Step, 0, 0);
+			TransitionMax = UE::Geometry::FVector3i(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
+			break;
+		case 4: // YPlus (y == CHUNK_SIZE - Step ~ CHUNK_SIZE)
+			TransitionMin = UE::Geometry::FVector3i(0, CHUNK_SIZE - Step, 0);
+			TransitionMax = UE::Geometry::FVector3i(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
+			break;
+		case 5: // ZMPlus (z == CHUNK_SIZE - Step ~ CHUNK_SIZE)
+			TransitionMin = UE::Geometry::FVector3i(0, 0, CHUNK_SIZE - Step);
+			TransitionMax = UE::Geometry::FVector3i(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
+			break;
+		}
+		Bounds = FVoxelAxisAlignedBox3i(TransitionMin, TransitionMax);
+	}
+	
+	void SetBoundWithoutBorder(EBorderPosition BorderPosition)
+	{
+		/**
+		 * Only for TransvoxelRegular! (Not for TransvoxelTransition)
+		 */
+		UE::Geometry::FVector3i TransitionMin, TransitionMax;
+
+		switch (BorderPosition)
+		{
+		case 0: // XMinus (x == Step ~ CHUNK_SIZE)
+			TransitionMin = UE::Geometry::FVector3i(Step, 0, 0);
+			TransitionMax = UE::Geometry::FVector3i(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
+			break;
+		case 1: // YMinus (y == Step ~ CHUNK_SIZE)
+			TransitionMin = UE::Geometry::FVector3i(0, Step, 0);
+			TransitionMax = UE::Geometry::FVector3i(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
+			break;
+		case 2: // ZMinus (z == Step ~ CHUNK_SIZE)
+			TransitionMin = UE::Geometry::FVector3i(0, 0, Step);
+			TransitionMax = UE::Geometry::FVector3i(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
+			break;
+		case 3: // XPlus (x == 0 ~ CHUNK_SIZE - Step)
+			TransitionMin = UE::Geometry::FVector3i(0, 0, 0);
+			TransitionMax = UE::Geometry::FVector3i(CHUNK_SIZE - Step, CHUNK_SIZE, CHUNK_SIZE);
+			break;
+		case 4: // YPlus (y == 0 ~ CHUNK_SIZE - Step)
+			TransitionMin = UE::Geometry::FVector3i(0, 0, 0);
+			TransitionMax = UE::Geometry::FVector3i(CHUNK_SIZE, CHUNK_SIZE - Step, CHUNK_SIZE);
+			break;
+		case 5: // ZPlus (z == 0 ~ CHUNK_SIZE - Step)
+			TransitionMin = UE::Geometry::FVector3i(0, 0, 0);
+			TransitionMax = UE::Geometry::FVector3i(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE - Step);
+			break;
+		}
+		Bounds = FVoxelAxisAlignedBox3i(TransitionMin, TransitionMax);
+	}
 };

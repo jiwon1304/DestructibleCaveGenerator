@@ -7,6 +7,7 @@
 #include "Mesh/MarchingCubes.h"
 #include "TerrainChunk.generated.h"
 
+class ULODCalculator;
 class ATerrainManager;
 struct FChunkData;
 struct FMarchingCubes;
@@ -65,12 +66,9 @@ public:
 
 	// 청크 좌표
 	/** World-space coordinate index of this chunk */
-	UPROPERTY(BlueprintReadOnly,Category="Terrain Chunk", meta=(ToolTip="Logical grid coordinate of this terrain chunk."))
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly,Category="Terrain Chunk", meta=(ToolTip="Logical grid coordinate of this terrain chunk."))
 	FIntVector ChunkCoordinate;
-	// 현재 LOD 레벨
-	/** Current LOD level used for this chunk */
-	UPROPERTY(BlueprintReadOnly,Category="Terrain Chunk", meta=(ToolTip="Current LOD level assigned to this chunk."))
-	int32 CurrentLOD = 0;
+
 
 	/** Chunk initialization entry point */
 	void InitializeChunk(const FIntVector& InChunkCoord, FCaveMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager,const FVector& InLocation, const FVector& InScale);
@@ -83,13 +81,12 @@ public:
 	/** Called on worker thread to prepare mesh data */
 	void PrepareMesh(int32 LODLevel, const FChunkData* ChunkData);
 
-	/**
-	* Procedural Mesh에서 사용되는 메시를 생성합니다. Game Thread에서만 실행해야 합니다.
-	* 현재 LOD를 기준으로 생성합니다.
-	*/
-	
 	/** Called on game thread to upload mesh to ProceduralMeshComponent */
-	void UploadMesh(bool bEnableWireframe=false);
+	void UploadMesh(/*bool bEnableWireframe=false*/);
+
+	/** Update LOD. */
+	void UpdateLOD(int32 NewLOD, int32 NewFace);
+	
 	/** Clear procedural mesh sections */
 	void ClearMesh();
 	// 청크 활성화/비활성화
@@ -118,15 +115,11 @@ public:
 	/** Resolve material for given voxel material type */
 	UMaterialInterface* GetMaterial(uint8 MaterialType) const;
 	/** Get number of vertices used by the current mesh */
-	int32 GetVerticesNum(int32 LODLevel=0);
+	int32 GetVerticesNum(int32 LODLevel = -1);
 
 public:
 	/** Per-chunk mesh data lock (LODMeshCache) */
 	FCriticalSection MeshDataLock;
-	/** Get cached mesh data for specific LOD */
-	const FVoxelMultiMeshData* GetLODMeshData(int32 LODLevel) const;
-	/** Get cached mesh data for current LOD */
-	const FVoxelMultiMeshData* GetCurrentLODMeshData();
 private:
 	/** Chunk state value (atomic for thread-safe task coordination) */
 	std::atomic<ETerrainChunkState> ChunkState = ETerrainChunkState::Idle;
@@ -134,9 +127,13 @@ private:
 	/** Cached marching cubes generator */
 	FCaveMarchingCubes* MarchingCubesGenerator;
 
+	UPROPERTY()
+	ULODCalculator* LODCalculator;
+
 	// LOD별 메시 데이터 캐시
 	/** LOD level to mesh data mapping */
-	TMap<int32, FVoxelMultiMeshData> LODMeshCache;
+	UPROPERTY()
+	FChunkStaticMeshData LODMeshCache;
 
 	// Lazy 정점 제거 타이머
 	/** Optional timer for vertex cleanup */
@@ -145,4 +142,29 @@ private:
 	/** Runtime debug visibility */
 	UPROPERTY(EditAnywhere,Category="Terrain Chunk", meta=(ToolTip="Whether this chunk is active in-game when spawned."))
 	bool bActiveInGame = false;
+
+private:
+	void InitLODCache();
+public:
+	/** Get cached mesh data for specific LOD */
+	const FChunkLODLevel& GetLODMeshData(int32 LODLevel) const;
+	/** Get cached mesh data for current LOD */
+	const FChunkLODLevel& GetCurrentLODMeshData();
+
+private:
+	/** Current LOD level used for this chunk */
+	UPROPERTY(VisibleAnywhere,Category="Terrain Chunk", meta=(ToolTip="Current LOD level assigned to this chunk."))
+	int32 CurrentLOD = 0;
+
+	/**
+	 * Direction to higher LOD chunk for transition cells
+	 * -1 if transition cell is not needed.
+	 */
+	UPROPERTY(VisibleAnywhere,Category="Terrain Chunk", meta=(ToolTip="Current LOD level assigned to this chunk."))
+	int32 CurrentLODFace = -1;
+
+	/** UploadMesh but only for borders. */
+	void UploadMeshBorder();
+
+	
 };

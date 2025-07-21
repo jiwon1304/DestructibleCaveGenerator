@@ -254,9 +254,9 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 	
 	static TThreadSafeMap<FIntVector2, HeightMapType> SurfaceHeightMapMap;
 	HeightMapType SurfaceHeightMap;
-	if (!SurfaceHeightMapMap.Contains(ChunkCoord2D))
+	SurfaceHeightMapMap.GetCriticalSection().Lock();
+	if (!SurfaceHeightMapMap.GetData().Contains(ChunkCoord2D))
 	{
-		SurfaceHeightMapMap.GetCriticalSection().Lock();
 		for (int y = -CHUNK_MARGIN; y <= CHUNK_SIZE + CHUNK_MARGIN; ++y)
 			for (int x = -CHUNK_MARGIN; x <= CHUNK_SIZE + CHUNK_MARGIN; ++x)
 			{
@@ -271,12 +271,12 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 				SurfaceHeightMap.Set(LocalPosition.X, LocalPosition.Y, SurfaceHeight);
 			}
 		SurfaceHeightMapMap[ChunkCoord2D] = SurfaceHeightMap;
-		SurfaceHeightMapMap.GetCriticalSection().Unlock();
 	}
 	else
 	{
 		SurfaceHeightMap = SurfaceHeightMapMap[ChunkCoord2D];
 	}
+	SurfaceHeightMapMap.GetCriticalSection().Unlock();
 
 	
 	const FVector2D RockNoiseOffset = {12.34, 56.78};
@@ -311,6 +311,7 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 	
 	const float GrassThickness = 10.f; // 풀 두께
 	// Grass Layer
+	if (Materials.Num() > 0)
 	{
 		int32 idx = 0;
 		ChunkDensityArray Densities;
@@ -344,6 +345,7 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 	}
 
 	// Dirt Layer
+	if (Materials.Num() > 1)
 	{
 		int32 idx = 1;
 		ChunkDensityArray Densities;
@@ -379,6 +381,7 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 	}
 	
 	// Rock Layer
+	if (Materials.Num() > 2)
 	{
 		int32 idx = 2;
 		ChunkDensityArray Densities;

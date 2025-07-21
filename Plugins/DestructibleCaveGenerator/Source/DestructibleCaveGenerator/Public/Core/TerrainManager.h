@@ -111,6 +111,9 @@ public:
 	UFUNCTION(BlueprintCallable,Category="LOD")
 	void UpdateLOD();
 
+	/** 플레이어가 소속한 청크의 좌표를 반환 */
+	FIntVector GetReferenceChunkCoord() const;
+	
 	// === Debug Draw Settings ===
 	UPROPERTY(EditAnywhere, Category = "Debug")
 	bool bDrawDebugPoint = false;
@@ -179,5 +182,10 @@ public:
 	UPROPERTY(EditAnywhere, Category="Terrain", meta=(ToolTip="Materials used for different voxel types"))
 	TArray<UMaterialInterface*> MaterialList;
 
+public:
 	UMaterialInterface* GetMaterial(uint8 Type) const;
+	uint8 GetNumMaterials() const;
+
+	UPROPERTY(EditAnywhere)
+	float MagicNumber = 0.f;
 };

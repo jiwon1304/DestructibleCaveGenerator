@@ -440,12 +440,21 @@ TSet<FIntVector> UChunkManager::GetRequiredChunks(const FVector& ReferenceLocati
 	// 2. 필요 청크 집합 계산
 	TSet<FIntVector> RequiredChunks;
 
+#ifdef DCG_IGNORE_Z_DISTANCE
+	for (int32 x = -Distance; x <= Distance; ++x)
+		for (int32 y = -Distance; y <= Distance; ++y)
+			for (int32 z = -1; z <= 1; ++z)
+			{
+				RequiredChunks.Add(CenterChunk + FIntVector(x, y, z));
+			}
+#else
 	for (int32 x = -Distance; x <= Distance; ++x)
 		for (int32 y = -Distance; y <= Distance; ++y)
 			for (int32 z = -Distance; z <= Distance; ++z)
 			{
 				RequiredChunks.Add(CenterChunk + FIntVector(x, y, z));
 			}
+#endif
 
 
 	return RequiredChunks;
@@ -506,7 +515,7 @@ void UChunkManager::LoadAndUnloadChunks(const TSet<FIntVector>& ChunksInLoadRang
 							NewChunk->SetActorScale3D(FVector(VoxelSize));*/
 							NewChunk->InitializeChunk(Coord, &MarchingCubes, OwnerManager, WorldLocation,
 							                          FVector(VoxelSize));
-							NewChunk->CurrentLOD = 0;
+							// NewChunk->CurrentLOD = 0;
 							NewChunk->SetActive(true);
 							NewChunk->SetChunkState(ETerrainChunkState::NeedsPrepare);
 							ChunksToGenerateMesh.Add(NewChunk);

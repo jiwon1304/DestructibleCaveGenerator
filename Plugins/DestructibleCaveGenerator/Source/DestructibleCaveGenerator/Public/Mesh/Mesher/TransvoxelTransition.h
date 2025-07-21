@@ -101,11 +101,22 @@ protected:
 public:
 	enum EWorldZMapping : uint8
 	{
+		/** Smaller x has transition face. Chunks with lower resolution are at -X direction */
 		WorldX_Plus, // world +X == local +Z
+
+		/** Smaller y has transition face. Chunks with lower resolution are at +Y direction */
 		WorldY_Plus, // world +Y == local +Z
+
+		/** Smaller z has transition face. Chunks with lower resolution are at +Z direction */
 		WorldZ_Plus, // world +Z == local +Z (기본)
+
+		/** Larger x has transition face. Chunks with lower resolution are at +X direction */
 		WorldX_Minus, // world -X == local +Z
+
+		/** Larger y has transition face. Chunks with lower resolution are at -Y direction */
 		WorldY_Minus, // world -Y == local +Z
+
+		/** Larger z has transition face. Chunks with lower resolution are at -Z direction */
 		WorldZ_Minus  // world -Z == local +Z
 	} Direction = EWorldZMapping::WorldX_Plus;
 
@@ -116,6 +127,7 @@ public:
 	// Shift by HalfResStep
 	void shift_cell_x_Transition(FTransitionCell& Cell, int XIdx);
 	bool polygonize_cell_Transition(FTransitionCell& Cell, int VertIndexArray[]);
+	bool polygonize_cell_HalfRes(FRegularCell& Cell, int VertIndexArray[]);
 	void generate_parallel();
 	void generate_basic();
 	FMeshShapeGenerator& Generate() override;
@@ -198,10 +210,10 @@ private:
 #endif
 	
 #ifdef VOXEL_USE_GRADIENT_AS_NORMAL
-	virtual int edge_vertex_id_half_z(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2,
-		FVoxelVector3f N1, FVoxelVector3f N2);
+	virtual int edge_vertex_id_duplicated_face(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2,
+	                                           FVoxelVector3f N1, FVoxelVector3f N2, int CornerIdx1, int CornerIdx2);
 #else
-	int edge_vertex_id(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2) override;
+	int edge_vertex_id_duplicated_face(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2) override;
 #endif
 
 	FVoxelVector3f GetOffset(const FVoxelVector& Coord, const FVoxelVector3f& Normal) const;
