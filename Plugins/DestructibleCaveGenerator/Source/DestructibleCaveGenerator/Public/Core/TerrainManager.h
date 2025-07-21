@@ -136,7 +136,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Debug")
 	bool bDrawBounds = false;
 
-	UPROPERTY(EditAnywhere, Category = "Debug")
+	UPROPERTY(EditAnywhere, Category = "Performance")
 	bool bLogTimeBudget = false;
 
 	// === 이벤트 ===
@@ -159,6 +159,7 @@ private:
 	// === 청크 재생성 관련 ===
 	
 	/** 재생성이 필요한 청크들 */
+	UPROPERTY()
 	TSet<FIntVector> ChunksToRegenerate;
 	
 	/** 청크 재생성 처리 */

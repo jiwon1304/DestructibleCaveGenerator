@@ -96,7 +96,6 @@ public:
 	 */
 	/** Map of currently active (loaded) chunks */
 	TThreadSafeMap<FIntVector, ATerrainChunk*> ActiveChunks;
-	
 	/**
 	 * 액터 풀 사이즈. ChunkSizeLevel의 세제곱보다 커야 합니다.
 	 */
@@ -119,6 +118,7 @@ public:
 	int32 RenderDistance = 1;
 	
 	/** Extended generation range beyond render distance (internal use) */
+	UPROPERTY()
 	int32 FillDistance = 0; // RenderDistance보다 넓게 설정
 
 	/**
@@ -209,7 +209,10 @@ private:
 	 * 청크 데이터(복셀 데이터) 저장
 	 * TODO : Octree
 	 */
+
+	//Delete At Release
 	TThreadSafeMap<FIntVector, FChunkData*> ChunkDataMap;
+	UPROPERTY()
 	TSet<FIntVector> ChunksToFill;
 	
 	/**
@@ -221,7 +224,7 @@ private:
 	 * game thread 전용입니다.
 	 */
 	UFUNCTION(BlueprintCallable,Category = "Terrain Manager")
-	ATerrainChunk* LoadChunk(const FIntVector& ChunkCoord, const UNoiseGenerator* NoiseGenerator);
+	ATerrainChunk* LoadChunk(const FIntVector& ChunkCoord);
 	
 	// 청크를 풀로 반납합니다.
 	UFUNCTION(BlueprintCallable,Category = "Terrain Manager")
@@ -294,20 +297,31 @@ private:
 
 	/** 청크 생성 헬퍼 함수*/
 	TSet<FIntVector> GetRequiredChunks(const FVector& ReferenceLocation, const int32 Distance) const;
-	void LoadAndUnloadChunks(const TSet<FIntVector>& ChunksInLoadRange,const TSet<FIntVector>& ChunksInFillRange, const UNoiseGenerator* Generator,
-		TArray<ATerrainChunk*>& ChunksToGenerateMesh, TArray<ATerrainChunk*>& ChunksToUpdateMesh);
+	void LoadAndUnloadChunks(const UNoiseGenerator* Generator,
+											TArray<ATerrainChunk*>& ChunksToGenerateMesh,
+											TArray<ATerrainChunk*>& ChunksToUpdateMesh,
+											const FVector& ReferenceLocation);
+	void FillChunks(const UNoiseGenerator* Generator);
 	//Fill 관련 함수
 	//Actor와는 별도로 동작
 	void LaunchChunkDataTasks(/*const TSet<FIntVector>&,*/const UNoiseGenerator* Generator);
-	void ProcessPendingChunkFillTasks(TArray<ATerrainChunk*>& ChunksToGenerateMesh);
+	void ProcessPendingChunkFillTasks();
 	//void FinalizeGeneratedChunks(const TArray<FChunkFillResult>& GenerationResults, TArray<ATerrainChunk*>& OutChunksToGenerateMesh);
 
 	void FillChunkData_SingleThreaded(
 		/*const TSet<FIntVector>& ChunksToFill,*/
 		const UNoiseGenerator* Generator
 		/*TArray<ATerrainChunk*>& OutChunksToGenerateMesh*/);
+	UPROPERTY()
 	TSet<FIntVector> FillingChunks;
 	TArray<UE::Tasks::TTask<FChunkFillResult>> PendingChunkFillTasks;
-
-
+public:
+	void Release();
+private:
+	
+	// Release 헬퍼 함수들
+	/** Waits for all pending async tasks to complete and cleans up their resources. */
+	void ShutdownAsyncTasks();
+	/** Releases all memory held by the chunk data map. */
+	void ReleaseChunkDataMap();
 };

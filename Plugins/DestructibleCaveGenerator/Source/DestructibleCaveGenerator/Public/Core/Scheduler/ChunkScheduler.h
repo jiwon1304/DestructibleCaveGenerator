@@ -87,15 +87,16 @@ private:
 	//FMatrix ViewProjectionMatrix;
 	FConvexVolume ViewFrustum;
 	FIntVector CachedCameraChunkCoord;
+	
 	TQueue<UE::Tasks::TTask<FChunkTask>> NewMeshTasks;
 	TMap<ATerrainChunk*, UE::Tasks::TTask<FChunkTask>> UpdateMeshTaskMap;
 	bool IsChunkDestroyed(ATerrainChunk* Chunk) const;
 	/*
 	UPROPERTY()
 	TArray<FChunkTask> PrepareQueue;*/
-
 	TQueue<FChunkTask,EQueueMode::Mpsc> GenQueue_Physics;
 	TQueue<FChunkTask,EQueueMode::Mpsc> GenQueue_Render;
 	TQueue<FChunkTask,EQueueMode::Mpsc> GenQueue_Background;
-
+public:
+	void Release();
 };

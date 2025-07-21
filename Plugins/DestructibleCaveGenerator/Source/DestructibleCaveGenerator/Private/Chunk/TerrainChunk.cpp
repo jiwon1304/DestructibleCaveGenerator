@@ -39,6 +39,7 @@ void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  FCaveMarchi
 	Manager = InManager;
 	LODCalculator = Manager->LODCalculator;
 	//ProceduralMesh->SetMobility(EComponentMobility::Movable);
+	ProceduralMesh->SetMobility(EComponentMobility::Movable);
 	SetActorLocation(InLocation);
 	SetActorScale3D(InScale);
 	// 최적화 옵션 (선택)
@@ -207,7 +208,6 @@ void ATerrainChunk::ResetChunk()
 {
 	LODMeshCache.LODLevels.Empty();
 	ClearMesh();
-	ProceduralMesh->SetMobility(EComponentMobility::Movable);
 	SetChunkState(ETerrainChunkState::Unloaded);
 	//PrepareTaskGeneration=0;
 	SetActive(false);
@@ -226,7 +226,7 @@ UMaterialInterface* ATerrainChunk::GetMaterial(uint8 MaterialType) const
 
 int32 ATerrainChunk::GetVerticesNum(int32 LODLevel)
 {
-	if (LODLevel >= LODMeshCache.LODLevels.Num())
+	if (LODMeshCache.LODLevels.IsEmpty()||LODLevel >= LODMeshCache.LODLevels.Num())
 	{
 		return -1;
 	}

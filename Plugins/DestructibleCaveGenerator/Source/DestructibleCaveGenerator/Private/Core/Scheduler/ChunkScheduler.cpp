@@ -88,7 +88,7 @@ void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateM
 				                  }
 				                  return FChunkTask();
 				                  //return static_cast<ATerrainChunk*>(nullptr);
-			                  });
+			                  }/*,LowLevelTasks::ETaskPriority::BackgroundHigh*/);
 		NewMeshTasks.Enqueue(MoveTemp(Task));
 	}
 
@@ -346,28 +346,34 @@ void UChunkScheduler::ProcessGenQueue_Render()
 void UChunkScheduler::ProcessGenQueue_Background()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkScheduler::ProcessGenQueue_Background);
-	//PROFILE_BEGIN("ProcessGenQueue_Background")
 
 	TArray<FChunkTask> AllTasks;
 	{
 		FChunkTask Task;
 		while (GenQueue_Background.Dequeue(Task))
 		{
-			if (Task.MatchesChunk())AllTasks.Add(Task);
+			if (Task.MatchesChunk())
+				AllTasks.Add(Task);
 		}
 	}
+
+	//------------------------------------------------------
+	// 1. High Priority 먼저 수행 (우선순위 높은 순)
+	//------------------------------------------------------
 	AllTasks.Sort([](const FChunkTask& A, const FChunkTask& B)
 	{
-		return A.EstimatedCost < B.EstimatedCost;
+		return A.Priority < B.Priority;
 	});
 
-	TerrainManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_BackgroundLow);
+	TerrainManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_BackgroundHigh);
 	TArray<FChunkTask> RemainingTasks;
 	for (FChunkTask& Task : AllTasks)
 	{
-		TRACE_CPUPROFILER_EVENT_SCOPE(Scheduler_BackgroundLow);
-		if (!Task.MatchesChunk())continue;
-		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_BackgroundLow))
+		TRACE_CPUPROFILER_EVENT_SCOPE(Scheduler_BackgroundHigh);
+		if (!Task.MatchesChunk())
+			continue;
+
+		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_BackgroundHigh))
 		{
 			RemainingTasks.Add(MoveTemp(Task));
 			continue;
@@ -379,22 +385,25 @@ void UChunkScheduler::ProcessGenQueue_Background()
 			else Task.Chunk->UploadMesh();
 		}
 	}
-	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_BackgroundLow);
+	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_BackgroundHigh);
 
-
+	//------------------------------------------------------
+	// 2. 남은 Task를 Low Priority로 수행 (비용 적은 순)
+	//------------------------------------------------------
 	RemainingTasks.Sort([](const FChunkTask& A, const FChunkTask& B)
 	{
-		return A.Priority < B.Priority;
+		return A.EstimatedCost < B.EstimatedCost;
 	});
 
+	TerrainManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_BackgroundLow);
 	TArray<FChunkTask> DeferredTasks;
-
-	TerrainManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_BackgroundHigh);
 	for (FChunkTask& Task : RemainingTasks)
 	{
-		TRACE_CPUPROFILER_EVENT_SCOPE(Scheduler_BackgroundHigh);
-		if (!Task.MatchesChunk())continue;
-		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_BackgroundHigh))
+		TRACE_CPUPROFILER_EVENT_SCOPE(Scheduler_BackgroundLow);
+		if (!Task.MatchesChunk())
+			continue;
+
+		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_BackgroundLow))
 		{
 			DeferredTasks.Add(MoveTemp(Task));
 			continue;
@@ -406,13 +415,16 @@ void UChunkScheduler::ProcessGenQueue_Background()
 			else Task.Chunk->UploadMesh();
 		}
 	}
-	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_BackgroundHigh);
+	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_BackgroundLow);
 
+	//------------------------------------------------------
+	// 3. 다음 프레임으로 이월
+	//------------------------------------------------------
 	for (FChunkTask& Task : DeferredTasks)
 	{
-		if (Task.MatchesChunk())GenQueue_Background.Enqueue(MoveTemp(Task));
+		if (Task.MatchesChunk())
+			GenQueue_Background.Enqueue(MoveTemp(Task));
 	}
-	//PROFILE_END("ProcessGenQueue_Background")
 }
 
 
@@ -561,4 +573,32 @@ double UChunkScheduler::EstimateCost(ATerrainChunk* Chunk) const
 bool UChunkScheduler::IsChunkDestroyed(ATerrainChunk* Chunk) const
 {
 	return !IsValid(Chunk)/* || Chunk->kill()*/;
+}
+
+void UChunkScheduler::Release()
+{
+	UE::Tasks::TTask<FChunkTask> NewTask;
+	while (NewMeshTasks.Dequeue(NewTask))
+	{
+		if (NewTask.IsValid() && !NewTask.IsCompleted())
+		{
+			// Task가 완료될 때까지 이 스레드를 블로킹합니다.
+			// ShutdownEvent가 트리거되었으므로 대부분 빠르게 종료됩니다.
+			NewTask.Wait();
+		}
+	}
+	for (auto& Elem : UpdateMeshTaskMap)
+	{
+		UE::Tasks::TTask<FChunkTask>& UpdateTask = Elem.Value;
+		if (UpdateTask.IsValid() && !UpdateTask.IsCompleted())
+		{
+			UpdateTask.Wait();
+		}
+	}
+	UpdateMeshTaskMap.Empty();
+	GenQueue_Physics.Empty();
+	GenQueue_Render.Empty();
+	GenQueue_Background.Empty();
+	ChunkManager = nullptr;
+	TerrainManager = nullptr;
 }

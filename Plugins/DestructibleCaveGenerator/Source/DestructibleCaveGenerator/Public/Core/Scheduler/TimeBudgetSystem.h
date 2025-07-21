@@ -18,10 +18,11 @@ enum class ETimeBudgetSection : uint8
 	Scheduler_RenderFrustum UMETA(DisplayName = "Render Frustum", ToolTip = "Update or generate mesh for chunks visible in the current camera view (frustum)."),
 
 	Scheduler_RenderNonFrustum UMETA(DisplayName = "Render Non-Frustum", ToolTip = "Prepare chunks not currently visible."),
+	
+	Scheduler_BackgroundHigh UMETA(DisplayName = "Background High Priority", ToolTip = "Prepare and generate mesh for new chunks. Generate close mesh first."),
 
 	Scheduler_BackgroundLow UMETA(DisplayName = "Background Low Cost", ToolTip = "Prepare and generate mesh for new chunks. Generate small mesh first."),
 
-	Scheduler_BackgroundHigh UMETA(DisplayName = "Background High Priority", ToolTip = "Prepare and generate mesh for new chunks. Generate close mesh first."),
 
 	Max UMETA(Hidden)
 };
@@ -40,7 +41,7 @@ struct FTimeBudgetConfig
 	 * If set to 0, all time limits are disabled.
 	 */
 	UPROPERTY(EditAnywhere, Category = "Budget", meta=(ToolTip="Total frame time budget in milliseconds. Ignored if bUseFixedTimes is true. If 0, disables all time limits.",EditCondition ="!bUseFixedTimes"))
-	float TotalBudgetMS = 8.0f;
+	float TotalBudgetMS = 6.0f;
 	
 	/**
 	 * Whether to interpret SectionWeights as fixed milliseconds.
@@ -58,6 +59,9 @@ struct FTimeBudgetConfig
 	UPROPERTY(EditAnywhere, Category = "Budget", meta=(ToolTip="Weight or time value (ms) per section. If a value is 0, that section has no time limit."))
 	TMap<ETimeBudgetSection, float> SectionWeights;
 
+	UPROPERTY(EditAnywhere, Category = "Budget")
+	bool bAllowCarryOver = true;
+	
 	FTimeBudgetConfig()
 	{
 		SectionWeights.Add(ETimeBudgetSection::ChunkManager_UnloadChunks,1.0f);
@@ -77,17 +81,27 @@ struct FTimeBudgetState
 	GENERATED_BODY()
 
 private:
+	UPROPERTY()
 	TMap<ETimeBudgetSection, double> StartTimes;
+	UPROPERTY()
 	TMap<ETimeBudgetSection, float> TimeSpent;
+	UPROPERTY()
 	TMap<ETimeBudgetSection, float> TimeLimits;
+	bool bAllowCarryOver = false;
+	float EffectiveCarryOver = 0.f; // 현재 프레임 내에서 carry 되는 시간(ms)
 	double FrameStartTime = 0.0;
 
+	//로그 저장용.
+	UPROPERTY()
+	TMap<ETimeBudgetSection, float> CarryOverAtStart;
 public:
 	void Initialize(const FTimeBudgetConfig& Config)
 	{
 		TimeLimits.Empty();
 		TimeSpent.Empty();
 		StartTimes.Empty();
+		bAllowCarryOver = Config.bAllowCarryOver;
+
 		FrameStartTime = FPlatformTime::Seconds();
 
 		const int32 SectionCount = static_cast<int32>(ETimeBudgetSection::Max);
@@ -98,10 +112,10 @@ public:
 		}
 		if (Config.bUseFixedTimes)
 		{
-			for (auto Index : Config.SectionWeights)
+			for (auto& Pair : Config.SectionWeights)
 			{
-				TimeLimits.Add(Index.Key, Index.Value);
-				TimeSpent.Add(Index.Key, 0.f);
+				TimeLimits.Add(Pair.Key, Pair.Value);
+				TimeSpent.Add(Pair.Key, 0.f);
 			}
 		}
 		else
@@ -119,15 +133,12 @@ public:
 			}
 
 			// 비례 기반 타임 리밋 계산
-			for (auto Index : Config.SectionWeights)
+			for (auto& Pair : Config.SectionWeights)
 			{
-				ETimeBudgetSection Section = Index.Key;
-				float Weight = Index.Value;
-				float Ratio = Weight / TotalWeight;
+				float Ratio = Pair.Value / TotalWeight;
 				float TimeLimitMS = Config.TotalBudgetMS * Ratio;
-
-				TimeLimits.Add(Section, TimeLimitMS);
-				TimeSpent.Add(Section, 0.f);
+				TimeLimits.Add(Pair.Key, TimeLimitMS);
+				TimeSpent.Add(Pair.Key, 0.f);
 			}
 		}
 		
@@ -135,32 +146,71 @@ public:
 
 	void BeginSection(ETimeBudgetSection Section)
 	{
+		if (static_cast<int32>(Section) == 0)
+		{
+			EffectiveCarryOver = 0.f;
+		}
 		StartTimes.Add(Section, FPlatformTime::Seconds());
+		TimeSpent.FindOrAdd(Section) = 0.f; // 초기화
+		// 로그용으로 시작 시점의 CarryOver 저장
+		CarryOverAtStart.FindOrAdd(Section) = EffectiveCarryOver;
 	}
 
 	void EndSection(ETimeBudgetSection Section)
 	{
-		double Now = FPlatformTime::Seconds();
+		const double Now = FPlatformTime::Seconds();
 		if (double* StartPtr = StartTimes.Find(Section))
 		{
-			float ElapsedMS = static_cast<float>((Now - *StartPtr) * 1000.0);
-			TimeSpent.FindOrAdd(Section) = ElapsedMS;
+			float Elapsed = static_cast<float>((Now - *StartPtr) * 1000.0);
+			TimeSpent.FindOrAdd(Section) += Elapsed;
 			StartTimes.Remove(Section);
+		}
+
+		const float* BaseLimit = TimeLimits.Find(Section);
+		if (BaseLimit && bAllowCarryOver)
+		{
+			EffectiveCarryOver += (*BaseLimit - TimeSpent.FindRef(Section)); // ± 가능
+		}
+		else
+		{
+			EffectiveCarryOver = 0.f;
 		}
 	}
 
+
 	bool ShouldContinue(ETimeBudgetSection Section) const
 	{
-		const double* StartTime = StartTimes.Find(Section);
 		const float* Limit = TimeLimits.Find(Section);
 		if (!Limit||*Limit<=0)return true;
-		if (StartTime && Limit)
+
+		float Elapsed = TimeSpent.FindRef(Section);
+		if (const double* StartTime = StartTimes.Find(Section))
 		{
-			double Now = FPlatformTime::Seconds();
-			float Elapsed = static_cast<float>((Now - *StartTime) * 1000.0);
-			return Elapsed < *Limit;
+			const double Now = FPlatformTime::Seconds();
+			Elapsed += static_cast<float>((Now - *StartTime) * 1000.0f);
 		}
-		return false;
+		
+		float Bonus = EffectiveCarryOver > 0 ? EffectiveCarryOver : 0.f;
+		//float Bonus = 0;
+		return Elapsed < (*Limit + Bonus);
+	}
+	void PauseSection(ETimeBudgetSection Section)
+	{
+		const double Now = FPlatformTime::Seconds();
+		if (double* StartPtr = StartTimes.Find(Section))
+		{
+			float Elapsed = static_cast<float>((Now - *StartPtr) * 1000.0);
+			TimeSpent.FindOrAdd(Section) += Elapsed;
+			StartTimes.Remove(Section);
+		}
+	}
+	void ResumeSection(ETimeBudgetSection Section)
+	{
+		// PauseSection에서 StartTimes가 제거되므로, 재시작 시 추가
+		if (!StartTimes.Contains(Section))
+		{
+			StartTimes.Add(Section, FPlatformTime::Seconds());
+		}
 	}
 
 	float GetRemainingMS(ETimeBudgetSection Section) const
@@ -175,18 +225,26 @@ public:
 	}
 	void LogSectionTimes() const
 	{
-		UE_LOG(LogDCG, Log, TEXT("[TimeBudget] --- Frame Time Budget ---"));
+		UE_LOG(LogDCG, Display, TEXT("[TimeBudget] --- Frame Time Budget ---"));
 		for (int32 i = 0; i < static_cast<int32>(ETimeBudgetSection::Max); ++i)
 		{
 			ETimeBudgetSection Section = static_cast<ETimeBudgetSection>(i);
 
 			const float* Spent = TimeSpent.Find(Section);
 			const float* Limit = TimeLimits.Find(Section);
+			const float* InitialBonus = CarryOverAtStart.Find(Section);
 
-			FString SectionName = StaticEnum<ETimeBudgetSection>()->GetNameStringByValue(i);
+			const FString SectionName = StaticEnum<ETimeBudgetSection>()->GetNameStringByValue(i);
+
 			if (Spent && Limit)
 			{
-				UE_LOG(LogDCG, Log, TEXT("  [%s] Spent: %.2f ms / Limit: %.2f ms"), *SectionName, *Spent, *Limit);
+				float Bonus = InitialBonus ? *InitialBonus : 0.f;
+				FString BonusStr = Bonus >= 0.f
+					? FString::Printf(TEXT("+%.2f ms"), Bonus)
+					: FString::Printf(TEXT("-%.2f ms"), -Bonus);
+
+				UE_LOG(LogDCG, Display, TEXT("  [%s] Spent: %.2f ms / Limit: %.2f ms (CarryOver: %s)"),
+					*SectionName, *Spent, *Limit, *BonusStr);
 			}
 			else
 			{
@@ -194,4 +252,5 @@ public:
 			}
 		}
 	}
+
 };

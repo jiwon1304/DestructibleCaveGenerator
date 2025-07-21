@@ -95,7 +95,8 @@ void ATerrainManager::BeginPlay()
 void ATerrainManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	Super::EndPlay(EndPlayReason);
-	ChunkManager->SaveChunksToDisk("TestWorld");
+	//ChunkManager->SaveChunksToDisk("TestWorld");
+	ChunkManager->Release();
 	//UE_LOG(LogTemp, Warning, TEXT("ATerrainManager::EndPlay. Reason = %d"), (int32)EndPlayReason);
 }
 

@@ -59,11 +59,12 @@ void UTerrainSubsystem::SetupInput()
 			}
 		}
 
-		// Action Mappings
+		/*// Action Mappings
 		TArray<FInputActionKeyMapping> ActionMappings = {
 			{ "ProfileCommand", EKeys::P },
 			{ "ToggleGhostMode", EKeys::R },
-			{ "ToggleLight", EKeys::F }
+			{ "ToggleLight", EKeys::F },
+			{"Toggle Collision",EKeys::C}
 		};
 
 		for (const FInputActionKeyMapping& Mapping : ActionMappings)
@@ -72,7 +73,7 @@ void UTerrainSubsystem::SetupInput()
 			{
 				Settings->AddActionMapping(Mapping);
 			}
-		}
+		}*/
 
 		Settings->SaveKeyMappings();
 	}
