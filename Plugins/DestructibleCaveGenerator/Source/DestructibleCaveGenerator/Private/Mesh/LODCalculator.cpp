@@ -9,7 +9,7 @@ ULODCalculator::ULODCalculator()
 }
 
 void ULODCalculator::CalculateLOD(const FIntVector& ReferenceChunkCoord, const FIntVector& TargetChunkCoord,
-	int& OutLODLevel, int& OutDirection) const
+	int& OutLODLevel, int& OutFace) const
 {
 	FIntVector TargetToRef = ReferenceChunkCoord - TargetChunkCoord;
 
@@ -24,22 +24,22 @@ void ULODCalculator::CalculateLOD(const FIntVector& ReferenceChunkCoord, const F
 	// Chebyshev 거리 (각 축의 절대값 중 최대)
 	int Distance = FMath::Max3(dxAbs, dyAbs, dzAbs);
 
-	int MaxLOD = FMath::Min(MAX_LOD_LEVEL, LODDistances.Num() - 1);
+	int MaxLOD = MAX_LOD_LEVEL;
 
 	OutLODLevel = MaxLOD;
 	for (int Level = 0; Level <= MaxLOD; Level++)
 	{
-		if (Distance < LODDistances[Level])
+		if (Distance < LODDistance * (Level + 1))
 		{
 			OutLODLevel = Level;
 			break;
 		}
 	}
 	
-	OutDirection = -1; // 기본값
+	OutFace = -1; // 기본값
 
 	// LOD 경계면에 정확히 위치하면 direction 결정 (숫자가 낮은 방향)
-	if (OutLODLevel > 0 && Distance == LODDistances[OutLODLevel - 1])
+	if (OutLODLevel > 0 && Distance == LODDistance * OutLODLevel)
 	{
 		int ChebyEdges[3] = { dxAbs, dyAbs, dzAbs };
 		int Axes[3] = { dx, dy, dz };
@@ -60,9 +60,9 @@ void ULODCalculator::CalculateLOD(const FIntVector& ReferenceChunkCoord, const F
 		if (MaxAxisCount == 1)
 		{
 			if (Axes[MaxAxisIndex] > 0)
-				OutDirection = MaxAxisIndex;      // 0:X+, 1:Y+, 2:Z+
+				OutFace = MaxAxisIndex;      // 0:X+, 1:Y+, 2:Z+
 			else if (Axes[MaxAxisIndex] < 0)
-				OutDirection = MaxAxisIndex + 3;  // 3:X-, 4:Y-, 5:Z-
+				OutFace = MaxAxisIndex + 3;  // 3:X-, 4:Y-, 5:Z-
 			// 축 값이 0인 경우엔 방향 없음(실제로는 이 조건에 안걸림)
 		}
 		// 두 축 이상이 Chebyshev 최대라면(모서리나 꼭짓점), -1을 유지

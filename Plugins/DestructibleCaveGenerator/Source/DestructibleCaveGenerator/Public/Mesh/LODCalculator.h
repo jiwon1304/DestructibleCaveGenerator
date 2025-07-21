@@ -20,12 +20,12 @@ public:
 
 	// LOD 레벨 설정
 	UPROPERTY(EditAnywhere, BlueprintReadWrite,Category="LOD")
-	TArray<int> LODDistances = {3,6,9};
+	int LODDistance = 2;
 
 	// LOD 계산
 	UFUNCTION(BlueprintPure,Category="LOD")
 	void CalculateLOD(const FIntVector& ReferenceChunkCoord, const FIntVector& TargetChunkCoord,
-		int& OutLODLevel, int& OutDirection) const;
+		int& OutLODLevel, int& OutFace) const;
 
 	// 청크별 LOD 캐시
 	// UPROPERTY()
