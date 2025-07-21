@@ -164,7 +164,7 @@ private:
 	int32 CurrentLODFace = -1;
 
 	/** UploadMesh but only for borders. */
-	void UploadMeshBorder();
+	void UploadMeshFace();
 
 	
 };

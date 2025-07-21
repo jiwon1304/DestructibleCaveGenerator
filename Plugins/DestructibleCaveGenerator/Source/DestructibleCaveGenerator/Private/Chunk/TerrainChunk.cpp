@@ -189,7 +189,7 @@ void ATerrainChunk::UpdateLOD(int32 NewLOD, int32 NewFace)
 	else if (NewFace != CurrentLODFace && CurrentLOD != 0)
 	{
 		CurrentLODFace = NewFace;
-		UploadMeshBorder();
+		UploadMeshFace();
 	}
 }
 
@@ -260,7 +260,7 @@ const FChunkLODLevel& ATerrainChunk::GetCurrentLODMeshData()
 	return GetLODMeshData(CurrentLOD);
 }
 
-void ATerrainChunk::UploadMeshBorder()
+void ATerrainChunk::UploadMeshFace()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::UploadMeshBorder)
 	if (ChunkState != ETerrainChunkState::NeedsUpload) return;
