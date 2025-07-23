@@ -298,7 +298,6 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 	        		return FMath::Clamp(Result, -1.f, 1.f);	
 	        		// return f + Delta * FMath::Pow((float)(Type + 1), 0.7);
 	        	};
-	        	ApplyForAllArrays(LocalCoord, Function);
 	        	if (OutDestructionEvents)
 	        	{
 	        		FDestructionEvent Event;
@@ -311,6 +310,8 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 	        		OutDestructionEvents->Enqueue(Event);
 	        		
 	        	}
+	        	ApplyForAllArrays(LocalCoord, Function);
+
 	            // SetDensityForAllArrays(LocalCoord, NewDensity);
 	        	// if (!FMath::IsNearlyEqual(OldDensity, NewDensity, 0.5f))
 	        	{
