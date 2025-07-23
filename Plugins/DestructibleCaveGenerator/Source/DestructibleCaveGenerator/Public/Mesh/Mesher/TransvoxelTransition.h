@@ -127,13 +127,12 @@ public:
 	// Shift by HalfResStep
 	void shift_cell_x_Transition(FTransitionCell& Cell, int XIdx);
 	bool polygonize_cell_Transition(FTransitionCell& Cell, int VertIndexArray[]);
-	bool polygonize_cell_HalfRes(FRegularCell& Cell, int VertIndexArray[]);
-	void generate_parallel();
-	void generate_basic();
-	FMeshShapeGenerator& Generate() override;
+	virtual void generate_parallel() override;
+	virtual void generate_basic() override;
+	virtual FMeshShapeGenerator& Generate() override;
 	void initialize_cell_values(FTransitionCell& Cell, bool Shift);
 
-	void SetDimensions() override;
+	virtual void SetDimensions() override;
 
 	
 	
