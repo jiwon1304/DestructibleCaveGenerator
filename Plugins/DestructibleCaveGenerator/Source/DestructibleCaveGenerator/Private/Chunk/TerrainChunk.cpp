@@ -38,6 +38,7 @@ void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  FCaveMarchi
 	Manager = InManager;
 	LODCalculator = Manager->LODCalculator;
 	//ProceduralMesh->SetMobility(EComponentMobility::Movable);
+	//ProceduralMesh->Activate(true);
 	ProceduralMesh->SetMobility(EComponentMobility::Movable);
 	SetActorLocation(InLocation);
 	SetActorScale3D(InScale);
@@ -48,7 +49,7 @@ void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  FCaveMarchi
 	// 최적화 옵션
 	ProceduralMesh->bUseComplexAsSimpleCollision = true;
 	ProceduralMesh->bUseAsyncCooking = true;
-	ProceduralMesh->SetMobility(EComponentMobility::Static); // 이건 나중에 액터 위치 변경할때 풀어야함.
+	//ProceduralMesh->SetMobility(EComponentMobility::Static); // 이건 나중에 액터 위치 변경할때 풀어야함.
 
 	InitLODCache();
 }
@@ -209,6 +210,7 @@ void ATerrainChunk::ResetChunk()
 	ClearMesh();
 	SetChunkState(ETerrainChunkState::Unloaded);
 	//PrepareTaskGeneration=0;
+	//ProceduralMesh->Activate(false);
 	SetActive(false);
 	
 }

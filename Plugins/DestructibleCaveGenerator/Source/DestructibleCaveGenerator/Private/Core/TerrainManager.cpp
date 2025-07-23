@@ -104,7 +104,7 @@ void ATerrainManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void ATerrainManager::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-
+	TimeBudgetState.BeginFrame();
 	// 플레이어 위치 업데이트
 	if (APlayerController* PlayerController = GetWorld()->GetFirstPlayerController())
 	{

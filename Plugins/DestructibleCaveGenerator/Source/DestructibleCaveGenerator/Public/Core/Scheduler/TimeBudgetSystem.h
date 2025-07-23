@@ -91,6 +91,9 @@ private:
 	float EffectiveCarryOver = 0.f; // 현재 프레임 내에서 carry 되는 시간(ms)
 	double FrameStartTime = 0.0;
 
+	float TotalBudgetUsed = 0.f;
+	float TotalBudgetAllocated = 0.f;
+
 	//로그 저장용.
 	UPROPERTY()
 	TMap<ETimeBudgetSection, float> CarryOverAtStart;
@@ -143,13 +146,20 @@ public:
 		}
 		
 	}
-
+	void BeginFrame()
+	{
+		FrameStartTime = FPlatformTime::Seconds();
+		EffectiveCarryOver = 0.f;
+		TotalBudgetUsed = 0.f;
+		TotalBudgetAllocated = 0.f;
+		
+		// Clear per-frame tracking data
+		StartTimes.Empty();
+		TimeSpent.Empty();
+		CarryOverAtStart.Empty();
+	}
 	void BeginSection(ETimeBudgetSection Section)
 	{
-		if (static_cast<int32>(Section) == 0)
-		{
-			EffectiveCarryOver = 0.f;
-		}
 		StartTimes.Add(Section, FPlatformTime::Seconds());
 		TimeSpent.FindOrAdd(Section) = 0.f; // 초기화
 		// 로그용으로 시작 시점의 CarryOver 저장
@@ -166,14 +176,22 @@ public:
 			StartTimes.Remove(Section);
 		}
 
-		const float* BaseLimit = TimeLimits.Find(Section);
-		if (BaseLimit && bAllowCarryOver)
+		if (bAllowCarryOver)
 		{
-			EffectiveCarryOver += (*BaseLimit - TimeSpent.FindRef(Section)); // ± 가능
+			const float* BaseLimit = TimeLimits.Find(Section);
+			if (BaseLimit)
+			{
+				// 이 섹션에 할당된 예산과 실제 사용량을 전체 누적값에 반영
+				TotalBudgetAllocated += *BaseLimit;
+				TotalBudgetUsed += TimeSpent.FindRef(Section);
+
+				// CarryOver는 전체 할당량과 전체 사용량의 차이
+				EffectiveCarryOver = TotalBudgetAllocated - TotalBudgetUsed;
+			}
 		}
 		else
 		{
-			EffectiveCarryOver = 0.f;
+			EffectiveCarryOver = 0.f; // CarryOver를 사용하지 않으면 항상 0
 		}
 	}
 
@@ -181,19 +199,24 @@ public:
 	bool ShouldContinue(ETimeBudgetSection Section) const
 	{
 		const float* Limit = TimeLimits.Find(Section);
-		if (!Limit||*Limit<=0)return true;
+		if (!Limit || *Limit <= 0) return true; // 예산이 0 이하면 무제한
 
-		float Elapsed = TimeSpent.FindRef(Section);
+		// 현재까지 Pause/Resume으로 누적된 시간
+		float TotalElapsed = TimeSpent.FindRef(Section); 
+
+		// 현재 섹션이 활성화(running) 상태라면, 마지막 Resume 이후 시간 추가
 		if (const double* StartTime = StartTimes.Find(Section))
 		{
 			const double Now = FPlatformTime::Seconds();
-			Elapsed += static_cast<float>((Now - *StartTime) * 1000.0f);
+			TotalElapsed += static_cast<float>((Now - *StartTime) * 1000.0f);
 		}
-		
-		float Bonus = EffectiveCarryOver > 0 ? EffectiveCarryOver : 0.f;
-		//float Bonus = 0;
-		return Elapsed < (*Limit + Bonus);
+    
+		// 사용 가능한 보너스 시간 (CarryOver는 음수일 수 없으므로 0 이상만 사용)
+		const float Bonus = EffectiveCarryOver > 0.f ? EffectiveCarryOver : 0.f;
+
+		return TotalElapsed < (*Limit + Bonus);
 	}
+	
 	void PauseSection(ETimeBudgetSection Section)
 	{
 		const double Now = FPlatformTime::Seconds();
@@ -226,6 +249,8 @@ public:
 	void LogSectionTimes() const
 	{
 		UE_LOG(LogDCG, Display, TEXT("[TimeBudget] --- Frame Time Budget ---"));
+		UE_LOG(LogDCG, Display, TEXT("%.2f/%.2f Used"),TotalBudgetUsed,TotalBudgetAllocated);
+		
 		for (int32 i = 0; i < static_cast<int32>(ETimeBudgetSection::Max); ++i)
 		{
 			ETimeBudgetSection Section = static_cast<ETimeBudgetSection>(i);

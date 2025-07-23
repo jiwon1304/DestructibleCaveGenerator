@@ -127,6 +127,7 @@ float UNoiseGenerator::Generate3DNoise(const FVector& Position) const
 }
 float UNoiseGenerator::Generate3DNoise(const TSharedPtr<FastNoiseLite>& InNoiseInstance, const FVector& Position) const
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::Generate3DNoise)
 	if (!InNoiseInstance.IsValid())
 	{
 		// 유효하지 않은 인스턴스가 들어온 경우 에러를 로그하고 0을 반환
@@ -195,6 +196,7 @@ void UNoiseGenerator::FillChunkDataLegacy(FChunkData* ChunkData, const FIntVecto
 	
 	for (int32 idx = 0; idx < Materials.Num(); ++idx)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::PerMaterial)
 		ChunkDensityArray Densities;
 
 		for (auto Pair : Densities)
