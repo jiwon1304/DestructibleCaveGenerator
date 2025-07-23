@@ -484,6 +484,7 @@ void UChunkManager::LoadAndUnloadChunks(const UNoiseGenerator* Generator,
 		OwnerManager->TimeBudgetState.BeginSection(ETimeBudgetSection::ChunkManager_UnloadChunks);
 		for (const FIntVector& Coord : ActiveChunkCoordArray)
 		{
+			if (!OwnerManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::ChunkManager_UnloadChunks))break;
 			const int32 Dist = FMath::Max3(FMath::Abs(Coord.X - CenterChunk.X),
 			                               FMath::Abs(Coord.Y - CenterChunk.Y),
 			                               FMath::Abs(Coord.Z - CenterChunk.Z));
