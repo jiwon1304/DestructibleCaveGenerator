@@ -6,7 +6,6 @@
 
 #include "Generators/MarchingCubes.h"
 
-#include "BlueprintBoundNodeSpawner.h"
 #include "Chunk/ChunkData.h"
 #include "Mesh/MeshUtils.h"
 #include "Mesh/Mesher/TransvoxelTransition.h"

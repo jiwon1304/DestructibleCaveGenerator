@@ -9,34 +9,34 @@
 #define CHUNK_MAX_LOD 3
 
 // 한 Section(서브 메시)의 기초 데이터
-USTRUCT(BlueprintType)
+USTRUCT()
 struct FMeshData
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY()
 	TArray<FVector> Vertices;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY()
 	TArray<int32> Triangles;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY()
 	TArray<FVector> Normals;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY()
 	TArray<FVector2D> UVs;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY()
 	TArray<FLinearColor> Colors;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY()
 	TArray<FProcMeshTangent> Tangents;
 };
 
 /**
  * One FMeshData has all 6 faces. Only one face has transition cells.
  */
-USTRUCT(BlueprintType)
+USTRUCT()
 struct FChunkMeshSectionBorders
 {
 	GENERATED_BODY()
@@ -46,42 +46,42 @@ struct FChunkMeshSectionBorders
 };
 
 // LOD별, Material별 메시 데이터
-USTRUCT(BlueprintType)
+USTRUCT()
 struct FChunkMaterialSection
 {
 	GENERATED_BODY()
 
 	/** Mesh for [0,CHUNK_SIZE], for chunks neighboring with same LOD */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY()
 	FMeshData Interior;
 
 	/**
 	 * Mesh for [0,CHUNK_SIZE-1] or [1, CHUNK_SIZE], which has neighboring chunks with different LOD
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY()
 	FChunkMeshSectionBorders BorderTransitions;
 
 	/** Mesh for chunks which does not have neighboring chunks with different LOD */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY()
 	FMeshData BorderRegular;
 };
 
 // LOD별 Material Map (MaterialIndex → Section 데이터)
-USTRUCT(BlueprintType)
+USTRUCT()
 struct FChunkLODLevel
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY()
 	TMap<uint8, FChunkMaterialSection> MaterialSections;
 };
 
 // Chunk 전체의 LOD 메시 데이터
-USTRUCT(BlueprintType)
+USTRUCT()
 struct FChunkStaticMeshData
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY()
 	TArray<FChunkLODLevel>LODLevels;
 };

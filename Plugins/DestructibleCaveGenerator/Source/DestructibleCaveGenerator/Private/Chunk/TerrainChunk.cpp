@@ -3,7 +3,6 @@
 #include "Chunk/TerrainChunk.h"
 
 #include "MaterialDomain.h"
-#include "NiagaraMeshRendererProperties.h"
 #include "Chunk/ChunkData.h"
 #include "Core/ChunkManager.h"
 #include "Core/TerrainManager.h"
@@ -199,7 +198,7 @@ void ATerrainChunk::ClearMesh()
 	ProceduralMesh->bUseAsyncCooking=false;
 	ProceduralMesh->ClearAllMeshSections();
 	ProceduralMesh->ClearCollisionConvexMeshes();
-	ProceduralMesh->CleanUpOverrideMaterials();
+	//ProceduralMesh->CleanUpOverrideMaterials();
 	ProceduralMesh->bUseAsyncCooking=true;
 }
 

@@ -186,7 +186,4 @@ public:
 public:
 	UMaterialInterface* GetMaterial(uint8 Type) const;
 	uint8 GetNumMaterials() const;
-
-	UPROPERTY(EditAnywhere)
-	float MagicNumber = 0.f;
 };
