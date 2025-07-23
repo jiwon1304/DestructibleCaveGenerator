@@ -9,53 +9,71 @@
 #include "Components/StaticMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
-ADestructibleProjectile::ADestructibleProjectile()
+ADestructibleProjectile::ADestructibleProjectile(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
 {
 	PrimaryActorTick.bCanEverTick = true;
 
+	// Create components
 	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
-	Collision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	RootComponent = Collision;
 	Collision->InitSphereRadius(3.f);
 	Collision->SetCollisionProfileName("BlockAll");
-	Collision->SetCollisionObjectType(ECC_WorldDynamic);
+	Collision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	Collision->SetCollisionResponseToAllChannels(ECR_Ignore);
-	Collision->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Overlap); // 필요한 채널에만 Overlap
+	Collision->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Overlap);
+	Collision->SetCollisionObjectType(ECC_WorldDynamic);
 	Collision->SetGenerateOverlapEvents(true);
+	RootComponent = Collision;
+
 	Collision->OnComponentBeginOverlap.AddDynamic(this, &ADestructibleProjectile::OnProjectileOverlap);
 
 	VisualMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("VisualMesh"));
 	VisualMesh->SetupAttachment(Collision);
+	VisualMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
 	UStaticMesh* SphereMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (SphereMesh)
 	{
 		VisualMesh->SetStaticMesh(SphereMesh);
+		VisualMesh->SetRelativeScale3D(FVector(0.3f));
 	}
 
-	// 메시 스케일을 Collision과 일치시키기 (정확히 반지름 차이 만큼)
-	const float SphereRadius = Collision->GetUnscaledSphereRadius(); // 예: 50.f
-	const float DefaultMeshRadius = 10.f; // UE 기본 Sphere 메시의 반지름
-	const float ScaleFactor = SphereRadius / DefaultMeshRadius;
-	VisualMesh->SetRelativeScale3D(FVector(ScaleFactor));
-	VisualMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	DestructComponent = CreateDefaultSubobject<UTerrainDestructComponent>(TEXT("DestructComponent"));
 	DestructComponent->SetupAttachment(Collision);
 
 	ProjectileMovement = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("ProjectileMovement"));
 	ProjectileMovement->InitialSpeed = 1000.f;
 	ProjectileMovement->MaxSpeed = 1000.f;
-	ProjectileMovement->bRotationFollowsVelocity = true;
 	ProjectileMovement->ProjectileGravityScale = 0.f;
+	ProjectileMovement->bRotationFollowsVelocity = true;
+}
 
+void ADestructibleProjectile::InitializeProjectile(bool bUseVisualMesh, bool bEnableOverlap, float InInitialSpeed, float InLifeSpan)
+{
+	if (VisualMesh)
+	{
+		VisualMesh->SetVisibility(bUseVisualMesh);
+	}
 
+	if (Collision)
+	{
+		Collision->SetGenerateOverlapEvents(bEnableOverlap);
+	}
+
+	if (ProjectileMovement)
+	{
+		ProjectileMovement->InitialSpeed = InInitialSpeed;
+		ProjectileMovement->MaxSpeed = InInitialSpeed;
+	}
+
+	SetLifeSpan(InLifeSpan);
 }
 
 void ADestructibleProjectile::BeginPlay()
 {
 	Super::BeginPlay();
-	SetLifeSpan(10.f);
+	SetLifeSpan(LifeSpanSeconds);
 	SetActorTickInterval(0.2f);
-
 }
 
 void ADestructibleProjectile::Tick(float DeltaTime)

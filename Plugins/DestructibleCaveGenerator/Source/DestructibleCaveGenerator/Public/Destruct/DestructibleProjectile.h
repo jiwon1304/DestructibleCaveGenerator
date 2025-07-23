@@ -19,8 +19,10 @@ class DESTRUCTIBLECAVEGENERATOR_API ADestructibleProjectile : public AActor
 	GENERATED_BODY()
 
 public:
-	ADestructibleProjectile();
-	
+	ADestructibleProjectile(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
+	UFUNCTION(BlueprintCallable, Category = "DestructibleProjectile")
+	void InitializeProjectile(bool bUseVisualMesh = true, bool bEnableOverlap = true, float InInitialSpeed = 1000.f, float InLifeSpan = 10.f);
+
 	/** Whether to destroy the projectile upon any overlap */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction", meta = (ToolTip = "Whether to destroy this projectile immediately upon overlapping another actor."))
 	bool DestroyOnOverlap=true;
@@ -40,6 +42,10 @@ protected:
 	/** Movement component for handling projectile velocity and simulation */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Components", meta = (ToolTip = "Controls projectile velocity, gravity, and movement behavior."))
 	UProjectileMovementComponent* ProjectileMovement;
+	
+	float LifeSpanSeconds = 10.f;
+	float InitialProjectileSpeed = 1000.f;
+	bool bEnableOverlapHandling = true;
 	
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
