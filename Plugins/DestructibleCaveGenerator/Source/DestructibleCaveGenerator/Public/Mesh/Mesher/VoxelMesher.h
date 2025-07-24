@@ -704,7 +704,7 @@ protected:
 #endif
 		
 	    // 2. Output: vertex, normal, triangle 모두 remapped index로만 추가
-	    constexpr float BlendBias = 0.5f;
+	    /*constexpr float BlendBias = 0.5f;
 	    constexpr float BlendExponent = 1.0f;
 	    for (int32 i = 0; i < FilteredVertices.Num(); ++i)
 	    {
@@ -715,36 +715,61 @@ protected:
 	    	const FVector3d& Pos = FilteredVertices[i];
 	    	const FVector3f& Normal = FilteredNormals[i];
 
+	    	double CS = (CHUNK_SIZE+1.0);
+
 	    	// 각 축에 대해 투영된 UV 계산
-	    	FVector2f UvX(Pos.Y, Pos.Z); // X축 투영
+	    	FVector2f UvX(FMath::Frac(Pos.Y / CS), FMath::Frac(Pos.Z / CS));
+	    	FVector2f UvY(FMath::Frac(Pos.X / CS), FMath::Frac(Pos.Z / CS));
+	    	FVector2f UvZ(FMath::Frac(Pos.X / CS), FMath::Frac(Pos.Y / CS));
+	    	/*FVector2f UvX(Pos.Y, Pos.Z); // X축 투영
 	    	FVector2f UvY(Pos.X, Pos.Z); // Y축 투영
-	    	FVector2f UvZ(Pos.X, Pos.Y); // Z축 투영
+	    	FVector2f UvZ(Pos.X, Pos.Y); // Z축 투영#1#
 
 	    	// Normal의 절댓값을 사용해 축별 가중치 계산
 	    	// 모든 축이 같은 가중치를 가지면 AbsNormal의 xyz가 모두 같을 때 일 때 동일한 uv가 발생.
 	    	FVector3f AbsNormal = Normal.GetAbs();
-	    	float Exponent = 1.3f;
+	    	
+	    	/*float BlendSharpness = 2.0f; // 이 값을 조절
 	    	FVector3f Weights = FVector3f(
-				FMath::Pow(AbsNormal.X, Exponent * 0.5f),
-				FMath::Pow(AbsNormal.Y, Exponent),
-				FMath::Pow(AbsNormal.Z, Exponent * Exponent)
+				FMath::Pow(AbsNormal.X, BlendSharpness),
+				FMath::Pow(AbsNormal.Y, BlendSharpness),
+				FMath::Pow(AbsNormal.Z, BlendSharpness)
+			);#1#
+	    	
+	    	 float Exponent = 1.3f;
+	    	 FVector3f Weights = FVector3f(
+				FMath::Pow(AbsNormal.X, Exponent),
+				FMath::Pow(AbsNormal.Y, Exponent*Exponent),
+				FMath::Pow(AbsNormal.Z, Exponent*Exponent*Exponent)
 			);
 	    	float Sum = Weights.X + Weights.Y + Weights.Z;
-	    	Weights /= Sum;
+	    	if (Sum > KINDA_SMALL_NUMBER) // Unreal Engine의 내장 매크로 (보통 1e-4f)
+	    	{
+	    		Weights /= Sum;
+	    	}
+	    	else
+	    	{
+	    		// Normal이 0일 때의 예외 처리
+	    		// 어떤 축을 기본으로 할지 결정합니다. 보통 Z축(위/아래)이 안전합니다.
+	    		Weights = FVector3f(0.f, 0.f, 1.f); 
+	    	}
+
+	    	//Weights /= Sum;
 	    	
 	    	// Triplanar UV 혼합
 	    	FVector2f TriplanarUV =
 				UvX * Weights.X +
 				UvY * Weights.Y +
 				UvZ * Weights.Z;
-
-	    	TriplanarUV /= CHUNK_SIZE;
+	    	AppendUV(TriplanarUV, vid);
+			
+	    	//TriplanarUV /= CHUNK_SIZE;
 
 	    	// 필요시 스케일/오프셋 적용 가능
-	    	AppendUV(TriplanarUV, vid);
-	    }
+	    	//AppendUV(TriplanarUV, vid);
+	    }*/
 
-	    for (const TArray<FVoxelIndex3i>& TriangleList : TriangleSectionLists)
+	    /*for (const TArray<FVoxelIndex3i>& TriangleList : TriangleSectionLists)
 	    {
 	        for (FVoxelIndex3i Tri : TriangleList)
 	        {
@@ -757,8 +782,85 @@ protected:
 	            }
 	            // Bounds를 벗어난 vertex가 포함된 triangle은 skip
 	        }
-	    }
+	    }*/
+	// --- 3. Box Mapping UV 계산 및 정점/삼각형 최종 추가 ---
 
+    const double CS = CHUNK_SIZE+1.0;
+
+    // 삼각형을 순회하며 Box-Mapping UV를 적용합니다.
+    for (const TArray<FVoxelIndex3i>& TriangleList : TriangleSectionLists)
+    {
+        for (const FVoxelIndex3i& Tri : TriangleList)
+        {
+            // 3a. 삼각형의 정점들이 모두 필터링된 목록에 있는지 확인합니다.
+            const int32* pOldA = OldToNewIndex.Find(Tri.A);
+            const int32* pOldB = OldToNewIndex.Find(Tri.B);
+            const int32* pOldC = OldToNewIndex.Find(Tri.C);
+
+            // Bounds를 벗어난 정점이 포함된 삼각형은 건너뜁니다.
+            if (!pOldA || !pOldB || !pOldC)
+            {
+                continue;
+            }
+
+            // 필터링된 정점의 인덱스와 위치를 가져옵니다.
+            const int32 OldIndexA = *pOldA;
+            const int32 OldIndexB = *pOldB;
+            const int32 OldIndexC = *pOldC;
+
+            const FVector3d& PosA = FilteredVertices[OldIndexA];
+            const FVector3d& PosB = FilteredVertices[OldIndexB];
+            const FVector3d& PosC = FilteredVertices[OldIndexC];
+
+            // 3b. Face Normal 계산
+            FVector3f FaceNormal = FVector3f::CrossProduct(
+                static_cast<FVector3f>(PosC - PosA),
+                static_cast<FVector3f>(PosB - PosA)
+            ).GetSafeNormal(); // GetSafeNormal은 0벡터일 경우 (1,0,0) 같은 기본값을 반환하여 안전합니다.
+
+            FVector3f AbsFaceNormal = FaceNormal.GetAbs();
+            
+            FVector2f UvA, UvB, UvC;
+
+            // 3c. Hard Projection으로 UV 계산
+            if (AbsFaceNormal.X > AbsFaceNormal.Y && AbsFaceNormal.X > AbsFaceNormal.Z) // X축 지배
+            {
+                UvA = FVector2f(FMath::Frac(PosA.Y / CS), FMath::Frac(PosA.Z / CS));
+                UvB = FVector2f(FMath::Frac(PosB.Y / CS), FMath::Frac(PosB.Z / CS));
+                UvC = FVector2f(FMath::Frac(PosC.Y / CS), FMath::Frac(PosC.Z / CS));
+            }
+            else if (AbsFaceNormal.Y > AbsFaceNormal.Z) // Y축 지배
+            {
+                UvA = FVector2f(FMath::Frac(PosA.X / CS), FMath::Frac(PosA.Z / CS));
+                UvB = FVector2f(FMath::Frac(PosB.X / CS), FMath::Frac(PosB.Z / CS));
+                UvC = FVector2f(FMath::Frac(PosC.X / CS), FMath::Frac(PosC.Z / CS));
+            }
+            else // Z축 지배 (또는 모든 값이 같을 때의 기본값)
+            {
+                UvA = FVector2f(FMath::Frac(PosA.X / CS), FMath::Frac(PosA.Y / CS));
+                UvB = FVector2f(FMath::Frac(PosB.X / CS), FMath::Frac(PosB.Y / CS));
+                UvC = FVector2f(FMath::Frac(PosC.X / CS), FMath::Frac(PosC.Y / CS));
+            }
+
+            // 3d. 정점 복제: 각 삼각형은 고유한 정점을 가집니다.
+            // 이렇게 하면 UV가 다른 삼각형에 의해 덮어씌워지지 않습니다.
+            int32 NewIndexA = AppendVertex(PosA);
+            int32 NewIndexB = AppendVertex(PosB);
+            int32 NewIndexC = AppendVertex(PosC);
+
+            // 복제된 새 정점에 Normal과 UV를 할당합니다.
+            AppendNormal(FilteredNormals[OldIndexA], NewIndexA);
+            AppendNormal(FilteredNormals[OldIndexB], NewIndexB);
+            AppendNormal(FilteredNormals[OldIndexC], NewIndexC);
+
+            AppendUV(UvA, NewIndexA);
+            AppendUV(UvB, NewIndexB);
+            AppendUV(UvC, NewIndexC);
+            
+            // 최종 삼각형을 추가합니다.
+            AppendTriangle(NewIndexA, NewIndexB, NewIndexC);
+        }
+    }
 		
 	}
 
