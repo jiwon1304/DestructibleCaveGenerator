@@ -3,6 +3,7 @@
 #include "Chunk/ChunkPool.h"
 #include "Engine/World.h"
 #include "Core/ChunkManager.h"
+#include "Core/TerrainManager.h"
 
 UChunkPool::UChunkPool()
     : CurrentPoolSize(0)
@@ -14,7 +15,7 @@ UChunkPool::UChunkPool()
 {
 }
 
-void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize,int32 InMinSize, int32 InStepSize, TSubclassOf<ATerrainChunk> InChunkClass)
+void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize,int32 InMinSize, int32 InStepSize, TSubclassOf<ATerrainChunk> InChunkClass,ATerrainManager* InTerrainManager)
 {
     CleanupPool();
 
@@ -25,6 +26,8 @@ void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize,int32 InMinSize, 
     StepPerTick = InStepSize;
 
     TargetPoolSize = FMath::Clamp(FMath::RoundUpToPowerOfTwo(InitialSize), MinPoolSize, MaxPoolSize);
+    TerrainManager=InTerrainManager;
+    bShrinkEnable = TerrainManager->ChunkManager->bShrinkEnable;
     for (int i = 0; i < TargetPoolSize; i++)
     {
         if (ATerrainChunk* NewChunk = CreateNewChunk())
@@ -47,7 +50,7 @@ void UChunkPool::RequestResize(int32 NewSize)
 
 void UChunkPool::TickResize()
 {
-    if (ResizeState == EChunkPoolResizeState::None)
+    if (ResizeState == EChunkPoolResizeState::None||ResizeState==EChunkPoolResizeState::Shrinking&&!bShrinkEnable)
         return;
 
     const int32 Diff = TargetPoolSize - CurrentPoolSize;
@@ -187,6 +190,7 @@ ATerrainChunk* UChunkPool::CreateNewChunk() const
     }
     FActorSpawnParameters SpawnParams;
     SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-
-    return World->SpawnActor<ATerrainChunk>(ChunkClass, FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+    ATerrainChunk* TerrainChunk = World->SpawnActor<ATerrainChunk>(ChunkClass, FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+    TerrainChunk->InitializeOnce(TerrainManager,&TerrainManager->ChunkManager->MarchingCubes);
+    return TerrainChunk;
 }

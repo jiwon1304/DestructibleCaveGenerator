@@ -30,8 +30,47 @@ void ATerrainChunk::SetActive(bool bActive)
 	SetActorEnableCollision(bActive);
 	SetActorTickEnabled(bActive);
 }
+void ATerrainChunk::InitializeOnce(ATerrainManager* InManager,FCaveMarchingCubes* InMarchingCubesGenerator)
+{
+	MarchingCubesGenerator = InMarchingCubesGenerator;
+	Manager = InManager;
+	LODCalculator = Manager->LODCalculator;
 
-void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  FCaveMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager,const FVector& InLocation, const FVector& InScale)
+	ProceduralMesh->SetMobility(EComponentMobility::Movable);
+	ProceduralMesh->SetCastShadow(false);
+	ProceduralMesh->BoundsScale = Manager->ChunkManager->BoundsScale;
+	ProceduralMesh->bUseComplexAsSimpleCollision = true;
+	ProceduralMesh->bUseAsyncCooking = true;
+
+}
+
+void ATerrainChunk::ResetAndActivate(const FIntVector& InChunkCoord, const FVector& InLocation, const FVector& InScale)
+{
+	ChunkCoordinate = InChunkCoord;
+	SetActorLocation(InLocation);
+	SetActorScale3D(InScale);
+	ProceduralMesh->SetVisibility(true);
+	SetActorHiddenInGame(false);
+	SetActorTickEnabled(true);
+	SetActorEnableCollision(true);
+	InitLODCache();
+
+}
+void ATerrainChunk::Deactivate()
+{
+	ProceduralMesh->SetVisibility(false);
+	SetActorHiddenInGame(true);
+	SetActorTickEnabled(false);
+	SetActorEnableCollision(false);
+
+	// 필요시 상태 리셋
+	SetChunkState(ETerrainChunkState::Idle);
+	CurrentLOD = -1;
+
+	// 데이터 초기화나 파괴 이벤트는 필요 시 추가
+	// ChunkData = nullptr;
+}
+/*void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  FCaveMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager,const FVector& InLocation, const FVector& InScale)
 {
 	ChunkCoordinate = InChunkCoord;
 	MarchingCubesGenerator = InMarchingCubesGenerator;
@@ -52,7 +91,7 @@ void ATerrainChunk::InitializeChunk(const FIntVector& InChunkCoord,  FCaveMarchi
 	//ProceduralMesh->SetMobility(EComponentMobility::Static); // 이건 나중에 액터 위치 변경할때 풀어야함.
 
 	InitLODCache();
-}
+}*/
 
 //나중에 적용 안하고 반환만 하게 한 후에 밖에서 적용하도록?
 void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
@@ -235,6 +274,7 @@ int32 ATerrainChunk::GetVerticesNum(int32 LODLevel)
 	if (LODLevel == -1)
 	{
 		LODLevel = CurrentLOD;
+		if (LODLevel == -1)return 0;
 	}
 	
 	const FChunkLODLevel& MeshData = LODMeshCache.LODLevels[LODLevel];

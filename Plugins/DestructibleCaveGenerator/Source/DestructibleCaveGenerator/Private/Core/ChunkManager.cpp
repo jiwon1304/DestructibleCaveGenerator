@@ -27,8 +27,8 @@ void UChunkManager::Initialize(ATerrainManager* InManager)
 	ChunkPool = NewObject<UChunkPool>(this);
 	if (ChunkPool)
 	{
-		ChunkPool->Initialize(InitialPoolSize, INT_MAX, pow(RenderDistance * 2 + 1, 3), 2,
-		                      ATerrainChunk::StaticClass());
+		ChunkPool->Initialize(InitialPoolSize, INT_MAX, pow(RenderDistance * 2 + 1, 3)*2, 2,
+		                      ATerrainChunk::StaticClass(),InManager);
 	}
 	ChunkOctree = nullptr; // 필요시 Octree 구현 및 초기화
 	// ChunkSize = 32 * ChunkSizeLevel;
@@ -85,7 +85,7 @@ void UChunkManager::UnloadChunk(const FIntVector& ChunkCoord)
 		if (ATerrainChunk* Chunk = *ChunkPtr)
 		{
 			//Chunk->SetChunkState(ETerrainChunkState::Unloaded);
-			Chunk->SetActive(false);
+			Chunk->Deactivate();
 			if (ChunkPool) ChunkPool->ReturnChunk(Chunk);
 		}
 		ActiveChunks.Remove(ChunkCoord);
@@ -285,6 +285,7 @@ void UChunkManager::UpdateChunksBlockingSerial(const FVector& ReferenceLocation,
 			//Chunk->SetActorRelativeScale3D(FVector(VoxelSize, VoxelSize, VoxelSize));
 		}
 	}
+	FillChunks(NoiseGenerator);
 }
 
 void UChunkManager::UpdateChunksBlockingParallel(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
@@ -333,6 +334,7 @@ void UChunkManager::UpdateChunksBlockingParallel(const FVector& ReferenceLocatio
 		//Chunk->SetActorRelativeScale3D(FVector(VoxelSize, VoxelSize, VoxelSize));
 	}
 	//PROFILE_END("Parallel-GenMesh")
+	FillChunks(NoiseGenerator);
 }
 
 void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
@@ -413,6 +415,7 @@ void UChunkManager::UpdateChunksTask(const FVector& ReferenceLocation, UNoiseGen
 	}
 	//PROFILE_END("UpdateChunksTask-GetRequiredChunks")
 	//PROFILE_END("UpdateChunksTask")
+	FillChunks(NoiseGenerator);
 }
 #pragma endregion
 void UChunkManager::UpdateChunksScheduled(const FVector& ReferenceLocation, UNoiseGenerator* NoiseGenerator)
@@ -430,6 +433,8 @@ void UChunkManager::UpdateChunksScheduled(const FVector& ReferenceLocation, UNoi
 	//앞으로 이동
 	//1프레임 지연되는 대신 Wait하는 병목이 사라질듯
 	ChunkScheduler->ProcessGenQueue();
+	
+	FillChunks(NoiseGenerator);
 }
 
 TSet<FIntVector> UChunkManager::GetRequiredChunks(const FVector& ReferenceLocation, const int32 Distance) const
@@ -537,7 +542,7 @@ void UChunkManager::LoadAndUnloadChunks(const UNoiseGenerator* Generator,
 								ActiveChunks.Add(Coord, NewChunk);
 
 								const FVector WorldLocation = ChunkToWorldLocation(Coord);
-								NewChunk->InitializeChunk(Coord, &MarchingCubes, OwnerManager, WorldLocation, FVector(VoxelSize));
+								NewChunk->ResetAndActivate(Coord, WorldLocation, FVector(VoxelSize));
 								//NewChunk->CurrentLOD = 0;
 								NewChunk->SetActive(true);
 								NewChunk->SetChunkState(ETerrainChunkState::NeedsPrepare);
@@ -569,10 +574,6 @@ void UChunkManager::LoadAndUnloadChunks(const UNoiseGenerator* Generator,
 	}
 	OwnerManager->TimeBudgetState.EndSection(ETimeBudgetSection::ChunkManager_LoadChunks);
 
-	//----------------------------------------
-	// 3. Fill 실행
-	//----------------------------------------
-	FillChunks(Generator);
 }
 
 

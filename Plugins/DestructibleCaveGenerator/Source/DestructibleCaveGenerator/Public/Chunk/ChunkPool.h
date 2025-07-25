@@ -29,7 +29,7 @@ public:
 
 	const TSet<ATerrainChunk*>& GetRentedChunks() const { return RentedChunks; }
 
-	void Initialize(int32 InitialSize, int32 InMaxSize,int32 InMinSize, int32 InStepSize, TSubclassOf<ATerrainChunk> InChunkClass);
+	void Initialize(int32 InitialSize, int32 InMaxSize,int32 InMinSize, int32 InStepSize, TSubclassOf<ATerrainChunk> InChunkClass,ATerrainManager* InTerrainManager);
 	void RequestResize(int32 NewSize);
 	void TickResize();
 
@@ -57,5 +57,7 @@ private:
 	int32 StepPerTick;
 
 	EChunkPoolResizeState ResizeState;
+	ATerrainManager* TerrainManager;
 
+	bool bShrinkEnable=false;
 };

@@ -102,6 +102,10 @@ public:
 	/** Initial chunk pool size (must be >= ChunkSize^3) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pool", meta=(ClampMin=1, ToolTip="Initial size of the chunk pool. Should be at least larger than the chunk volume (e.g., ChunkSize^3)."))
 	int32 InitialPoolSize = 128;
+	
+	/** Initial chunk pool size (must be >= ChunkSize^3) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Pool", meta=(ToolTip="If on, chunk actor pool shrinks when unneeded."))
+	bool bShrinkEnable = false;
 
 	/**
 	 * 청크 업데이트를 실시간으로 할 것인지의 여부
@@ -261,16 +265,16 @@ public:
 	FCriticalSection ChunkCoordsToSaveLock;
 	UPROPERTY()
 	TSet<FIntVector> ChunkCoordsToSave;
-
-private:
-	// Octree for spatial partitioning
-	class FOctree* ChunkOctree = nullptr;
-
 	/**
 	 * UChunkData -> FMeshData 변환에 사용
 	 */
 	UPROPERTY(EditAnywhere, Category="Generation", meta=(ToolTip="Instance of marching cubes used to extract mesh from voxel data."))
 	FCaveMarchingCubes MarchingCubes;
+private:
+	// Octree for spatial partitioning
+	class FOctree* ChunkOctree = nullptr;
+
+
 
 	/**
 	 * 비동기 관련 함수/변수

@@ -69,9 +69,15 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly,Category="Terrain Chunk", meta=(ToolTip="Logical grid coordinate of this terrain chunk."))
 	FIntVector ChunkCoordinate;
 
+	/** Chunk initialization On Create */
+	void InitializeOnce(ATerrainManager* InManager,FCaveMarchingCubes* InMarchingCubesGenerator);
+	/** Chunk Init On Pool Rent */
+	void ResetAndActivate(const FIntVector& InChunkCoord, const FVector& InLocation, const FVector& InScale);
+	/**Chunk Deactivate On Pool Return*/
+	void Deactivate();
 
 	/** Chunk initialization entry point */
-	void InitializeChunk(const FIntVector& InChunkCoord, FCaveMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager,const FVector& InLocation, const FVector& InScale);
+	//void InitializeChunk(const FIntVector& InChunkCoord, FCaveMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager,const FVector& InLocation, const FVector& InScale);
 
 	/**
 	 * 메시에 이용될 데이터 (버텍스, 인덱스 등)을 생성합니다.
