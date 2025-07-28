@@ -111,7 +111,7 @@ void UNoiseGenerator::SetupFNL(FastNoiseLite& FNL, const FNoiseSettings& InSetti
 
 float UNoiseGenerator::Generate3DNoise(const FVector& Position) const
 {
-	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::Generate3DNoise)
+	//TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::Generate3DNoise)
     FVector Pos = Position;
 	//일단 무시
     /*if (Settings.DomainWarp.bEnableDomainWarp && Settings.DomainWarp.DomainWarpType != EDomainWarpType::None)
@@ -127,7 +127,7 @@ float UNoiseGenerator::Generate3DNoise(const FVector& Position) const
 }
 float UNoiseGenerator::Generate3DNoise(const TSharedPtr<FastNoiseLite>& InNoiseInstance, const FVector& Position) const
 {
-	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::Generate3DNoise)
+	//TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::Generate3DNoise)
 	if (!InNoiseInstance.IsValid())
 	{
 		// 유효하지 않은 인스턴스가 들어온 경우 에러를 로그하고 0을 반환
@@ -198,17 +198,17 @@ void UNoiseGenerator::FillChunkDataLegacy(FChunkData* ChunkData, const FIntVecto
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::PerMaterial)
 		ChunkDensityArray Densities;
-
+		FIntVector IdxVector = FIntVector(idx<<10,idx<<14,idx<<6);
+		// 청크의 원점(복셀 그리드 기준)
+		FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
 		for (auto Pair : Densities)
 		{
-			// 청크의 원점(복셀 그리드 기준)
-			FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
 			// 청크 내에서의 위치
 			FIntVector LocalPosition = Pair.Key;
 			// 복셀의 복셀 그리드 기준 위치
 			FIntVector GridPos = ChunkOrigin + LocalPosition;
 
-			float NoiseValue = Generate3DNoise(LocalNoiseInstance,FVector(GridPos + FIntVector(idx<<10,idx<<14,idx<<6)));
+			float NoiseValue = Generate3DNoise(LocalNoiseInstance,FVector(GridPos + IdxVector));
 									
 			Densities.Set(Pair.Key, NoiseValue);
 		}
@@ -219,7 +219,7 @@ void UNoiseGenerator::FillChunkDataLegacy(FChunkData* ChunkData, const FIntVecto
 // FCaveMarchingCubes::GenerateMeshDemoScene 참고
 void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
 {
-	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::FillChunkDataLegacy)
+	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::FillChunkDataDemoScene)
 	
 	// 루프에 진입하기 전에 필요한 NoiseInstance를 지역 변수에 단 한 번만 가져옴
 	TSharedPtr<FastNoiseLite> LocalNoiseInstance = nullptr;
