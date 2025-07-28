@@ -14,6 +14,11 @@ public:
 	TCaveArrayBase()
 	{
 		Data.SetNumZeroed(NumElements);
+		const ElementType InitialNum = ElementType(-1);
+		for (int Idx = 0;Idx<NumElements;Idx++)
+		{
+			Data[Idx]=InitialNum;
+		}
 	}
 
 	// Set 함수: (X, Y, Z)에 Value 저장

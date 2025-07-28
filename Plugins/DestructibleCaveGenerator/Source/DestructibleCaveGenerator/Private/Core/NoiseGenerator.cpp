@@ -259,6 +259,7 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 	SurfaceHeightMapMap.GetCriticalSection().Lock();
 	if (!SurfaceHeightMapMap.GetData().Contains(ChunkCoord2D))
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::GenerateHeightMap)
 		for (int y = -CHUNK_MARGIN; y <= CHUNK_SIZE + CHUNK_MARGIN; ++y)
 			for (int x = -CHUNK_MARGIN; x <= CHUNK_SIZE + CHUNK_MARGIN; ++x)
 			{
@@ -288,6 +289,7 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 	HeightMapType RockDepthMap;
 	if (!RockDepthMapMap.Contains(ChunkCoord2D))
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::RockDepthMapMap)
 		RockDepthMapMap.GetCriticalSection().Lock();
 		for (int y = -CHUNK_MARGIN; y <= CHUNK_SIZE + CHUNK_MARGIN; ++y)
 			for (int x = -CHUNK_MARGIN; x <= CHUNK_SIZE + CHUNK_MARGIN; ++x)
@@ -315,11 +317,13 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 	// Grass Layer
 	if (Materials.Num() > 0)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::Grass)
 		int32 idx = 0;
 		ChunkDensityArray Densities;
 
 		for (auto Pair : Densities)
 		{
+			
 			FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
 			FIntVector LocalPosition = Pair.Key;
 			FIntVector GridPos = ChunkOrigin + LocalPosition;
@@ -349,6 +353,7 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 	// Dirt Layer
 	if (Materials.Num() > 1)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::Dirt)
 		int32 idx = 1;
 		ChunkDensityArray Densities;
 	
@@ -385,6 +390,7 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 	// Rock Layer
 	if (Materials.Num() > 2)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::Rock)
 		int32 idx = 2;
 		ChunkDensityArray Densities;
 	
@@ -441,6 +447,7 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 	// Ore Layers
 	for (int32 idx = 3; idx < Materials.Num(); ++idx)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::Ore)
 		ChunkDensityArray Densities;
 		for (auto Pair : Densities)
 		{

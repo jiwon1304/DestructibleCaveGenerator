@@ -141,80 +141,86 @@ void ATerrainChunk::UploadMesh(/*bool bEnableWireframe*/)
 	
 	const FChunkLODLevel& MultiMeshData = GetCurrentLODMeshData();
 	FScopeLock Lock(&MeshDataLock);
-
-	// TODO : transition Border 메시도 업로드 
-	int32 SectionIndex = 0;
-	for (const TPair<mat_type, FChunkMaterialSection>& Pair : MultiMeshData.MaterialSections)
 	{
-		const mat_type MaterialType = Pair.Key;
-		const FChunkMaterialSection& MaterialEntry = Pair.Value;
+		TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::UploadMesh_AfterLock)
+		// TODO : transition Border 메시도 업로드 
+		int32 SectionIndex = 0;
+		for (const TPair<mat_type, FChunkMaterialSection>& Pair : MultiMeshData.MaterialSections)
+		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(PerMaterialSection)
+			const mat_type MaterialType = Pair.Key;
+			const FChunkMaterialSection& MaterialEntry = Pair.Value;
 		
-		if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
-		{
-			// if (bEnableWireframe)
+			if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
+			{
+				// if (bEnableWireframe)
 				// ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
-			// else
+				// else
 				ProceduralMesh->SetMaterial(SectionIndex, Material);
-		}
-		const FMeshData& Interior = MaterialEntry.Interior; // TODO : LOD
-		ProceduralMesh->CreateMeshSection_LinearColor(
-			SectionIndex,
-			Interior.Vertices,
-			Interior.Triangles,
-			Interior.Normals,
-			Interior.UVs,
-			Interior.Colors,
-			Interior.Tangents,
-			true
-		);
-		SectionIndex++;
+			}
+			const FMeshData& Interior = MaterialEntry.Interior; // TODO : LOD
+			ProceduralMesh->CreateMeshSection_LinearColor(
+				SectionIndex,
+				Interior.Vertices,
+				Interior.Triangles,
+				Interior.Normals,
+				Interior.UVs,
+				Interior.Colors,
+				Interior.Tangents,
+				true
+			);
+			SectionIndex++;
 
-		if (CurrentLODFace == -1)
-		{
-			const FMeshData& RegularFace = MaterialEntry.BorderRegular;
-			if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
+			if (CurrentLODFace == -1)
 			{
-				// if (bEnableWireframe)
+				TRACE_CPUPROFILER_EVENT_SCOPE(UploadBorderRegular)
+
+				const FMeshData& RegularFace = MaterialEntry.BorderRegular;
+				if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
+				{
+					// if (bEnableWireframe)
 					// ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
-				// else
+					// else
 					ProceduralMesh->SetMaterial(SectionIndex, Material);
+				}
+				ProceduralMesh->CreateMeshSection_LinearColor(
+					SectionIndex,
+					RegularFace.Vertices,
+					RegularFace.Triangles,
+					RegularFace.Normals,
+					RegularFace.UVs,
+					RegularFace.Colors,
+					RegularFace.Tangents,
+					true
+				);
+				SectionIndex++;
 			}
-			ProceduralMesh->CreateMeshSection_LinearColor(
-				SectionIndex,
-				RegularFace.Vertices,
-				RegularFace.Triangles,
-				RegularFace.Normals,
-				RegularFace.UVs,
-				RegularFace.Colors,
-				RegularFace.Tangents,
-				true
-			);
-			SectionIndex++;
-		}
-		else
-		{
-			const FMeshData& RegularFace = MaterialEntry.BorderTransitions.Borders[CurrentLODFace];
-			if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
+			else
 			{
-				// if (bEnableWireframe)
-				// ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
-				// else
+				TRACE_CPUPROFILER_EVENT_SCOPE(UploadBorder)
+				const FMeshData& RegularFace = MaterialEntry.BorderTransitions.Borders[CurrentLODFace];
+				if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
+				{
+					// if (bEnableWireframe)
+					// ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
+					// else
 					ProceduralMesh->SetMaterial(SectionIndex, Material);
+				}
+				ProceduralMesh->CreateMeshSection_LinearColor(
+					SectionIndex,
+					RegularFace.Vertices,
+					RegularFace.Triangles,
+					RegularFace.Normals,
+					RegularFace.UVs,
+					RegularFace.Colors,
+					RegularFace.Tangents,
+					true
+				);
+				SectionIndex++;
 			}
-			ProceduralMesh->CreateMeshSection_LinearColor(
-				SectionIndex,
-				RegularFace.Vertices,
-				RegularFace.Triangles,
-				RegularFace.Normals,
-				RegularFace.UVs,
-				RegularFace.Colors,
-				RegularFace.Tangents,
-				true
-			);
-			SectionIndex++;
 		}
+		SetChunkState(ETerrainChunkState::Complete);
 	}
-	SetChunkState(ETerrainChunkState::Complete);
 }
 
 void ATerrainChunk::UpdateLOD(int32 NewLOD, int32 NewFace)
