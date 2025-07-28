@@ -215,8 +215,146 @@ void UNoiseGenerator::FillChunkDataLegacy(FChunkData* ChunkData, const FIntVecto
 		ChunkData->DensityMap.Add(idx, MoveTemp(Densities));
 	}	
 }
+void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::FillChunkDataDemoScene)
 
-// FCaveMarchingCubes::GenerateMeshDemoScene 참고
+	if (Settings.IsEmpty())
+	{
+		UE_LOG(LogDCG, Error, TEXT("You need at least one noise setting in NoiseGenerator."));
+		return;
+	}
+
+	const TSharedPtr<FastNoiseLite>* FoundInstance = NoiseInstances.Find(GetSettingsHash(Settings[0]));
+	if (!FoundInstance)
+	{
+		ensureAlwaysMsgf(false, TEXT("Noise instance for legacy mode was not pre-cached!"));
+		return;
+	}
+	const TSharedPtr<FastNoiseLite>& LocalNoiseInstance = *FoundInstance;
+
+	// 준비
+	const FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
+	const FIntVector2 ChunkCoord2D = {ChunkCoord.X, ChunkCoord.Y};
+	using HeightMapType = TLinearArray2D<CHUNK_SIZE + 1, CHUNK_MARGIN, float>;
+
+	// SurfaceHeightMap 캐싱
+	static TThreadSafeMap<FIntVector2, HeightMapType> SurfaceHeightMapMap;
+	HeightMapType SurfaceHeightMap;
+	{
+		FScopeLock Lock(&SurfaceHeightMapMap.GetCriticalSection());
+		if (HeightMapType* Found = SurfaceHeightMapMap.GetData().Find(ChunkCoord2D))
+		{
+			SurfaceHeightMap = *Found;
+		}
+		else
+		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::GenerateSurfaceHeightMap)
+			for (int y = -CHUNK_MARGIN; y <= CHUNK_SIZE + CHUNK_MARGIN; ++y)
+			for (int x = -CHUNK_MARGIN; x <= CHUNK_SIZE + CHUNK_MARGIN; ++x)
+			{
+				const FIntVector GridPos = ChunkOrigin + FIntVector(x, y, 0);
+				float Height = Generate2DNoise(FVector2D(GridPos.X, GridPos.Y)) * 10.f - 10.f;
+				SurfaceHeightMap.Set(x, y, Height);
+			}
+			SurfaceHeightMapMap.GetData().Add(ChunkCoord2D, SurfaceHeightMap);
+		}
+	}
+
+	// RockDepthMap 캐싱
+	const FVector2D RockNoiseOffset = {12.34, 56.78};
+	const float RockDepthOffset = 64.f;
+	static TThreadSafeMap<FIntVector2, HeightMapType> RockDepthMapMap;
+	HeightMapType RockDepthMap;
+	{
+		FScopeLock Lock(&RockDepthMapMap.GetCriticalSection());
+		if (HeightMapType* Found = RockDepthMapMap.GetData().Find(ChunkCoord2D))
+		{
+			RockDepthMap = *Found;
+		}
+		else
+		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::GenerateRockDepthMap)
+			for (int y = -CHUNK_MARGIN; y <= CHUNK_SIZE + CHUNK_MARGIN; ++y)
+			for (int x = -CHUNK_MARGIN; x <= CHUNK_SIZE + CHUNK_MARGIN; ++x)
+			{
+				const FIntVector GridPos = ChunkOrigin + FIntVector(x, y, 0);
+				float RockDepth = Generate2DNoise(FVector2D(GridPos.X, GridPos.Y) + RockNoiseOffset) * 32.f - RockDepthOffset;
+				RockDepthMap.Set(x, y, RockDepth);
+			}
+			RockDepthMapMap.GetData().Add(ChunkCoord2D, RockDepthMap);
+		}
+	}
+
+	// 재사용용 캐시
+	const int32 MaxMat = Materials.Num();
+	ChunkDensityArray Grass, Dirt, Rock;
+	TArray<ChunkDensityArray> Ore;
+	if (MaxMat > 3)
+	{
+		Ore.SetNum(MaxMat - 3);
+	}
+
+	for (int z = -CHUNK_MARGIN; z <= CHUNK_SIZE + CHUNK_MARGIN; ++z)
+	for (int y = -CHUNK_MARGIN; y <= CHUNK_SIZE + CHUNK_MARGIN; ++y)
+	for (int x = -CHUNK_MARGIN; x <= CHUNK_SIZE + CHUNK_MARGIN; ++x)
+	{
+		const FIntVector Local(x, y, z);
+		const FIntVector World = ChunkOrigin + Local;
+		const float Surface = SurfaceHeightMap.Get(x, y);
+		const float RockDepth = RockDepthMap.Get(x, y);
+
+		// Grass
+		if (MaxMat > 0)
+		{
+			if (World.Z > Surface - 1.f && World.Z <= Surface + 10.f)
+			{
+				float Density = ((10.f + Surface - 1.f) - World.Z) / 10.f * 2.f - 1.f;
+				Grass.Set(Local, Density);
+			}
+		}
+
+		// Dirt
+		if (MaxMat > 1 && World.Z <= Surface && World.Z > RockDepth)
+		{
+			Dirt.Set(Local, 1.f);
+		}
+
+		// Rock
+		float RockDensity = -1.f;
+		if (MaxMat > 2 && World.Z <= RockDepth)
+		{
+			const float Area = Generate3DNoise(LocalNoiseInstance, FVector(World));
+			RockDensity = -0.4f * Area * Area + Area + 0.4f;
+			Rock.Set(Local, RockDensity);
+		}
+
+		// Ore
+		for (int32 MatIdx = 3; MatIdx < MaxMat; ++MatIdx)
+		{
+			if (World.Z <= RockDepth && RockDensity > 0.f)
+			{
+				const FIntVector NoiseOffset = FIntVector(7 * MatIdx, 3 * MatIdx, 12345 * MatIdx);
+				const float Noise = Generate3DNoise(LocalNoiseInstance, FVector(World + NoiseOffset));
+				const float CutOff = 0.3f;
+				float OreDensity = Noise - CutOff;
+				OreDensity = FMath::Clamp(OreDensity, -1.f, 1.f);
+				Ore[MatIdx - 3].Set(Local, OreDensity);
+			}
+		}
+	}
+
+	// 저장
+	if (MaxMat > 0) ChunkData->DensityMap.Add(0, MoveTemp(Grass));
+	if (MaxMat > 1) ChunkData->DensityMap.Add(1, MoveTemp(Dirt));
+	if (MaxMat > 2) ChunkData->DensityMap.Add(2, MoveTemp(Rock));
+	for (int32 MatIdx = 3; MatIdx < MaxMat; ++MatIdx)
+	{
+		ChunkData->DensityMap.Add(MatIdx, MoveTemp(Ore[MatIdx - 3]));
+	}
+}
+
+/*// FCaveMarchingCubes::GenerateMeshDemoScene 참고
 void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::FillChunkDataDemoScene)
@@ -245,7 +383,7 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 	/*UE_LOG(LogTemp, Log, TEXT("[NOTICE] Please Make 4 Settings at Noise Generator!!!"));
 	TSharedPtr<FastNoiseLite> NoiseInstance1 = *NoiseInstances.Find(GetSettingsHash(Settings[1]));
 	TSharedPtr<FastNoiseLite> NoiseInstance2 = *NoiseInstances.Find(GetSettingsHash(Settings[2]));
-	TSharedPtr<FastNoiseLite> NoiseInstance3 = *NoiseInstances.Find(GetSettingsHash(Settings[3]));*/
+	TSharedPtr<FastNoiseLite> NoiseInstance3 = *NoiseInstances.Find(GetSettingsHash(Settings[3]));#1#
 
 	FIntVector2 ChunkCoord2D = {ChunkCoord.X, ChunkCoord.Y};
 	// idx = 0 풀
@@ -485,4 +623,4 @@ void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVe
 		}
 		ChunkData->DensityMap.Add(idx, MoveTemp(Densities));
 	}
-}
+}*/

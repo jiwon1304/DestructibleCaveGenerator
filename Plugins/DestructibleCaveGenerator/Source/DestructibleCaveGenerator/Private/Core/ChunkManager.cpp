@@ -703,7 +703,13 @@ void UChunkManager::LaunchChunkDataTasks(
 	TRACE_CPUPROFILER_EVENT_SCOPE(UChunkManager::LaunchChunkDataTasks)
 
 	using FChunkTask = UE::Tasks::TTask<FChunkFillResult>;
-
+	int32 MaxConcurrentChunkTasks = FPlatformMisc::NumberOfCoresIncludingHyperthreads() * 2;
+	int32 RemainingCapacity = MaxConcurrentChunkTasks - PendingChunkFillTasks.Num();
+	if (RemainingCapacity <= 0)
+		return;
+	int32 NumTasksToLaunch = FMath::Min(RemainingCapacity, ChunksToFill.Num());
+	int32 NumLaunched = 0;
+	
 	// 1. 비동기 Task 생성
 	for (const FIntVector& Coord : ChunksToFill)
 	{
@@ -719,10 +725,12 @@ void UChunkManager::LaunchChunkDataTasks(
 			FChunkData* NewChunkData = new FChunkData();
 			Generator->FillChunkData(NewChunkData, Coord);
 			return FChunkFillResult(NewChunkData, Coord);
-		}, LowLevelTasks::ETaskPriority::BackgroundLow);
+		}, LowLevelTasks::ETaskPriority::BackgroundNormal);
 
 		PendingChunkFillTasks.Add(MoveTemp(Task));
 		FillingChunks.Add(Coord);
+		if (++NumLaunched >= NumTasksToLaunch)
+			break;
 	}
 }
 

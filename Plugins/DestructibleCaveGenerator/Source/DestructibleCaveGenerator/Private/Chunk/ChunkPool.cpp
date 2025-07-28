@@ -41,7 +41,6 @@ void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize,int32 InMinSize, 
 
 void UChunkPool::RequestResize(int32 NewSize)
 {
-    UE_LOG(LogDCG, Warning, TEXT("PoolResized %d->%d"),CurrentPoolSize,NewSize);
     TargetPoolSize = FMath::Clamp(FMath::RoundUpToPowerOfTwo(NewSize), MinPoolSize, MaxPoolSize);
     ResizeState = (TargetPoolSize > CurrentPoolSize) ? EChunkPoolResizeState::Expanding :
                   (TargetPoolSize < CurrentPoolSize) ? EChunkPoolResizeState::Shrinking :

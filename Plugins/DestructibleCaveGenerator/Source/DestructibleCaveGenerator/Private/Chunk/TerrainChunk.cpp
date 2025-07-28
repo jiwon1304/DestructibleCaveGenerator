@@ -59,6 +59,7 @@ void ATerrainChunk::ResetAndActivate(const FIntVector& InChunkCoord, const FVect
 void ATerrainChunk::Deactivate()
 {
 	ProceduralMesh->SetVisibility(false);
+	ProceduralMesh->ClearAllMeshSections();
 	SetActorHiddenInGame(true);
 	SetActorTickEnabled(false);
 	SetActorEnableCollision(false);
