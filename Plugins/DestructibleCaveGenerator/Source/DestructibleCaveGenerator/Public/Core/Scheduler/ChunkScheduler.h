@@ -99,4 +99,6 @@ private:
 	TQueue<FChunkTask,EQueueMode::Mpsc> GenQueue_Background;
 public:
 	void Release();
+	UFUNCTION(BlueprintCallable, Category = "Scheduler")
+	void Reset();
 };

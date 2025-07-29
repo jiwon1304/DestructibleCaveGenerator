@@ -321,6 +321,8 @@ private:
 	TArray<UE::Tasks::TTask<FChunkFillResult>> PendingChunkFillTasks;
 public:
 	void Release();
+	UFUNCTION(BlueprintCallable, Category="Terrain")
+	void Reset();
 private:
 	
 	// Release 헬퍼 함수들

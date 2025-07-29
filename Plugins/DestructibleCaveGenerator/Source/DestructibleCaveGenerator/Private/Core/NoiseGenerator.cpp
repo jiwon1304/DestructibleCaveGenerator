@@ -144,6 +144,18 @@ float UNoiseGenerator::Generate2DNoise(const FVector2D& Position) const
 	return Generate3DNoise(FVector(Position.X, Position.Y, 0.f));
 }
 
+void UNoiseGenerator::Reset()
+{
+	// 1. 노이즈 인스턴스 캐시 초기화
+	NoiseInstances.Reset();
+	DomainWarpInstances.Reset();
+	// 노이즈 재생성
+	for (auto Setting : Settings)
+	{
+		GetNoiseInstance(Setting);
+	}
+}
+
 
 void UNoiseGenerator::SetGenerationMode(ENoiseGenerationMode NewMode)
 {

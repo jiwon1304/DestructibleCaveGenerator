@@ -198,6 +198,12 @@ void ATerrainManager::LoadChunkFromDisk(const FIntVector& ChunkCoord)
 	}
 }
 
+void ATerrainManager::RegenerateAllChunks()
+{
+	ChunkManager->Reset();
+	NoiseGenerator->Reset();
+}
+
 void ATerrainManager::DrawDebugBounds()
 {
 	if (ChunkManager)

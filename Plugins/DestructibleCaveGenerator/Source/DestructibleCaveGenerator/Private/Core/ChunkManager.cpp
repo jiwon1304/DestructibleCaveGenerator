@@ -786,6 +786,47 @@ void UChunkManager::Release()
 	ReleaseChunkDataMap();
 }
 
+void UChunkManager::Reset()
+{
+	// 모든 비동기 태스크 대기 및 해제
+	ShutdownAsyncTasks();
+
+	// 청크 풀 초기화 (액터 반환 및 클리어)
+	if (ChunkPool)
+	{
+
+		TArray<FIntVector> ActiveChunkCoordArray;
+		ActiveChunks.GetKeys(ActiveChunkCoordArray);
+
+		for (const FIntVector& Coord : ActiveChunkCoordArray)
+		{
+			ChunkPool->ReturnChunk(ActiveChunks[Coord]);
+		}
+			
+		ActiveChunks.Empty();
+		//ChunkPool->CleanupPool();
+	}
+	// 저장된 ChunkData 삭제
+	ReleaseChunkDataMap();
+
+	// 청크 재생성용 Queue 초기화
+	ChunksToFill.Reset();
+	FillingChunks.Reset();
+	PendingChunkFillTasks.Reset();
+	PrepareMeshTasks.Empty();
+
+	// 저장 대상 청크도 초기화
+	{
+		FScopeLock Lock(&ChunkCoordsToSaveLock);
+		ChunkCoordsToSave.Reset();
+	}
+	// 스케줄러도 초기화
+	if (ChunkScheduler)
+	{
+		ChunkScheduler->Reset(); // 없으면 별도 구현 필요
+	}
+}
+
 /**
  * 실행 중인 모든 비동기 Task가 완료될 때까지 기다리고,
  * Task가 할당한 동적 메모리를 해제합니다.

@@ -173,7 +173,8 @@ private:
 	/** 디스크 저장/로드 */
 	void SaveChunkToDisk(const FIntVector& ChunkCoord);
 	void LoadChunkFromDisk(const FIntVector& ChunkCoord);
-	
+	UFUNCTION(CallInEditor, Category = "Terrain")
+	void RegenerateAllChunks();
 	/** 디버그 드로잉 */
 	void DrawDebugBounds();
 	void DrawDebugPoints();

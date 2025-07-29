@@ -602,3 +602,39 @@ void UChunkScheduler::Release()
 	ChunkManager = nullptr;
 	TerrainManager = nullptr;
 }
+
+void UChunkScheduler::Reset()
+{
+	// 큐 초기화
+	while (!NewMeshTasks.IsEmpty())
+	{
+		UE::Tasks::TTask<FChunkTask> Dummy;
+		NewMeshTasks.Dequeue(Dummy);
+	}
+
+	UpdateMeshTaskMap.Reset();
+
+	while (!GenQueue_Physics.IsEmpty())
+	{
+		FChunkTask Dummy;
+		GenQueue_Physics.Dequeue(Dummy);
+	}
+
+	while (!GenQueue_Render.IsEmpty())
+	{
+		FChunkTask Dummy;
+		GenQueue_Render.Dequeue(Dummy);
+	}
+
+	while (!GenQueue_Background.IsEmpty())
+	{
+		FChunkTask Dummy;
+		GenQueue_Background.Dequeue(Dummy);
+	}
+
+	// 카메라 캐시 정보 초기화
+	CachedCameraLocation = FVector::ZeroVector;
+	CachedCameraForward = FVector::ForwardVector;
+	CachedCameraChunkCoord = FIntVector::ZeroValue;
+	ViewFrustum.Planes.Empty();
+}
