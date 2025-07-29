@@ -4,8 +4,6 @@
 
 #include "Stats/GameplayStatsManager.h"
 #include "Chunk/TerrainChunk.h"
-#include "Components/ShapeComponent.h"
-#include "Components/SphereComponent.h"
 #include "Core/ChunkManager.h"
 #include "Core/TerrainManager.h"
 #include "Core/TerrainSubsystem.h"
@@ -160,8 +158,7 @@ int32 UModifierManager::DigWithDestructShape(const FTerrainDestructShape& Shape,
 
 			FDestructionEventContext Context;
 			Context.ChunkCoord = ChunkCoord;
-			Context.ShapeWorldCenter = Shape.GetTransform().GetLocation();
-			Context.ShapeRadius = (Shape.ShapeType == ETerrainDestructShapeType::Sphere) ? Shape.Radius : 0.f;
+			Context.DestructShape=Shape;
 
 			TMap<uint8, TArray<FVector>> MaterialToPositions;
 			FDestructionEvent E;
