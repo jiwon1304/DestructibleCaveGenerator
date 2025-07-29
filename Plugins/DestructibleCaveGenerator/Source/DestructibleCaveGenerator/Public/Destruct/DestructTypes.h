@@ -10,6 +10,7 @@ enum class ETerrainDestructShapeType : uint8
 {
 	Sphere     UMETA(DisplayName="Sphere"),
 	OBB        UMETA(DisplayName="Oriented Box"),
+	Cone       UMETA(DisplayName="Cone"),
 	//Box,
 	// Capsule, Cylinder, Mesh 등 확장 가능
 };
@@ -41,7 +42,19 @@ struct FTerrainDestructShape
 	/** OBB 크기 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruct Shape", meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::OBB"))
 	FVector BoxHalfExtent = FVector(200.0f);
+	
+	/** Cone 용 - 반지름 (Base Radius) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruct Shape", meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Cone"))
+	float ConeRadius = 300.0f;
 
+	/** Cone 용 - Transform 원점으로부터 원판(Base)까지의 거리 (+X축 반대방향) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruct Shape", meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Cone", ClampMin = "0.0", DisplayName = "Distance to Base"))
+	float DistanceToBase = 100.0f;
+
+	/** Cone 용 - Transform 원점으로부터 꼭지점(Tip)까지의 거리 (+X축 방향) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruct Shape", meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Cone", ClampMin = "0.0", DisplayName = "Distance to Tip"))
+	float DistanceToTip = 400.0f;
+	
 	/** 최종 월드 기준 Transform 반환 (Component 기준 × 로컬 오프셋) */
 	FTransform GetTransform() const
 	{
