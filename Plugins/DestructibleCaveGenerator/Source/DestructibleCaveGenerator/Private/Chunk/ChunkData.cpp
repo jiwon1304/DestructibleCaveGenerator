@@ -432,45 +432,11 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 	    	if (!bFullyInside)
 	    	{
 	    		const FVector VoxelWorldPos = ChunkOrigin + FVector(LocalCoord) * VoxelSize;
-	    		const FVector LocalPoint = InverseTransform.TransformPosition(VoxelWorldPos);
-
-	    		bool bInside = false;
-	    		switch (ShapeData.ShapeType)
-	    		{
-	    		case ETerrainDestructShapeType::Sphere:
-	    			{
-	    				const float Dist = LocalPoint.Size();
-	    				const float Radius = ShapeData.Radius;
-	    				const float FadeStart = Radius - FadeThickness;
-	    				const float FadeEnd = Radius;
-	    				t = FMath::Clamp((FadeEnd - Dist) / FadeThickness, 0.f, 1.f);
-	    				bInside = Dist <= Radius;
-	    				break;
-	    			}
-	    		case ETerrainDestructShapeType::OBB:
-	    			{
-	    				const FVector AbsLocal = LocalPoint.GetAbs();
-	    				const FVector BoxExtent = ShapeData.BoxHalfExtent;
-	    				const FVector FadeStart = BoxExtent - FVector(FadeThickness);
-	    				const FVector tVec = (FadeStart - AbsLocal) / FadeThickness;
-
-	    				t = FMath::Min3(
-							FMath::Clamp(tVec.X, 0.f, 1.f),
-							FMath::Clamp(tVec.Y, 0.f, 1.f),
-							FMath::Clamp(tVec.Z, 0.f, 1.f));
-
-	    				bInside =
-							AbsLocal.X <= BoxExtent.X &&
-							AbsLocal.Y <= BoxExtent.Y &&
-							AbsLocal.Z <= BoxExtent.Z;
-	    				break;
-	    			}
-	    		default:
-	    			break;
-	    		}
-
-	    		if (!bInside)
+	    		FFadeResult FadeResult = ShapeData.ComputeFadeAndContainment(VoxelWorldPos, InverseTransform, FadeThickness);
+	    		if (!FadeResult.bInside)
 	    			continue;
+
+	    		t = FadeResult.FadeFactor;
 	    	}
 
 

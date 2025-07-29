@@ -13,7 +13,11 @@ enum class ETerrainDestructShapeType : uint8
 	//Box,
 	// Capsule, Cylinder, Mesh 등 확장 가능
 };
-
+struct FFadeResult
+{
+	bool bInside = false;
+	float FadeFactor = 0.f;
+};
 USTRUCT(BlueprintType)
 struct FTerrainDestructShape
 {
@@ -45,39 +49,8 @@ struct FTerrainDestructShape
 	}
 
 	/** Bound 박스 계산 (변환 적용 후) */
-	FBox GetBounds() const
-	{
-		const FTransform WorldTransform = GetTransform();
-
-		switch (ShapeType)
-		{
-		case ETerrainDestructShapeType::Sphere:
-		{
-			const FVector Center = WorldTransform.GetLocation();
-			const float ScaledRadius = Radius * WorldTransform.GetScale3D().GetMax(); // 구는 가장 큰 축 기준
-			return FBox(Center - FVector(ScaledRadius), Center + FVector(ScaledRadius));
-		}
-		case ETerrainDestructShapeType::OBB:
-		{
-			const FVector Corners[8] = {
-				FVector(-1, -1, -1), FVector(1, -1, -1),
-				FVector(-1, 1, -1), FVector(1, 1, -1),
-				FVector(-1, -1, 1), FVector(1, -1, 1),
-				FVector(-1, 1, 1), FVector(1, 1, 1)
-			};
-
-			FBox Box(EForceInit::ForceInit);
-			for (const FVector& Corner : Corners)
-			{
-				const FVector WorldPos = WorldTransform.TransformPosition(Corner * BoxHalfExtent);
-				Box += WorldPos;
-			}
-			return Box;
-		}
-		default:
-			return FBox(ForceInit);
-		}
-	}
+	FBox GetBounds() const;
+	FFadeResult ComputeFadeAndContainment(const FVector& WorldPoint, const FTransform& InverseTransform, float FadeThickness) const;
 
 };
 /**
