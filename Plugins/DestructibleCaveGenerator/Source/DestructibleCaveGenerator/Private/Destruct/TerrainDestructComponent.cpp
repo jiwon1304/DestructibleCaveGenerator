@@ -33,6 +33,7 @@ void UTerrainDestructComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 			ChunkManager->AddToFillQueue(It);
 		}
 	}
+	DestructShape.ComponentWorldTransform=GetComponentTransform();
 }
 
 int32 UTerrainDestructComponent::ApplyDestruction()
@@ -66,12 +67,10 @@ int32 UTerrainDestructComponent::ApplyDestruction()
 		return 0;
 	}
 
-	const FVector Center = GetComponentLocation();
-
 	switch (DestructShape.ShapeType)
 	{
 	case ETerrainDestructShapeType::Sphere:
-		return ModifierManager->DigWithSphere(FSphere(Center, DestructShape.Radius), Strength);
+		return ModifierManager->DigWithDestructShape(DestructShape, Strength);
 
 	/*case ETerrainDestructShapeType::Box:
 		{

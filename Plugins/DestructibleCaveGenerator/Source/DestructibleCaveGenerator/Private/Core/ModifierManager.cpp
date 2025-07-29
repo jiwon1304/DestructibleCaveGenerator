@@ -13,6 +13,7 @@
 #include "Engine/World.h"
 #include "Async/ParallelFor.h"
 #include "Async/Async.h"
+
 void UModifierManager::Initialize(class ATerrainManager* InTerrainManager)
 {
 	TerrainManager = InTerrainManager;
@@ -29,33 +30,173 @@ void UModifierManager::Tick(float DeltaTime)
 	{
 		TSet<FIntVector> FailedCoords;
 		// 아직 실패한 청크만 대상으로 재시도
-		const int32 RetryResult = DigWithSphere(Op.Sphere, Op.Strength, FailedCoords,&Op.FailedCoords);
+		const int32 RetryResult = DigWithDestructShape(Op.Shape, Op.Strength, FailedCoords,&Op.FailedCoords);
 		
 		
 		// 일부라도 실패했으면 다시 시도해야 함
 		if (RetryResult > 0 && !FailedCoords.IsEmpty())
 		{
-			RemainingRetries.Add(FPendingDigOperation(Op.Sphere, FailedCoords, Op.Strength));
+			RemainingRetries.Add(FPendingDigOperation(Op.Shape, FailedCoords, Op.Strength));
 		}
 	}
 
 	RetryList = MoveTemp(RemainingRetries);
 }
-
-int32 UModifierManager::DigWithShape(const UShapeComponent* ShapeComponent, float Strength)
-{
-	FSphere Sphere(ShapeComponent->GetComponentLocation(),Cast<USphereComponent>(ShapeComponent)->GetScaledSphereRadius());
-	return DigWithSphere(Sphere,Strength);
-}
-
-int32 UModifierManager::DigWithSphere(const FSphere& Sphere, float Strength)
+int32 UModifierManager::DigWithDestructShape(const FTerrainDestructShape& Shape, float Strength)
 {
 	TSet<FIntVector> FailedCoords;
-	int32 Result = DigWithSphere(Sphere,Strength,FailedCoords);
-	RetryList.Add({Sphere,FailedCoords,Strength});
+	int32 Result = DigWithDestructShape(Shape,Strength,FailedCoords);
+	RetryList.Add({Shape,FailedCoords,Strength});
 	return Result;
 }
 
+int32 UModifierManager::DigWithDestructShape(const FTerrainDestructShape& Shape, float Strength, TSet<FIntVector>& FailedCoords, const TSet<FIntVector>* MaskingCoords)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(UModifierManager::DigWithDestructShape)
+
+	if (!TerrainManager || !TerrainManager->ChunkManager)
+		return 0;
+
+	UChunkManager* ChunkManager = TerrainManager->ChunkManager;
+
+	const FBox ShapeBounds = Shape.GetBounds();
+
+	TArray<FIntVector> AllCoords = ChunkManager->GetChunkCoordsInAABB(ShapeBounds).Array();
+	TArray<FIntVector> AffectedCoords;
+	AffectedCoords.Reserve(AllCoords.Num());
+
+	for (const FIntVector& Coord : AllCoords)
+	{
+		if (!MaskingCoords || MaskingCoords->Contains(Coord))
+		{
+			AffectedCoords.Add(Coord);
+		}
+	}
+
+	TArray<int32> ModifiedCountThd;
+	ModifiedCountThd.SetNum(AffectedCoords.Num());
+
+	TMap<FIntVector, TQueue<FDestructionEvent, EQueueMode::Mpsc>*> ChunkEventQueues;
+	FCriticalSection DestructionQueueLock;
+	FCriticalSection FailedSection;
+
+	ParallelFor(AffectedCoords.Num(), [&](int32 Index)
+	{
+		int32 LocalCount = 0;
+		const FIntVector ChunkCoord = AffectedCoords[Index];
+		ATerrainChunk* Chunk = nullptr;
+		if (ChunkManager->ActiveChunks.Contains(ChunkCoord))
+		{
+			Chunk = ChunkManager->ActiveChunks[ChunkCoord];
+		}
+
+		FChunkData* ChunkData = ChunkManager->GetChunkData(ChunkCoord);
+		if (!ChunkData)
+		{
+			FScopeLock Lock(&FailedSection);
+			FailedCoords.Add(ChunkCoord);
+			return;
+		}
+
+		FChunkData LocalChunkData = *ChunkData;
+		TQueue<FDestructionEvent, EQueueMode::Mpsc>* EventQueue = new TQueue<FDestructionEvent, EQueueMode::Mpsc>();
+
+		if (LocalChunkData.ModifyVoxelsByShape(Shape, ChunkManager->VoxelSize, ChunkCoord, Strength, EventQueue) > 0)
+		{
+			if (Chunk)
+				Chunk->SetChunkState(ETerrainChunkState::Modified);
+
+			{
+				FScopeLock Lock(&DestructionQueueLock);
+				ChunkEventQueues.Add(ChunkCoord, EventQueue);
+			}
+			{
+				FScopeLock Lock(&ChunkManager->ChunkDataMap.GetCriticalSection());
+				*ChunkData = LocalChunkData;
+			}
+			{
+				FScopeLock Lock(&ChunkManager->ChunkCoordsToSaveLock);
+				ChunkManager->ChunkCoordsToSave.Add(ChunkCoord);
+			}
+			LocalCount++;
+		}
+		else
+		{
+			delete EventQueue;
+		}
+		ModifiedCountThd[Index] = LocalCount;
+	});
+
+	int32 TotalModifiedCount = 0;
+	for (int32 Count : ModifiedCountThd)
+	{
+		TotalModifiedCount += Count;
+	}
+
+	if (TotalModifiedCount > 0)
+	{
+		if (UWorld* World = TerrainManager->GetWorld())
+		{
+			if (UTerrainSubsystem* Subsystem = World->GetSubsystem<UTerrainSubsystem>())
+			{
+				if (UGameplayStatsManager* Stats = Subsystem->GetStatsManager())
+				{
+					Stats->Destruction.RegisterDig(TotalModifiedCount, ChunkManager->VoxelSize);
+				}
+			}
+		}
+	}
+
+	// === 결과 전달 ===
+	AsyncTask(ENamedThreads::GameThread, [this, ChunkEventQueues, Shape]()
+	{
+		TArray<FDestructionEventContext> EventContexts;
+
+		for (const auto& Pair : ChunkEventQueues)
+		{
+			const FIntVector ChunkCoord = Pair.Key;
+			TQueue<FDestructionEvent, EQueueMode::Mpsc>* Queue = Pair.Value;
+			if (!Queue) continue;
+
+			FDestructionEventContext Context;
+			Context.ChunkCoord = ChunkCoord;
+			Context.ShapeWorldCenter = Shape.GetTransform().GetLocation();
+			Context.ShapeRadius = (Shape.ShapeType == ETerrainDestructShapeType::Sphere) ? Shape.Radius : 0.f;
+
+			TMap<uint8, TArray<FVector>> MaterialToPositions;
+			FDestructionEvent E;
+			while (Queue->Dequeue(E))
+			{
+				Context.Events.Add(E);
+				MaterialToPositions.FindOrAdd(E.MaterialType).Add(E.VoxelWorldPosition);
+			}
+			delete Queue;
+
+			for (const auto& MatPair : MaterialToPositions)
+			{
+				FPerMaterialVoxels Entry;
+				Entry.MaterialType = MatPair.Key;
+				Entry.VoxelPositions = MatPair.Value;
+				Context.PerMaterialVoxelPositions.Add(Entry);
+			}
+
+			if (Context.Events.Num() > 0)
+			{
+				OnVoxelDestruction.Broadcast(Context);
+				EventContexts.Add(Context);
+			}
+		}
+
+		if (EventContexts.Num() > 0)
+		{
+			OnVoxelDestructionGlobal.Broadcast(EventContexts);
+		}
+	});
+
+	return TotalModifiedCount;
+}
+
+/*
 int32 UModifierManager::DigWithSphere(const FSphere& Sphere, float Strength,TSet<FIntVector>& FailedCoords,const TSet<FIntVector>* MaskingCoords)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UModifierManager::DigWithShape)
@@ -66,11 +207,11 @@ int32 UModifierManager::DigWithSphere(const FSphere& Sphere, float Strength,TSet
 	if (!ChunkManager)
 		return 0;
 
-	/*// 1. Shape Bounds 계산
+	/#1#/ 1. Shape Bounds 계산
 	const FSphere Sphere(ShapeComponent->GetComponentLocation(),
 	                     Cast<USphereComponent>(ShapeComponent)
 		                     ? Cast<USphereComponent>(ShapeComponent)->GetScaledSphereRadius()
-		                     : 100.0f);*/
+		                     : 100.0f);#1#
 	const FBox SphereBox = FBox(Sphere.Center - FVector(Sphere.W), Sphere.Center + FVector(Sphere.W));
 	// 2. 포함되는 Coord 계산, 나중에 별도 함수로 분리
 
@@ -111,7 +252,7 @@ int32 UModifierManager::DigWithSphere(const FSphere& Sphere, float Strength,TSet
 			auto ChunkState = Chunk->GetChunkState();
 			//Complete 시에만 부술지, 아니면 Idle/Filling 아니면 다 부술지 생각해봐야함
 			//if (ChunkState < ETerrainChunkState::Modified)return;
-		}*/
+		}#1#
 		FChunkData* ChunkData = ChunkManager->GetChunkData(ChunkCoord);
 		if (!ChunkData)
 		{
@@ -212,7 +353,7 @@ int32 UModifierManager::DigWithSphere(const FSphere& Sphere, float Strength,TSet
 			if (Context.Events.Num() > 0)
 			{
 				/*UE_LOG(LogChunk, Warning, TEXT("BroadCast:(%d,%d,%d)%d"), ChunkCoord.X, ChunkCoord.Y, ChunkCoord.Z,
-				       Context.Events.Num());*/
+				       Context.Events.Num());#1#
 				OnVoxelDestruction.Broadcast(Context);
 				EventContexts.Add(Context);
 			}
@@ -228,3 +369,4 @@ int32 UModifierManager::DigWithSphere(const FSphere& Sphere, float Strength,TSet
 	//PROFILE_END("DigWithShape");
 	return TotalModifiedCount;
 }
+*/

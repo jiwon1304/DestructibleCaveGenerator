@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
+#include "Destruct/DestructTypes.h"
 #include "ModifierManager.generated.h"
 
 /**
@@ -21,7 +22,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVoxelDestructionGlobalEvent, const 
  */
 struct FPendingDigOperation
 {
-	FSphere Sphere;
+	FTerrainDestructShape Shape;
 	TSet<FIntVector> FailedCoords;
 	float Strength;
 };
@@ -41,17 +42,13 @@ public:
 
 	/** Called per-frame to handle retry logic */
 	void Tick(float DeltaTime);
-
-	/** Attempt to dig using a generic ShapeComponent (e.g., Sphere, Box, Capsule) */
-	UFUNCTION(BlueprintCallable, Category="Voxel")
-	int32 DigWithShape(const UShapeComponent* ShapeComponent, float Strength);
-
 	/** Dig with a spherical volume */
 	UFUNCTION(BlueprintCallable, Category="Voxel")
-	int32 DigWithSphere(const FSphere& Sphere, float Strength);
-
+	int32 DigWithDestructShape(const FTerrainDestructShape& Shape, float Strength);
+	
+	int32 DigWithDestructShape(const FTerrainDestructShape& Shape, float Strength,TSet<FIntVector>& FailedCoords,const TSet<FIntVector>* MaskingCoords=nullptr);
 	/** Dig with sphere and expose FailedCoords + MaskingCoords for controlled editing */
-	int32 DigWithSphere(const FSphere& Sphere, float Strength, TSet<FIntVector>& FailedCoords, const TSet<FIntVector>* MaskingCoords = nullptr);
+	//int32 DigWithSphere(const FSphere& Sphere, float Strength, TSet<FIntVector>& FailedCoords, const TSet<FIntVector>* MaskingCoords = nullptr);
 
 	/** Event triggered per chunk upon voxel destruction */
 	UPROPERTY(BlueprintAssignable, Category="Voxel")

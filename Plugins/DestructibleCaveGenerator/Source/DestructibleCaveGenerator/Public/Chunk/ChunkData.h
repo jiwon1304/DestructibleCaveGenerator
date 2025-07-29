@@ -10,6 +10,7 @@
 #include "Containers/Queue.h"
 #include "ChunkData.generated.h"
 
+struct FTerrainDestructShape;
 struct FDestructionEvent;
 using mat_type = uint8;
 /**
@@ -28,7 +29,7 @@ struct FVoxelData
 // using ChunkVoxelDataArray = TMortonArray32<FVoxelData, CHUNK_SIZE + 1, CHUNK_MARGIN>;
 
 // Voxel storage per material type
-using ChunkDensityArray = TLinearArray3D<float, CHUNK_SIZE + 1, CHUNK_MARGIN>; 
+using ChunkDensityArray = TLinearArray3D<float, CHUNK_SIZE + 1, CHUNK_MARGIN>;
 using ChunkVoxelDataArray = TLinearArray3D<FVoxelData, CHUNK_SIZE + 1, CHUNK_MARGIN>;
 
 /**
@@ -52,21 +53,22 @@ USTRUCT(BlueprintType)
 struct DESTRUCTIBLECAVEGENERATOR_API FChunkData
 {
 	GENERATED_BODY()
+
 public:
 	// ChunkMaterialArray MaterialData;
 	// ChunkVoxelDataArray VoxelData;
-	
+
 	/** Per-material scalar field density data */
 	TMap<mat_type, ChunkDensityArray> DensityMap;
 	/** Per-material voxel metadata (e.g., biome, hardness) */
 	TMap<mat_type, ChunkVoxelDataArray> DataMap;
-	
+
 	/**
 	 * Applies destructive modification using a spherical shape.
 	 * Optionally outputs a queue of destruction events.
 	 */
-	int32 ModifyVoxelsBySphere(const FSphere& Sphere, float VoxelSize, const FIntVector& ChunkCoord, float Strength,TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents=nullptr);
-	
+	int32 ModifyVoxelsByShape(const FTerrainDestructShape& Shape, float VoxelSize, const FIntVector& ChunkCoord,
+	                          float Strength, TQueue<FDestructionEvent, EQueueMode::Mpsc>* OutDestructionEvents);
 	/** Serializes the chunk into raw bytes (for saving to disk) */
 	void SerializeToBytes(TArray<uint8>& OutBytes) const;
 	/** Loads chunk data from raw bytes (from disk) */
@@ -83,6 +85,7 @@ public:
 	{
 		SetDensityForAllArrays(FIntVector(x, y, z), InDensity);
 	}
+
 	/** Sets the same density for the given coordinate across all material arrays */
 	void SetDensityForAllArrays(FIntVector Coord, float InDensity)
 	{
@@ -91,6 +94,7 @@ public:
 			Pair.Value.Set(Coord, InDensity);
 		}
 	}
+
 	/** Applies a lambda to modify density at Coord for all material types */
 	void ApplyForAllArrays(FIntVector Coord, const TFunction<float(mat_type, float)>& Func)
 	{
@@ -102,13 +106,14 @@ public:
 			Pair.Value.Set(Coord, Density);
 		}
 	}
+
 	//해당 좌표의 제일 큰 Density 가진 Mat 반환
 	/** Returns the material type with the highest density at the given voxel coordinate */
 	mat_type GetMaterialType(FIntVector Coord);
-	
+
 private:
 	// Recursive parallel density modification for hierarchical shapes
-	int32 ModifyDensityRecursive_Parallel(
+	/*int32 ModifyDensityRecursive_Parallel(
 		const FIntVector& Min, const FIntVector& Max,
 		int32 Size, float VoxelSize, const FVector& ChunkOrigin,
 		const struct FShapeData& ShapeData, const FTransform& ShapeTransform,
@@ -117,9 +122,19 @@ private:
 		float Strength,
 		TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents,
 		int32 CurrentDepth = 0,
-		int32 MaxDepth = 2);
+		int32 MaxDepth = 2);*/
+	int32 ModifyDensityRecursive_Parallel(
+		const FIntVector& Min, const FIntVector& Max,
+		int32 Size, float VoxelSize, const FVector& ChunkOrigin,
+		const FTerrainDestructShape& ShapeData, const FTransform& ShapeTransform,
+		const FTransform& InverseTransform,
+		const ChunkDensityArray& MaxDensityArray,
+		float Strength,
+		TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents=nullptr,
+		int32 CurrentDepth=0,
+		int32 MaxDepth=2);
 	// Recursive single-threaded density modification
-	void ModifyDensityRecursive(
+	/*void ModifyDensityRecursive(
 		const FIntVector& Min, const FIntVector& Max,
 		int32 Size, float VoxelSize, const FVector& ChunkOrigin,
 		const struct FShapeData& ShapeData, const FTransform& ShapeTransform,
@@ -127,5 +142,5 @@ private:
 		float Strength,
 		int32& NumModified,
 		int32 CurrentDepth = 0,
-		int32 MaxDepth = 2);
+		int32 MaxDepth = 2);*/
 };

@@ -3,33 +3,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "DestructTypes.h"
 #include "GameFramework/Actor.h"
 #include "TerrainDestructComponent.generated.h"
 
 class UChunkManager;
 class UModifierManager;
-UENUM(BlueprintType)
-enum class ETerrainDestructShapeType : uint8
-{
-	Sphere,
-	//Box,
-	// Capsule, Cylinder, Mesh 등 확장 가능
-};
 
-USTRUCT(BlueprintType)
-struct FTerrainDestructShape
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere,Category="Destruct Shape")
-	ETerrainDestructShapeType ShapeType = ETerrainDestructShapeType::Sphere;
-
-	UPROPERTY(EditAnywhere,Category="Destruct Shape", meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Sphere"))
-	float Radius = 300.0f;
-
-	/*UPROPERTY(EditAnywhere, meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Box"))
-	FVector HalfExtent = FVector(300.0f);*/
-};
 /**
  * Component that applies terrain destruction using a shape (e.g., sphere, box) as a volume.
  * Can be used by projectiles or other actors to affect the voxel terrain.

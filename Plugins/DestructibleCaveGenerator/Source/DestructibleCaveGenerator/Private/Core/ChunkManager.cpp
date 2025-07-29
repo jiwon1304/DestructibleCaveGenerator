@@ -800,7 +800,7 @@ void UChunkManager::Reset()
 
 		for (const FIntVector& Coord : ActiveChunkCoordArray)
 		{
-			ChunkPool->ReturnChunk(ActiveChunks[Coord]);
+			UnloadChunk(Coord);
 		}
 			
 		ActiveChunks.Empty();
