@@ -9,6 +9,9 @@
 #include "Materials/MaterialInstance.h"
 #include "NoiseGenerator.generated.h"
 
+struct FTerrainData;
+struct FChunkData;
+
 UENUM(BlueprintType)
 enum class ENoiseGenerationMode : uint8
 {
@@ -140,9 +143,24 @@ struct FNoiseSettings
     FDomainWarpSettings DomainWarp;
 };
 
+struct FHeightMapKey
+{
+    FIntVector2 ChunkCoord2D;
+    uint32 NoiseSettingHash;
 
-struct FChunkData;
-class UNoiseRouter;
+    FHeightMapKey(const FIntVector2& InCoord, const uint32 InHash)
+        : ChunkCoord2D(InCoord), NoiseSettingHash(InHash) {}
+
+    bool operator==(const FHeightMapKey& Other) const
+    {
+        return ChunkCoord2D == Other.ChunkCoord2D && NoiseSettingHash == Other.NoiseSettingHash;
+    }
+};
+
+FORCEINLINE uint32 GetTypeHash(const FHeightMapKey& Key)
+{
+    return HashCombine(GetTypeHash(Key.ChunkCoord2D), Key.NoiseSettingHash);
+}
 
 UCLASS(BlueprintType)
 class UNoiseGenerator : public UObject
@@ -155,53 +173,25 @@ public:
     
     //쓰레드 세이프할 수 있도록 각 Setting별 인스턴스 미리 생성
     /** Initialize internal noise instances and presets */
-    void Initialize(TArray<UMaterialInterface*> InMaterials);
-    UFUNCTION(BlueprintCallable, Category="Noise")
-    void Reset();
-    /** Main noise settings */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
-    TArray<FNoiseSettings> Settings;
-
-    /** 노이즈 생성 모드 */
-    /** Mode used for terrain noise generation */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cave System")
-    ENoiseGenerationMode GenerationMode = ENoiseGenerationMode::Legacy;
-
+    void Initialize(TArray<FTerrainData*> InTerrainData);
+    
+    TArray<FTerrainData*> TerrainDatas;
+    
     // === Blueprint 인터페이스 ===
     // === Blueprint Interface ===
-
-    /** 노이즈 생성 모드 설정 */
-    /** Set active noise generation mode */
-    UFUNCTION(BlueprintCallable, Category="Cave System")
-    void SetGenerationMode(ENoiseGenerationMode NewMode);
-
-    // === 기존 메서드 ===
+    
+    UFUNCTION(BlueprintCallable, Category="Noise")
+    void Reset();
+    
     /** Fill given chunk data with noise values */
     void FillChunkData(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
     
-    /** Generate 3D noise value at world position */
-    UFUNCTION(BlueprintCallable, Category="Noise")
-    float Generate3DNoise(const FVector& Position) const;
     /** Generate 3D noise using a specific noise instance */
     float Generate3DNoise(const TSharedPtr<FastNoiseLite>& InNoiseInstance, const FVector& Position) const;
     /** Generate 2D noise value at world position */
-    UFUNCTION(BlueprintCallable, Category="Noise")
-    float Generate2DNoise(const FVector2D& Position) const;
+    float Generate2DNoise(const TSharedPtr<FastNoiseLite>& InNoiseInstance, const FVector2D& Position) const;
 
 private:
-    /** 생성용 Material */
-    /** Internal materials used for terrain generation */
-    UPROPERTY()
-    TArray<UMaterialInterface*> Materials;
-    
-    // === 생성 모드별 구현 ===
-    // --- Chunk Filling Implementations ---
-    /** Legacy FNoiseSettings 방식으로 청크 데이터 채우기 */
-    void FillChunkDataLegacy(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
-    
-    /** DemoScene용 */
-    void FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
-    
     // === FastNoiseLite 인스턴스 캐시 ===
     // --- FastNoiseLite Caching ---
 
@@ -210,10 +200,6 @@ private:
     
     /** DomainWarp 인스턴스를 위한 TMap 캐시 */
     mutable TMap<uint32, TSharedPtr<FastNoiseLite>> DomainWarpInstances;
-    
-    /*// 각 TMap에 대한 잠금
-    mutable FCriticalSection NoiseInstancesCS;
-    mutable FCriticalSection DomainWarpInstancesCS;*/
 
     /** FNoiseSettings로부터 해시를 생성 */
     uint32 GetSettingsHash(const FNoiseSettings& InSettings) const;

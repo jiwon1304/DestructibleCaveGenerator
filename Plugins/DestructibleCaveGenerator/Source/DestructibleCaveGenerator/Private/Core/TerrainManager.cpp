@@ -1,7 +1,6 @@
 // Copyright 2025 J2K2. All Rights Reserved.
 
 #include "Core/TerrainManager.h"
-
 #include "MaterialDomain.h"
 #include "NiagaraComponent.h"
 #include "NiagaraDataInterfaceArrayFunctionLibrary.h"
@@ -10,11 +9,13 @@
 #include "Core/ChunkManager.h"
 #include "Core/ModifierManager.h"
 #include "Core/NoiseGenerator.h"
+#include "Core/Noise/TerrainData.h"
 #include "Core/Scheduler/ChunkScheduler.h"
 #include "Mesh/LODCalculator.h"
 #include "Materials/Material.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
+
 // Sets default values
 ATerrainManager::ATerrainManager()
 {
@@ -27,7 +28,6 @@ ATerrainManager::ATerrainManager()
 	LODCalculator = CreateDefaultSubobject<ULODCalculator>(TEXT("LODCalculator"));
 	ModifierManager = CreateDefaultSubobject<UModifierManager>(TEXT("ModifierManager"));
 
-	MaterialList.Add(UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface));
 	//Procedural 부착용
 	//RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 
@@ -53,9 +53,41 @@ void ATerrainManager::BeginPlay()
 	Super::BeginPlay();
 	//AddToRoot();
 	TimeBudgetState.Initialize(TimeBudgetConfig);
-	if (MaterialList.IsEmpty())
+	
+	if (!TerrainDataInfo.DataTable)
 	{
-		MaterialList.Add(UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface));
+		UE_LOG(LogDCG, Error, TEXT("TerrainDataInfo.DataTable is null! Please assign a valid DataTable asset to TerrainManager. The actor will not function."));
+		bIsInitialized = false;
+		return;
+	}
+
+	if (TerrainDataInfo.DataTable->GetRowStruct() != FTerrainData::StaticStruct())
+	{
+		UE_LOG(LogDCG, Error, TEXT("TerrainDataInfo is not a TerrainData type DataTable asset! Please assign a valid DataTable asset to TerrainManager. The actor will not function."));
+		bIsInitialized = false;
+		return;
+	}
+	
+	// Load TerrainData DataTable
+	const FString ContextString(TEXT("ATerrainManager::BeginPlay"));
+	TArray<FName> RowNames = TerrainDataInfo.DataTable->GetRowNames();
+	for (const FName& RowName : RowNames)
+	{
+		FTerrainData* RowData = TerrainDataInfo.DataTable->FindRow<FTerrainData>(RowName, ContextString);
+		if (RowData)
+		{
+			RowData->RowName = RowName; // RowName을 구조체 내부에 저장
+			TerrainDatas.Add(RowData);
+		}
+	}
+	
+	TerrainDataCount = TerrainDatas.Num();
+
+	if (TerrainDataCount == 0)
+	{
+		UE_LOG(LogDCG, Error, TEXT("TerrainDataInfo's row data is empty! Please add data to asset. The actor will not function."));
+		bIsInitialized = false;
+		return;
 	}
 
 	if (ChunkManager)
@@ -69,9 +101,8 @@ void ATerrainManager::BeginPlay()
 	}
 	if (NoiseGenerator)
 	{
-		NoiseGenerator->Initialize(MaterialList);
+		NoiseGenerator->Initialize(TerrainDatas);
 	}
-
 	
 	/*static ConstructorHelpers::FObjectFinder<UNiagaraSystem> DefaultParticleFinder(
 	TEXT("/All/Plugins/DestructibleCaveGenerator/FX_ParticleTest.FX_ParticleTest"));
@@ -90,6 +121,8 @@ void ATerrainManager::BeginPlay()
 	{
 		MaterialTypeToParticleMap.Add(Type, DefaultDestructionParticle);
 	}*/
+
+	bIsInitialized = true;
 }
 
 void ATerrainManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -103,6 +136,11 @@ void ATerrainManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 // Called every frame
 void ATerrainManager::Tick(float DeltaTime)
 {
+	if (!bIsInitialized)
+	{
+		return;
+	}
+	
 	Super::Tick(DeltaTime);
 	TimeBudgetState.BeginFrame();
 	// 플레이어 위치 업데이트
@@ -230,35 +268,14 @@ void ATerrainManager::DrawDebugGradients()
 
 UMaterialInterface* ATerrainManager::GetMaterial(uint8 Type) const
 {
-	return MaterialList.IsValidIndex(Type)
-		       ? MaterialList[Type]
-		       : UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface);
+	return TerrainDatas.IsValidIndex(Type)
+			   ? TerrainDatas[Type]->Material
+			   : UMaterial::GetDefaultMaterial(EMaterialDomain::MD_Surface);
 }
 
 uint8 ATerrainManager::GetNumMaterials() const
 {
-	return MaterialList.Num();
-}
-
-void ATerrainManager::SetNoiseGenerationMode(ENoiseGenerationMode Mode)
-{
-	if (NoiseGenerator)
-	{
-		NoiseGenerator->SetGenerationMode(Mode);
-		UE_LOG(LogDCG, Log, TEXT("ATerrainManager::SetNoiseGenerationMode - Set to %d"), (int32)Mode);
-
-		// 모드 변경 시 지형 새로고침
-		RefreshTerrain(true);
-	}
-	else
-	{
-		UE_LOG(LogDCG, Warning, TEXT("ATerrainManager::SetNoiseGenerationMode - NoiseGenerator is null"));
-	}
-}
-
-ENoiseGenerationMode ATerrainManager::GetNoiseGenerationMode() const
-{
-	return NoiseGenerator ? NoiseGenerator->GenerationMode : ENoiseGenerationMode::Legacy;
+	return TerrainDataCount;
 }
 
 void ATerrainManager::RefreshTerrain(bool bForceRegeneration)
@@ -436,7 +453,7 @@ void ATerrainManager::ProcessChunkRegeneration()
 }*/
 void ATerrainManager::InitDestructionFX()
 {
-	for (uint8 i = 0; i < MaterialList.Num(); ++i)
+	for (uint8 i = 0; i < TerrainDataCount; ++i)
 	{
 		if (!DefaultDestructionSystem) continue;
 
@@ -459,7 +476,7 @@ void ATerrainManager::InitDestructionFX()
 		if (NiagaraComp)
 		{
 			//NiagaraComp->SetAutoActivate(false);
-			NiagaraComp->SetVariableMaterial(FName("User.ChunkMaterial"), MaterialList[i]);
+			NiagaraComp->SetVariableMaterial(FName("User.ChunkMaterial"), TerrainDatas[i]->Material);
 			NiagaraEmitters.Add(i, NiagaraComp);
 		}
 	}

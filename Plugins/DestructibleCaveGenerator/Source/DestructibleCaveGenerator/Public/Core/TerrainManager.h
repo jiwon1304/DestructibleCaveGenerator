@@ -6,11 +6,14 @@
 #include "GameFramework/Actor.h"
 #include "Core/NoiseGenerator.h"
 #include "Scheduler/TimeBudgetSystem.h"
+#include "Engine/DataTable.h"
 #include "TerrainManager.generated.h"
 
+struct FTerrainData;
 class UNiagaraComponent;
 class UNiagaraSystem;
 class ATerrainChunk;
+
 /**
  * TerrainManager manages procedural terrain generation and destruction,
  * including chunk streaming, noise-based voxel generation, LOD control,
@@ -66,6 +69,8 @@ public:
 	TMap<uint8, TArray<FVector>> MaterialDestructionPositions;*/
 private:
 	void InitDestructionFX();
+
+	bool bIsInitialized;
 public:
 	/** Immediately spawn destruction FX at given locations */
 	UFUNCTION(BlueprintCallable, Category = "DestructionFX")
@@ -82,14 +87,6 @@ public:
 	/** Cached reference to player camera (used for LOD calculations) */
 	UPROPERTY()
 	class APlayerCameraManager* CachedCameraManager;
-
-	/** 노이즈 생성 모드 설정 */
-	UFUNCTION(BlueprintCallable, Category = "Cave System")
-	void SetNoiseGenerationMode(ENoiseGenerationMode Mode);
-
-	/** 노이즈 생성 모드 반환 */
-	UFUNCTION(BlueprintCallable, Category = "Cave System")
-	ENoiseGenerationMode GetNoiseGenerationMode() const;
 
 	// === 런타임 지형 갱신 ===
 	
@@ -179,10 +176,13 @@ private:
 	void DrawDebugBounds();
 	void DrawDebugPoints();
 	void DrawDebugGradients();
+	
 public:
-	/** Material asset list indexed by MaterialType (uint8) */
-	UPROPERTY(EditAnywhere, Category="Terrain", meta=(ToolTip="Materials used for different voxel types"))
-	TArray<UMaterialInterface*> MaterialList;
+	UPROPERTY(EditAnywhere, Category="Terrain", meta=(ToolTip="TerrainDatas used for different voxel types"))
+	FDataTableRowHandle TerrainDataInfo;
+
+	int32 TerrainDataCount;
+	TArray<FTerrainData*> TerrainDatas;
 
 public:
 	UMaterialInterface* GetMaterial(uint8 Type) const;
