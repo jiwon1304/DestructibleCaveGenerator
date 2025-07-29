@@ -12,7 +12,7 @@ UTerrainDestructComponent::UTerrainDestructComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = true;
-	PrimaryComponentTick.TickInterval = 0.05f;
+	//PrimaryComponentTick.TickInterval = 0.05f;
 }
 
 void UTerrainDestructComponent::BeginPlay()
@@ -33,7 +33,6 @@ void UTerrainDestructComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 			ChunkManager->AddToFillQueue(It);
 		}
 	}
-	DestructShape.ComponentWorldTransform=GetComponentTransform();
 }
 
 int32 UTerrainDestructComponent::ApplyDestruction()
@@ -67,23 +66,8 @@ int32 UTerrainDestructComponent::ApplyDestruction()
 		return 0;
 	}
 
-	switch (DestructShape.ShapeType)
-	{
-	case ETerrainDestructShapeType::Sphere:
-		return ModifierManager->DigWithDestructShape(DestructShape, Strength);
-
-	/*case ETerrainDestructShapeType::Box:
-		{
-			const FTransform ShapeTransform = GetComponentTransform();
-			//return ModifierManager->DigBox(Center, DestructShape.HalfExtent, ShapeTransform.GetRotation(), Strength);
-		}*/
-
-	default:
-		UE_LOG(LogDCG, Warning, TEXT("UTerrainDestructComponent: Unknown shape type."));
-		break;
-	}
-
-	return 0;
+	DestructShape.ComponentWorldTransform=GetComponentTransform();
+	return ModifierManager->DigWithDestructShape(DestructShape, Strength);
 }
 
 void UTerrainDestructComponent::OnRegister()

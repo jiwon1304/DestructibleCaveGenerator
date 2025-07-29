@@ -92,22 +92,23 @@ struct FTerrainDestructShape
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, Category = "Destruct Shape")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruct Shape")
 	ETerrainDestructShapeType ShapeType = ETerrainDestructShapeType::Sphere;
 
 	/** 사용자 설정용 로컬 Transform (위치, 회전, 스케일) */
-	UPROPERTY(EditAnywhere, Category = "Destruct Shape")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruct Shape")
 	FTransform LocalTransform = FTransform::Identity;
 
 	/** 컴포넌트 기준 Transform (게임 중 외부에서 설정됨, 에디터에서 노출 안 함) */
+	UPROPERTY(Transient)
 	FTransform ComponentWorldTransform = FTransform::Identity;
 
 	/** Sphere 반지름 (스케일 포함되기 전 값) */
-	UPROPERTY(EditAnywhere, Category = "Destruct Shape", meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Sphere"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruct Shape", meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Sphere"))
 	float Radius = 300.0f;
 
 	/** OBB 크기 */
-	UPROPERTY(EditAnywhere, Category = "Destruct Shape", meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::OBB"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruct Shape", meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::OBB"))
 	FVector BoxHalfExtent = FVector(200.0f);
 
 	/** 최종 월드 기준 Transform 반환 (Component 기준 × 로컬 오프셋) */
@@ -151,50 +152,4 @@ struct FTerrainDestructShape
 		}
 	}
 
-	/** 해당 월드 좌표가 이 도형 안에 포함되는지 */
-	bool ContainsPoint(const FVector& Point) const
-	{
-		const FTransform T = GetTransform();
-
-		switch (ShapeType)
-		{
-		case ETerrainDestructShapeType::Sphere:
-		{
-			const FVector Center = T.GetLocation();
-			const float ScaledRadiusSqr = FMath::Square(Radius * T.GetScale3D().GetMax());
-			return FVector::DistSquared(Point, Center) <= ScaledRadiusSqr;
-		}
-		case ETerrainDestructShapeType::OBB:
-		{
-			const FVector Local = T.InverseTransformPosition(Point);
-			return FMath::Abs(Local.X) <= BoxHalfExtent.X &&
-				   FMath::Abs(Local.Y) <= BoxHalfExtent.Y &&
-				   FMath::Abs(Local.Z) <= BoxHalfExtent.Z;
-		}
-		default:
-			return false;
-		}
-	}
-
-	/** 월드 위치와의 거리 계산 (Fade용) */
-	float DistanceToPoint(const FVector& WorldPoint) const
-	{
-		const FTransform T = GetTransform();
-
-		switch (ShapeType)
-		{
-		case ETerrainDestructShapeType::Sphere:
-			return FVector::Dist(WorldPoint, T.GetLocation()) - (Radius * T.GetScale3D().GetMax());
-
-		case ETerrainDestructShapeType::OBB:
-		{
-			const FVector Local = T.InverseTransformPosition(WorldPoint);
-			const FVector Clamped = Local.BoundToBox(-BoxHalfExtent, BoxHalfExtent);
-			return (Local - Clamped).Size();
-		}
-
-		default:
-			return BIG_NUMBER;
-		}
-	}
 };

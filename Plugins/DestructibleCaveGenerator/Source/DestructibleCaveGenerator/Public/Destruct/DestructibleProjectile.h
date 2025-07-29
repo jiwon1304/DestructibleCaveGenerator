@@ -3,9 +3,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "DestructTypes.h"
 #include "GameFramework/Actor.h"
 #include "DestructibleProjectile.generated.h"
 
+struct FTerrainDestructShape;
 class UTerrainDestructComponent;
 class USphereComponent;
 class UProjectileMovementComponent;
@@ -21,7 +23,7 @@ class DESTRUCTIBLECAVEGENERATOR_API ADestructibleProjectile : public AActor
 public:
 	ADestructibleProjectile(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 	UFUNCTION(BlueprintCallable, Category = "DestructibleProjectile")
-	void InitializeProjectile(bool bUseVisualMesh = true, bool bEnableOverlap = true, float InInitialSpeed = 1000.f, float InLifeSpan = 10.f);
+	void InitializeProjectile(FTerrainDestructShape Shape=FTerrainDestructShape(),bool bUseVisualMesh = true, bool bEnableOverlap = true,bool InDestroyOnOverlap=true, float InInitialSpeed = 1000.f, float InLifeSpan = 10.f,float InTickInterval=0.1);
 
 	/** Whether to destroy the projectile upon any overlap */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction", meta = (ToolTip = "Whether to destroy this projectile immediately upon overlapping another actor."))

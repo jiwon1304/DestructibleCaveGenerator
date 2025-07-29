@@ -48,7 +48,7 @@ ADestructibleProjectile::ADestructibleProjectile(const FObjectInitializer& Objec
 	ProjectileMovement->bRotationFollowsVelocity = true;
 }
 
-void ADestructibleProjectile::InitializeProjectile(bool bUseVisualMesh, bool bEnableOverlap, float InInitialSpeed, float InLifeSpan)
+void ADestructibleProjectile::InitializeProjectile(FTerrainDestructShape Shape,bool bUseVisualMesh, bool bEnableOverlap,bool InDestroyOnOverlap, float InInitialSpeed, float InLifeSpan,float InTickInterval)
 {
 	if (VisualMesh)
 	{
@@ -59,13 +59,18 @@ void ADestructibleProjectile::InitializeProjectile(bool bUseVisualMesh, bool bEn
 	{
 		Collision->SetGenerateOverlapEvents(bEnableOverlap);
 	}
-
+	DestroyOnOverlap=InDestroyOnOverlap;
 	if (ProjectileMovement)
 	{
 		ProjectileMovement->InitialSpeed = InInitialSpeed;
 		ProjectileMovement->MaxSpeed = InInitialSpeed;
 	}
 
+	if (DestructComponent)
+	{
+		DestructComponent->DestructShape=Shape;
+	}
+	SetActorTickInterval(InTickInterval);
 	SetLifeSpan(InLifeSpan);
 }
 
@@ -73,7 +78,7 @@ void ADestructibleProjectile::BeginPlay()
 {
 	Super::BeginPlay();
 	SetLifeSpan(LifeSpanSeconds);
-	SetActorTickInterval(0.2f);
+	//SetActorTickInterval(0.2f);
 }
 
 void ADestructibleProjectile::Tick(float DeltaTime)
