@@ -307,7 +307,7 @@ void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& Chu
 				const TSharedPtr<FastNoiseLite>* FoundInstance = NoiseInstances.Find(GetSettingsHash(Data->Noise3D));
 				if (FoundInstance)
 				{
-					const float Area = Generate3DNoise(*FoundInstance, FVector(GridPos));
+					const float Area = Generate3DNoise(*FoundInstance, FVector(GridPos)) - TerrainDatas[Index]->Noise3D.Cutoff;
 					auto Func = [](const float A, const float X) { return A * X * X + X - A; };
 					
 					const float NoiseDensity = Func(-0.4, Area);
@@ -361,7 +361,7 @@ void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& Chu
 						const TSharedPtr<FastNoiseLite>* FoundInstance = NoiseInstances.Find(GetSettingsHash(Data->Noise3D));
 						if (FoundInstance)
 						{
-							const float Area = Generate3DNoise(*FoundInstance, FVector(GridPos));
+							const float Area = Generate3DNoise(*FoundInstance, FVector(GridPos)) - TerrainDatas[Index]->Noise3D.Cutoff;
 							auto Func = [](const float A, const float X) { return A * X * X + X - A; };
 							
 							const float NoiseDensity = Func(-0.4, Area);
@@ -396,7 +396,7 @@ void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& Chu
 					const TSharedPtr<FastNoiseLite>* FoundInstance = NoiseInstances.Find(GetSettingsHash(Data->Noise3D));
 					if (FoundInstance)
 					{
-						const float Area = Generate3DNoise(*FoundInstance, FVector(GridPos));
+						const float Area = Generate3DNoise(*FoundInstance, FVector(GridPos)) - TerrainDatas[Index]->Noise3D.Cutoff;
 						auto Func = [](const float A, const float X) { return A * X * X + X - A; };
 							
 						const float NoiseDensity = Func(-0.4, Area);

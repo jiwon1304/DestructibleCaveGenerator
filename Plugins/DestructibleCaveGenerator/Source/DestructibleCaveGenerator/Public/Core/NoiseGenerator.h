@@ -79,19 +79,19 @@ struct FDomainWarpSettings
     bool bEnableDomainWarp = false;
 
     /** Type of domain warp algorithm */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp")
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp", meta=(EditCondition="bEnableDomainWarp"))
     EDomainWarpType DomainWarpType = EDomainWarpType::None;
 
     /** Seed for domain warp noise */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp")
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp", meta=(EditCondition="DomainWarpType!=EDomainWarpType::None"))
     int32 DomainWarpSeed = 1337;
 
     /** Frequency of domain warp */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp")
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp", meta=(EditCondition="DomainWarpType!=EDomainWarpType::None"))
     float DomainWarpFrequency = 0.01f;
 
     /** Amplitude of domain warp */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp")
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Domain Warp", meta=(EditCondition="DomainWarpType!=EDomainWarpType::None"))
     float DomainWarpAmplitude = 1.0f;
 };
 
@@ -111,6 +111,9 @@ struct FNoiseSettings
     /** Base frequency for noise */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
     float Frequency = 0.1f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Noise")
+    float Cutoff = 0.0f;
 
     // --- Fractal Options ---
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fractal")
