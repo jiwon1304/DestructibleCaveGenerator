@@ -13,14 +13,14 @@ public class DestructibleCaveGenerator : ModuleRules
 			new string[] {
 				Path.Combine(ModuleDirectory, "../ThirdParty")
 			}
-			);
+		);
 				
 		
 		PrivateIncludePaths.AddRange(
 			new string[] {
 				// ... add other private include paths required here ...
 			}
-			);
+		);
 			
 		
 		PublicDependencyModuleNames.AddRange(
@@ -35,10 +35,16 @@ public class DestructibleCaveGenerator : ModuleRules
 				"Renderer",
 				"TraceLog",
 				"PhysicsCore",
-				"InputCore"
+				"InputCore",
+				"PCG",
+				"GeometryCore",
+				"GeometryFramework",
+				"DynamicMesh",
+				"PCGGeometryScriptInterop",
+				"ModelingComponents",
 				// ... add other public dependencies that you statically link with here ...
 			}
-			);
+		);
 
 		// FastNoiseLite 구현을 위한 매크로 정의
 		PublicDefinitions.Add("FNL_IMPL=1");
@@ -53,9 +59,10 @@ public class DestructibleCaveGenerator : ModuleRules
 				"SlateCore", 
 				//"SubPlugin", 
 				"Niagara",
+				"GeometryScriptingCore",
 				// ... add private dependencies that you statically link with here ...
 			}
-			);
+		);
 		
 		
 		DynamicallyLoadedModuleNames.AddRange(
@@ -63,6 +70,6 @@ public class DestructibleCaveGenerator : ModuleRules
 			{
 				// ... add any modules that your module loads dynamically here ...
 			}
-			);
+		);
 	}
 }

@@ -95,11 +95,17 @@ void ATerrainChunk::Deactivate()
 }*/
 
 //나중에 적용 안하고 반환만 하게 한 후에 밖에서 적용하도록?
-void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
+bool ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::PrepareMesh)
-	if (ChunkState != ETerrainChunkState::NeedsPrepare) return;
-	if (!MarchingCubesGenerator) return;
+	if (ChunkState != ETerrainChunkState::NeedsPrepare)
+	{
+		return false;
+	}
+	if (!MarchingCubesGenerator)
+	{
+		return false;
+	}
 	SetChunkState(ETerrainChunkState::Preparing);
 	PrepareTaskGeneration = (PrepareTaskGeneration+1)%100000;
 	const int32 MyGeneration = PrepareTaskGeneration;
@@ -108,30 +114,23 @@ void ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
 	LODCalculator->CalculateLOD(ChunkCoordinate, Manager->GetReferenceChunkCoord(),
 		CurrentLOD, CurrentLODFace);
 	
-	//만약 LOD를 바꿔야 한다면 다른 State 추가
-	//ChangeLOD 등의 State 시에는 반환만
-	/*if (bNeedsRebuild)
-	{
-		LODMeshCache.Empty();
-		bNeedsRebuild=false;.
-	}
-	else
-	{
-		// 이미 캐시된 메시가 있으면 따로 생성하지 않음.
-		if (LODMeshCache.Contains(LODLevel))
-		{
-			return;
-		}
-	}*/
-
-	FChunkLODLevel MeshData;
-	MarchingCubesGenerator->GenerateMesh(ChunkData, CurrentLOD, MeshData);
 	if (/*LODMeshCache.IsEmpty()||*/ChunkState == ETerrainChunkState::Preparing&&PrepareTaskGeneration==MyGeneration&&MyCoord==ChunkCoordinate)
 	{
+
+		FChunkLODLevel LODMeshData;
+		MarchingCubesGenerator->GenerateMesh(ChunkData, CurrentLOD, LODMeshData);
+
+		FMeshMaterialData MaxDensityMeshData;
+		MarchingCubesGenerator->GenerateMaxDensityMesh(ChunkData, MaxDensityMeshData);
 		FScopeLock Lock(&MeshDataLock);
-		LODMeshCache.LODLevels[CurrentLOD] = MeshData;
+		LODMeshCache.LODLevels[CurrentLOD] = LODMeshData;
+		LODMeshCache.MaxDensityMesh = MaxDensityMeshData;
 		SetChunkState(ETerrainChunkState::NeedsUpload);
+		OnPrepareMeshDoneDelegate.Broadcast(this);
+		return true;
 	}
+	
+	return false;
 }
 
 void ATerrainChunk::UploadMesh(/*bool bEnableWireframe*/)
@@ -221,6 +220,7 @@ void ATerrainChunk::UploadMesh(/*bool bEnableWireframe*/)
 			}
 		}
 		SetChunkState(ETerrainChunkState::Complete);
+		OnUploadMeshDoneSignature.Broadcast(this);
 	}
 }
 
@@ -254,10 +254,10 @@ void ATerrainChunk::ResetChunk()
 {
 	LODMeshCache.LODLevels.Empty();
 	ClearMesh();
+	SetActive(false);
 	SetChunkState(ETerrainChunkState::Unloaded);
 	//PrepareTaskGeneration=0;
 	//ProceduralMesh->Activate(false);
-	SetActive(false);
 	
 }
 
@@ -348,7 +348,7 @@ void ATerrainChunk::UploadMeshFace()
 
 void ATerrainChunk::InitLODCache()
 {
-	LODMeshCache.LODLevels.SetNum(CHUNK_MAX_LOD + 1);
+	LODMeshCache.LODLevels.SetNum(MAX_LOD_LEVEL + 1);
 
 	const int32 NumMat = Manager->GetNumMaterials();
 

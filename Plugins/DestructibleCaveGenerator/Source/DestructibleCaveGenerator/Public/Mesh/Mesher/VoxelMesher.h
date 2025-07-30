@@ -238,7 +238,7 @@ protected:
 	}
 
 #ifdef VOXEL_USE_GRADIENT_AS_NORMAL
-	int  AppendOrFindVertexID(int64 hash, FVoxelVector Pos, FVoxelVector3f Normal)
+	int AppendOrFindVertexID(int64 hash, FVoxelVector Pos, FVoxelVector3f Normal)
 	{
 		int32 SectionIndex = (int32)(hash % (NumEdgeVertexSections - 1));
 		FScopeLock Lock(&EdgeVertexSectionLocks[SectionIndex]);
@@ -319,7 +319,7 @@ protected:
 	/**
 	*  compute 3D corner-positions and field values for cell at index
 	*/
-	void initialize_cell(FVoxelCell& Cell, const FVoxelVector3i& Idx)
+	virtual void initialize_cell(FVoxelCell& Cell, const FVoxelVector3i& Idx)
 	{
 		Cell.i[0] = FVoxelVector3i(Idx.X + 0, Idx.Y + 0, Idx.Z + 0);
 		Cell.i[1] = FVoxelVector3i(Idx.X + 1, Idx.Y + 0, Idx.Z + 0);
@@ -598,7 +598,7 @@ protected:
 	/**
 	 * Reset internal mesh-assembly data structures
 	 */
-	void ResetMesh()
+	virtual void ResetMesh()
 	{
 		VertexSectionLocks.SetNum((int32)NumVertexSections);
 		VertexSectionLists.Reset();
@@ -615,7 +615,7 @@ protected:
 	 * vertex/triangle sets
 	 * remove vertices outside of bounds (inside of margin)
 	 */
-	void BuildMesh()
+	virtual void BuildMesh()
 	{
 	    TRACE_CPUPROFILER_EVENT_SCOPE(Geometry_MCMesh_BuildMesh);
 

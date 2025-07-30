@@ -31,6 +31,7 @@ struct FVoxelData
 // Voxel storage per material type
 using ChunkDensityArray = TLinearArray3D<float, CHUNK_SIZE + 1, CHUNK_MARGIN>;
 using ChunkVoxelDataArray = TLinearArray3D<FVoxelData, CHUNK_SIZE + 1, CHUNK_MARGIN>;
+using ChunkMaterialArray = TLinearArray3D<mat_type, CHUNK_SIZE + 1, CHUNK_MARGIN>;
 
 /**
  * 청크 내부의 정보
@@ -63,6 +64,46 @@ public:
 	/** Per-material voxel metadata (e.g., biome, hardness) */
 	TMap<mat_type, ChunkVoxelDataArray> DataMap;
 
+	/** User Data */
+	void* UserData;
+
+	/** Read-Write lock for DensityMap */
+	mutable FRWLock DensityLock;
+
+	/** Read-Write lock for DataMap */
+	mutable FRWLock DataLock;
+
+	/** Read-Write lock for UserData */
+	mutable FRWLock UserLcok;
+	
+	/** Whether the chunk is modified from the initial noise. Cannot be reverted after modified. */
+	UPROPERTY()
+	bool bModified = false;
+	
+	/** Make sure FRWLock is not copied */
+	/** Copy constructor */
+	FChunkData(const FChunkData& Other)
+	: DensityMap(Other.DensityMap), DataMap(Other.DataMap) {}
+
+	FChunkData() {}
+
+	/** copy assignment operator */
+	FChunkData& operator=(const FChunkData& Other)
+	{
+		if (this != &Other)
+		{
+			{
+				FRWScopeLock Lock(Other.DensityLock, SLT_ReadOnly);
+				DensityMap = Other.DensityMap;
+			}
+			{
+				FRWScopeLock Lock(Other.DataLock, SLT_ReadOnly);
+				DataMap = Other.DataMap;
+			}
+		}
+		return *this;
+	}
+	
 	/**
 	 * Applies destructive modification using a spherical shape.
 	 * Optionally outputs a queue of destruction events.
@@ -79,6 +120,12 @@ public:
 
 	/** Creates a max-density field across all material layers */
 	ChunkDensityArray GetMaxDensity() const;
+	
+	/**
+	 * Creates a max-density field across all material layers.
+	 * OutMaterials indicates which material has max density, along with returned array.
+	 */
+	ChunkDensityArray GetMaxDensity(ChunkMaterialArray& OutMaterials) const;
 
 	/** Sets the same density for the given coordinate across all material arrays */
 	void SetDensityForAllArrays(int16 x, int16 y, int16 z, float InDensity)
@@ -96,7 +143,7 @@ public:
 	}
 
 	/** Applies a lambda to modify density at Coord for all material types */
-	void ApplyForAllArrays(FIntVector Coord, const TFunction<float(mat_type, float)>& Func)
+	void ApplyForAllMaterials(FIntVector Coord, const TFunction<float(mat_type, float)>& Func)
 	{
 		for (auto& Pair : DensityMap)
 		{
@@ -120,6 +167,7 @@ private:
 		const FTransform& InverseTransform, const float& RadiusSquared,
 		const ChunkDensityArray& MaxDensityArray,
 		float Strength,
+		TMap<mat_type, ChunkDensityArray>& OutDensityMap,
 		TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents,
 		int32 CurrentDepth = 0,
 		int32 MaxDepth = 2);*/
@@ -130,6 +178,7 @@ private:
 		const FTransform& InverseTransform,
 		const ChunkDensityArray& MaxDensityArray,
 		float Strength,
+		TMap<mat_type, ChunkDensityArray>& OutDensityMap,
 		TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents=nullptr,
 		int32 CurrentDepth=0,
 		int32 MaxDepth=2);

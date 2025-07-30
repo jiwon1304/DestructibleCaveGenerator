@@ -13,29 +13,32 @@
 #include "Serialization/MemoryReader.h"
 #include "Utils/ChunkUtils.h"
 
-UChunkManager::UChunkManager()
+UChunkManager::UChunkManager() : ChunkClass(ATerrainChunk::StaticClass() )
 {
 }
 
 void UChunkManager::Initialize(ATerrainManager* InManager)
 {
+	if (!ChunkClass)
+	{
+		ChunkClass = ATerrainChunk::StaticClass();	
+	}
+	
 	OwnerManager = InManager;
-	//OwnerManager->GetRootComponent()->SetWorldScale3D(FVector(VoxelSize));
+
 	ChunkScheduler = NewObject<UChunkScheduler>(this);
 	ChunkScheduler->SetTerrainManger(OwnerManager);
+
 	// 멤버 초기화
 	ChunkPool = NewObject<UChunkPool>(this);
 	if (ChunkPool)
 	{
 		ChunkPool->Initialize(InitialPoolSize, INT_MAX, pow(RenderDistance * 2 + 1, 3)*2, 2,
-		                      ATerrainChunk::StaticClass(),InManager);
+		                      ChunkClass, InManager);
 	}
+
 	ChunkOctree = nullptr; // 필요시 Octree 구현 및 초기화
-	// ChunkSize = 32 * ChunkSizeLevel;
 	FillDistance = RenderDistance + 2;
-	//FillDistance = RenderDistance;
-	//LoadChunksFromDisk("TestWorld");
-	//UE_LOG(LogChunk, Warning, TEXT("FillDist=%d"), FillDistance)
 }
 
 void UChunkManager::ProcessChunks()
@@ -52,10 +55,6 @@ FChunkData* UChunkManager::GetChunkData(const FIntVector& ChunkCoord)
 	return nullptr;
 }
 
-void UChunkManager::MarkAsRebuildNeeded(const FIntVector& ChunkCoord)
-{
-}
-
 ATerrainChunk* UChunkManager::LoadChunk(const FIntVector& ChunkCoord)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE_STR("LoadChunk")
@@ -63,10 +62,13 @@ ATerrainChunk* UChunkManager::LoadChunk(const FIntVector& ChunkCoord)
 
 	// 이미 활성 청크가 있다면 반환
 	if (ActiveChunks.Contains(ChunkCoord))
+	{
 		return ActiveChunks[ChunkCoord];
+	}
 
 	if (ATerrainChunk* ChunkActor = ChunkPool->RentChunk())
 	{
+		OnChunkLoadDelegate.Broadcast(ChunkActor->ChunkCoordinate, ChunkActor);
 		return ChunkActor;
 	}
 
@@ -85,8 +87,11 @@ void UChunkManager::UnloadChunk(const FIntVector& ChunkCoord)
 		if (ATerrainChunk* Chunk = *ChunkPtr)
 		{
 			//Chunk->SetChunkState(ETerrainChunkState::Unloaded);
+			OnChunkUnloadDelegate.Broadcast(Chunk->ChunkCoordinate, Chunk);
 			Chunk->Deactivate();
+			check(ChunkPool)
 			if (ChunkPool) ChunkPool->ReturnChunk(Chunk);
+			Chunk->SetActive(false);
 		}
 		ActiveChunks.Remove(ChunkCoord);
 	}
@@ -485,7 +490,7 @@ void UChunkManager::LoadAndUnloadChunks(const UNoiseGenerator* Generator,
 		TRACE_CPUPROFILER_EVENT_SCOPE(LoadAndUnloadChunks_Unload);
 		TArray<FIntVector> ActiveChunkCoordArray;
 		ActiveChunks.GetKeys(ActiveChunkCoordArray);
-
+		bool bUnloadedExist = false;
 		OwnerManager->TimeBudgetState.BeginSection(ETimeBudgetSection::ChunkManager_UnloadChunks);
 		for (const FIntVector& Coord : ActiveChunkCoordArray)
 		{
@@ -496,6 +501,7 @@ void UChunkManager::LoadAndUnloadChunks(const UNoiseGenerator* Generator,
 				if (Dist > RenderDistance)
 				{
 					UnloadChunk(Coord);
+					bUnloadedExist = true;
 				}
 			}else
 			{
@@ -932,12 +938,12 @@ void UChunkManager::DrawDebugPoints(UWorld* World, int Stride, mat_type MatType,
 			{
 				continue;
 			}
+			FRWScopeLock Lock(Data->DensityLock, SLT_ReadOnly);
 			if (MatType >= Data->DensityMap.Num())
 			{
 				return;
 			}
 			auto Densities = Data->DensityMap[MatType];
-
 			for (auto DensityPair : Densities)
 			{
 				FIntVector LocalCoord = DensityPair.Key;
@@ -992,6 +998,7 @@ void UChunkManager::DrawDebugGradients(UWorld* World, int Stride)
 			}
 			auto Densities = Data->DensityMap[0];
 
+			FRWScopeLock Lock(Data->DensityLock, SLT_ReadOnly);
 			for (auto DensityPair : Densities)
 			{
 				FIntVector LocalCoord = DensityPair.Key;
@@ -1022,4 +1029,16 @@ void UChunkManager::DrawDebugGradients(UWorld* World, int Stride)
 			}
 		}
 	}
+}
+
+bool UChunkManager::UpdateReferenceChunkCoord(const FVector& ReferenceLocation)
+{
+	bReferenceChunkCoordChanged = false;
+	FIntVector NewChunkCoord = WorldToChunkCoord(ReferenceLocation);
+	if (NewChunkCoord != ReferenceChunkCoord)
+	{
+		ReferenceChunkCoord = NewChunkCoord;
+		bReferenceChunkCoordChanged = true;
+	}
+	return bReferenceChunkCoordChanged;
 }

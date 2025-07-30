@@ -163,6 +163,8 @@ void ATerrainManager::Tick(float DeltaTime)
 
 	ChunkManager->ProcessChunks();
 
+	ChunkManager->UpdateReferenceChunkCoord(ReferenceLocation);
+
 	ChunkManager->UpdateChunkStreaming(ReferenceLocation, NoiseGenerator);
 
 	// 거리 기반 LOD 업데이트

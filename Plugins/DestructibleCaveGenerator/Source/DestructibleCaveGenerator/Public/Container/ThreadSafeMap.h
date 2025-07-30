@@ -14,6 +14,13 @@ public:
 	using Iterator = typename MapType::TIterator;
 	using ConstIterator = typename MapType::TConstIterator;
 	
+	// No copy/move allowed
+	TThreadSafeMap(const TThreadSafeMap&) = delete;
+	TThreadSafeMap& operator=(const TThreadSafeMap&) = delete;
+	TThreadSafeMap(TThreadSafeMap&&) = delete;
+	TThreadSafeMap& operator=(TThreadSafeMap&&) = delete;
+	TThreadSafeMap() = default;
+
 	// Insert or update
 	void Add(const KeyType& Key, const ValueType& Value)
 	{

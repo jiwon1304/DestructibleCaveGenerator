@@ -212,6 +212,7 @@ mat_type FChunkData::GetMaterialType(FIntVector Coord)
 	const FTransform& InverseTransform, const float& RadiusSquared,
 	const ChunkDensityArray& MaxDensityArray,
 	float Strength,
+	TMap<mat_type, ChunkDensityArray>& OutDensityMap,
 	TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents=nullptr,
 	int32 CurrentDepth,
 	int32 MaxDepth)
@@ -296,12 +297,19 @@ mat_type FChunkData::GetMaterialType(FIntVector Coord)
 	        if (!FMath::IsNearlyEqual(OldDensity, NewDensity, KINDA_SMALL_NUMBER))
 	        {
 	        	float Delta = NewDensity - OldDensity;
-	        	TFunction<float(mat_type, float)> Function = [=](mat_type Type, float f) -> float
+	        	TFunction<float(mat_type, float)> ModifyFunction = [=](mat_type Type, float f) -> float
 	        	{
 	        		float Result = f + BlendedStrength * ( 1 - Type / 256.f);
 	        		return FMath::Clamp(Result, -1.f, 1.f);	
 	        		// return f + Delta * FMath::Pow((float)(Type + 1), 0.7);
 	        	};
+	        	for (auto& Pair : OutDensityMap)
+	        	{
+	        		mat_type Type = Pair.Key;
+	        		float Density = Pair.Value.Get(LocalCoord);
+	        		Density = ModifyFunction(Type, Density);
+	        		Pair.Value.Set(LocalCoord, Density);
+	        	}
 	        	if (OutDestructionEvents)
 	        	{
 	        		FDestructionEvent Event;
@@ -314,8 +322,6 @@ mat_type FChunkData::GetMaterialType(FIntVector Coord)
 	        		OutDestructionEvents->Enqueue(Event);
 	        		
 	        	}
-	        	ApplyForAllArrays(LocalCoord, Function);
-
 	            // SetDensityForAllArrays(LocalCoord, NewDensity);
 	        	// if (!FMath::IsNearlyEqual(OldDensity, NewDensity, 0.5f))
 	        	{
@@ -356,7 +362,7 @@ mat_type FChunkData::GetMaterialType(FIntVector Coord)
 				LocalCounts[i] = ModifyDensityRecursive_Parallel(
 					ChildMin, ChildMax, Size, VoxelSize, ChunkOrigin,
 					ShapeData, ShapeTransform, InverseTransform, RadiusSquared, MaxDensityArray,
-					Strength, OutDestructionEvents,CurrentDepth + 1, MaxDepth);
+					Strength, OutDensityMap, OutDestructionEvents,CurrentDepth + 1, MaxDepth);
 			});
 
 			for (int32 Count : LocalCounts)
@@ -381,7 +387,7 @@ mat_type FChunkData::GetMaterialType(FIntVector Coord)
 				LocalModified += ModifyDensityRecursive_Parallel(
 					ChildMin, ChildMax, Size, VoxelSize, ChunkOrigin,
 					ShapeData, ShapeTransform, InverseTransform, RadiusSquared, MaxDensityArray,
-					Strength, OutDestructionEvents,CurrentDepth + 1, MaxDepth);
+					Strength, OutDensityMap, OutDestructionEvents,CurrentDepth + 1, MaxDepth);
 			}
 		}
 		return LocalModified;
@@ -396,6 +402,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 	const FTransform& InverseTransform,
 	const ChunkDensityArray& MaxDensityArray,
 	float Strength,
+	TMap<mat_type, ChunkDensityArray>& OutDensityMap,
 	TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents,
 	int32 CurrentDepth,
 	int32 MaxDepth)
@@ -448,12 +455,19 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 	        if (!FMath::IsNearlyEqual(OldDensity, NewDensity, KINDA_SMALL_NUMBER))
 	        {
 	        	float Delta = NewDensity - OldDensity;
-	        	TFunction<float(mat_type, float)> Function = [=](mat_type Type, float f) -> float
+	        	TFunction<float(mat_type, float)> ModifyFunction = [=](mat_type Type, float f) -> float
 	        	{
 	        		float Result = f + BlendedStrength * ( 1 - Type / 256.f);
 	        		return FMath::Clamp(Result, -1.f, 1.f);	
 	        		// return f + Delta * FMath::Pow((float)(Type + 1), 0.7);
 	        	};
+	        	for (auto& Pair : OutDensityMap)
+	        	{
+	        		mat_type Type = Pair.Key;
+	        		float Density = Pair.Value.Get(LocalCoord);
+	        		Density = ModifyFunction(Type, Density);
+	        		Pair.Value.Set(LocalCoord, Density);
+	        	}
 	        	if (OutDestructionEvents)
 	        	{
 	        		FDestructionEvent Event;
@@ -464,10 +478,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 	        		Event.MaterialType = GetMaterialType(LocalCoord);
 
 	        		OutDestructionEvents->Enqueue(Event);
-	        		
 	        	}
-	        	ApplyForAllArrays(LocalCoord, Function);
-
 	            // SetDensityForAllArrays(LocalCoord, NewDensity);
 	        	// if (!FMath::IsNearlyEqual(OldDensity, NewDensity, 0.5f))
 	        	{
@@ -508,7 +519,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 				LocalCounts[i] = ModifyDensityRecursive_Parallel(
 					ChildMin, ChildMax, Size, VoxelSize, ChunkOrigin,
 					ShapeData, ShapeTransform, InverseTransform, MaxDensityArray,
-					Strength, OutDestructionEvents,CurrentDepth + 1, MaxDepth);
+					Strength, OutDensityMap, OutDestructionEvents,CurrentDepth + 1, MaxDepth);
 			});
 
 			for (int32 Count : LocalCounts)
@@ -533,7 +544,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 				LocalModified += ModifyDensityRecursive_Parallel(
 					ChildMin, ChildMax, Size, VoxelSize, ChunkOrigin,
 					ShapeData, ShapeTransform, InverseTransform, MaxDensityArray,
-					Strength, OutDestructionEvents,CurrentDepth + 1, MaxDepth);
+					Strength, OutDensityMap, OutDestructionEvents,CurrentDepth + 1, MaxDepth);
 			}
 		}
 		return LocalModified;
@@ -568,6 +579,7 @@ int32 FChunkData::ModifyVoxelsByShape(const FTerrainDestructShape& Shape, float 
 		InverseTransform,
 		GetMaxDensity(),
 		Strength,
+		DensityMap,
 		OutDestructionEvents,
 		0, // CurrentDepth
 		2  // MaxDepth
@@ -582,6 +594,9 @@ void FChunkData::SerializeToBytes(TArray<uint8>& OutBytes) const
 
 	const uint32 Version = 1;
 	Writer << const_cast<uint32&>(Version);
+
+	// bModified 저장
+	Writer << const_cast<bool&>(bModified);
 
 	// DensityMap 저장
 	int32 DensityCount = DensityMap.Num();
@@ -615,12 +630,16 @@ void FChunkData::SerializeToBytes(TArray<uint8>& OutBytes) const
 		Writer.Serialize((void*)RawPtr, sizeof(FVoxelData) * NumElements);
 	}
 }
+
 void FChunkData::DeserializeFromBytes(const TArray<uint8>& InBytes)
 {
 	FMemoryReader Reader(InBytes, /*bIsPersistent=*/ true);
 
 	uint32 Version;
 	Reader << Version;
+
+	// bModified 읽기
+	Reader << bModified;
 
 	// DensityMap 읽기
 	int32 DensityCount = 0;
@@ -684,4 +703,30 @@ ChunkDensityArray FChunkData::GetMaxDensity() const
 	}
 
 	return MoveTemp(MaxDensity);
+}
+
+ChunkDensityArray FChunkData::GetMaxDensity(ChunkMaterialArray& OutMaterials) const
+{
+	int32 NumElements = ChunkDensityArray::NumElements;
+	ChunkDensityArray MaxDensity;
+	MaxDensity.GetData().Init(CHUNK_DENSITY_MIN, NumElements);
+
+	OutMaterials.GetData().SetNumUninitialized(NumElements); // 최대값의 material index 기록용
+
+	for (const auto Pair : DensityMap)
+	{
+		int32 MaterialIndex = Pair.Key; // 또는 Pair에서 index 추출
+
+		for (int32 i = 0; i < NumElements; ++i)
+		{
+			float Value = Pair.Value.GetData()[i];
+			if (Value > MaxDensity.GetData()[i])
+			{
+				MaxDensity.GetData()[i] = Value;
+				OutMaterials.GetData()[i] = MaterialIndex;
+			}
+		}
+	}
+
+	return MaxDensity;
 }

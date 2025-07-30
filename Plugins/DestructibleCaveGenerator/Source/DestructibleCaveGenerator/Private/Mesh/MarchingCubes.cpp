@@ -8,6 +8,7 @@
 
 #include "Chunk/ChunkData.h"
 #include "Mesh/MeshUtils.h"
+#include "Mesh/Mesher/TransvoxelMetaData.h"
 #include "Mesh/Mesher/TransvoxelTransition.h"
 #include "Mesh/Mesher/TransvoxelRegular.h"
 
@@ -151,7 +152,6 @@ void FCaveMarchingCubes::GenerateMeshTransVoxel(
 	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
 
-	float IsoValue = 0.0f;
 	ParallelFor(DensityArray.Num(), [&](int32 Index)
 	{
 		FTransvoxelRegular* Marcher = new FTransvoxelRegular();
@@ -210,7 +210,6 @@ void FCaveMarchingCubes::GenerateMeshRegular(const FChunkData* ChunkData, int32 
 	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
 
-	float IsoValue = 0;
 	ParallelFor(DensityArray.Num(), [&](int32 Index)
 	{
 		FTransvoxelRegular* RegularMarcher = new FTransvoxelRegular();
@@ -310,15 +309,17 @@ void FCaveMarchingCubes::GenerateMeshTransition(const FChunkData* ChunkData,
 	int32 LODLevel,
 	FChunkLODLevel& OutMultiMesh)
 {
+	// maybe need to ensure thread-safety
 	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
 
 	const int32 Step = 1u << LODLevel;
 	constexpr int32 NumFaces = 6;
-	float IsoValue = 0;
 	ParallelFor(DensityArray.Num(), [&](int32 Index)
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(FCaveMarchingCubes::GenerateMeshTransition::ParallelFor)
+		mat_type MatType = DensityArray[Index].Key;
+		const ChunkDensityArray& Array = DensityArray[Index].Value;
 		
 		FTransvoxelRegular* RegularMarcher = new FTransvoxelRegular();
 		RegularMarcher->Reset();
@@ -333,8 +334,6 @@ void FCaveMarchingCubes::GenerateMeshTransition(const FChunkData* ChunkData,
 		RegularMarcher->bParallelCompute = false;
 
 		RegularMarcher->IsoValue = IsoValue;
-		mat_type MatType = DensityArray[Index].Key;
-		const ChunkDensityArray& Array = DensityArray[Index].Value;
 
 		RegularMarcher->Implicit = [&Array](UE::Geometry::FVector3i Pos) -> double
 		{
@@ -356,9 +355,13 @@ void FCaveMarchingCubes::GenerateMeshTransition(const FChunkData* ChunkData,
 		{
 			FMeshData FullMeshData;
 			DCGMeshUtils::ConvertMeshShapeGeneratorToMeshData(RegularMarcher, FullMeshData);
-			FScopeLock Lock(&MeshMapSection);
-			FChunkMaterialSection& OutMesh = OutMultiMesh.MaterialSections.FindOrAdd(MatType);
-			OutMesh.Interior = MoveTemp(FullMeshData);
+			{
+				FScopeLock Lock(&MeshMapSection);
+				FChunkMaterialSection& OutMesh = OutMultiMesh.MaterialSections.Add(MatType);
+			}
+			FChunkMaterialSection* OutMesh = OutMultiMesh.MaterialSections.Find(MatType);
+			ensure(OutMesh);
+			OutMesh->Interior = MoveTemp(FullMeshData);
 		}
 		else
 		{
@@ -406,17 +409,76 @@ void FCaveMarchingCubes::GenerateMeshTransition(const FChunkData* ChunkData,
 			}
 			delete TransitionMarcher;
 
-			FScopeLock Lock(&MeshMapSection);
-			FChunkMaterialSection& OutMesh = OutMultiMesh.MaterialSections.FindOrAdd(MatType);
-			OutMesh.Interior = MoveTemp(InteriorMeshData);
-			OutMesh.BorderRegular = MoveTemp(BorderFullMeshData);
+			{
+				FScopeLock Lock(&MeshMapSection);
+				OutMultiMesh.MaterialSections.Add(MatType);
+			}
+
+			FChunkMaterialSection* OutMesh = OutMultiMesh.MaterialSections.Find(MatType);
+			ensure(OutMesh);
+			OutMesh->Interior = MoveTemp(InteriorMeshData);
+			OutMesh->BorderRegular = MoveTemp(BorderFullMeshData);
 			for (int i = 0; i < NumFaces; ++i)
 			{
 				DCGMeshUtils::ConcatenateMeshes(BorderRegularMeshData.Borders[i],
-					BorderTransitionMeshData.Borders[i],OutMesh.BorderTransitions.Borders[i]);
+					BorderTransitionMeshData.Borders[i],OutMesh->BorderTransitions.Borders[i]);
 			}
 		}
 		delete RegularMarcher;
 	});
 }
 
+void FCaveMarchingCubes::GenerateMaxDensityMesh(const FChunkData* ChunkData, FMeshMaterialData& OutMaxDensityMeshData)
+{
+	FTransvoxelMetaData<mat_type>* Marcher = new FTransvoxelMetaData<mat_type>();
+	Marcher->Reset();
+
+	constexpr UE::Geometry::FVector3i WorldMin = UE::Geometry::FVector3i(
+		0, 0, 0);
+	constexpr UE::Geometry::FVector3i WorldMax = UE::Geometry::FVector3i(
+		CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
+
+	Marcher->Bounds = FVoxelMesher::FVoxelAxisAlignedBox3i(WorldMin, WorldMax);
+	Marcher->Step = 1;
+	Marcher->bParallelCompute = false;
+
+	Marcher->IsoValue = IsoValue;
+
+	ChunkMaterialArray MatArray;
+
+	// Scoped lock?
+	ChunkData->DensityLock.ReadLock();
+	const ChunkDensityArray MaxDensities = ChunkData->GetMaxDensity(MatArray);
+	ChunkData->DensityLock.ReadUnlock();
+	
+	Marcher->Implicit = [&MaxDensities](UE::Geometry::FVector3i Pos) -> double
+	{
+		FIntVector Coord(Pos.X, Pos.Y, Pos.Z);
+		return MaxDensities.Get(Coord);
+	};
+
+#ifdef VOXEL_USE_GRADIENT_AS_NORMAL
+	Marcher->ImplicitGradient = [&MaxDensities](UE::Geometry::FVector3i Pos) -> FVector3f
+	{
+		FIntVector Coord(Pos.X, Pos.Y, Pos.Z);
+		return -MaxDensities.GetGradient(Coord);
+	};
+#endif
+
+	Marcher->ImplicitMetaData = [&MatArray](UE::Geometry::FVector3i Pos) -> mat_type
+	{
+		FIntVector Coord(Pos.X, Pos.Y, Pos.Z);
+		return MatArray.Get(Coord);
+	};
+	Marcher->Generate();
+
+	FMeshData TempMesh;
+	DCGMeshUtils::ConvertMeshShapeGeneratorToMeshData(Marcher, TempMesh);
+
+	OutMaxDensityMeshData.Vertices = TempMesh.Vertices;
+	OutMaxDensityMeshData.Normals = TempMesh.Normals;
+	OutMaxDensityMeshData.Triangles = TempMesh.Triangles;
+	OutMaxDensityMeshData.Materials = Marcher->MetaDatas;
+	
+	delete Marcher;
+}

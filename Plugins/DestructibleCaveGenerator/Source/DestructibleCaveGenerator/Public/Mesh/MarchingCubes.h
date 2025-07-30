@@ -29,13 +29,17 @@ struct DESTRUCTIBLECAVEGENERATOR_API FCaveMarchingCubes
 
 public:
 	void GenerateMesh(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
-
+	
 	UPROPERTY(EditAnywhere,Category="Marching Cubes")
-	EMarchingCubesType Type=EMarchingCubesType::VoxelMesher;
+	EMarchingCubesType Type=EMarchingCubesType::Transition;
 private:
 	static void GenerateMeshLegacy(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
 	static void GenerateMeshMesher(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
 	static void GenerateMeshTransVoxel(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
 	static void GenerateMeshRegular(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
 	static void GenerateMeshTransition(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+
+	static constexpr float IsoValue = 0.f;
+public:
+	static void GenerateMaxDensityMesh(const FChunkData* ChunkData, FMeshMaterialData& OutMaxDensityMeshData);
 };

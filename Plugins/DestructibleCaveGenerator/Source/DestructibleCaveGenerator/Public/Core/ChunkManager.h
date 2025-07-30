@@ -53,6 +53,8 @@ struct FChunkFillResult
 		: GeneratedData(InData), ChunkCoord(InCoord) {}
 };
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnChunkLoadEvent, FIntVector, ChunkCoord, ATerrainChunk*, TerrainChunkActor);
+
 /**
  * UChunkManager controls the lifecycle of terrain chunks including creation,
  * destruction, streaming, and LOD management. It supports various async modes.
@@ -74,16 +76,33 @@ public:
 	void Initialize(ATerrainManager* InManager);
 
 	void ProcessChunks();
+
 	FChunkData* GetChunkData(const FIntVector& ChunkCoord);
+
+	UFUNCTION(BlueprintCallable, Category="Terrain")
+	FChunkData& GetChunkDataRef(const FIntVector& ChunkCoord) { return *GetChunkData(ChunkCoord); }
+
+	/**
+	 * Delegate when chunk is loaded
+	 * Broadcasts in the game thread, non-concurrently, per-chunk, after chunk unload
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintAssignable, Category = "Event")
+	FOnChunkLoadEvent OnChunkLoadDelegate;
 	
-	void MarkAsRebuildNeeded(const FIntVector& ChunkCoord);
+	/**
+	 * Delegate when chunk is unloaded
+	 * Broadcasts in the game thread, non-concurrently, per-chunk, before chunk load
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintAssignable, Category = "Event")
+	FOnChunkLoadEvent OnChunkUnloadDelegate;
 
-private:
-
-public:
+	UPROPERTY(EditAnywhere, Category="RuntimeClass")
+	TSubclassOf<ATerrainChunk> ChunkClass;
+	
 	/** Chunk scheduler that dispatches prepare/upload tasks */
 	UPROPERTY()
 	UChunkScheduler* ChunkScheduler = nullptr;
+
 	/**
 	 * 청크 풀
 	 */
@@ -171,12 +190,6 @@ public:
 	 */
 	void UpdateChunkStreaming(const FVector& ReferenceLocation, class UNoiseGenerator* NoiseGenerator);
 
-	// /**
-	//  * Chunk의 한 모서리에 있는 Cube의 개수입니다. 
-	//  */
-	// UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	// int32 ChunkSize = 32;
-	
 	/**
 	 * 복셀과 복셀 사이의 거리
 	 */
@@ -209,16 +222,22 @@ public:
 			return;
 		ChunksToFill.Add(Coord);
 	}
+
+	/** Chunk where the player is currently located */
+	FIntVector ReferenceChunkCoord = FIntVector(-INT_MAX);
+
+	/** whether ReferenceChunkCoord changed compared to the last frame */
+	bool bReferenceChunkCoordChanged = false;
+	
+	/** Update ReferenceChunkCoord */
+	bool UpdateReferenceChunkCoord(const FVector& ReferenceLocation);
+	
 	/////////////////////////////////////////////////////////////////////
 	/* 이하는 내부에서 사용하는 함수 */
 private:
-	/**
-	 * 청크 데이터(복셀 데이터) 저장
-	 * TODO : Octree
-	 */
-
 	//Delete At Release
 	TThreadSafeMap<FIntVector, FChunkData*> ChunkDataMap;
+	
 	UPROPERTY()
 	TSet<FIntVector> ChunksToFill;
 	
@@ -276,8 +295,6 @@ public:
 private:
 	// Octree for spatial partitioning
 	class FOctree* ChunkOctree = nullptr;
-
-
 
 	/**
 	 * 비동기 관련 함수/변수

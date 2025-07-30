@@ -29,11 +29,12 @@ public:
 
 	const TSet<ATerrainChunk*>& GetRentedChunks() const { return RentedChunks; }
 
-	void Initialize(int32 InitialSize, int32 InMaxSize,int32 InMinSize, int32 InStepSize, TSubclassOf<ATerrainChunk> InChunkClass,ATerrainManager* InTerrainManager);
+	void Initialize(int32 InitialSize, int32 InMaxSize,int32 InMinSize, int32 InStepSize, const TSubclassOf<ATerrainChunk>& InChunkClass, ATerrainManager* InTerrainManager);
 	void RequestResize(int32 NewSize);
 	void TickResize();
 
 	ATerrainChunk* RentChunk();
+	ATerrainChunk* RentChunk(bool& bCreated);
 	void ReturnChunk(ATerrainChunk* Chunk);
 	void CleanupPool();
 

@@ -10,7 +10,7 @@
 class ULODCalculator;
 class ATerrainManager;
 struct FChunkData;
-struct FMarchingCubes;
+
 /**
  * State of a terrain chunk in its lifecycle.
  */
@@ -39,6 +39,10 @@ enum class ETerrainChunkState : uint8
 	//전부 완료된 상태
 	Complete UMETA(DisplayName = "Complete")
 };
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPrepareMeshDoneSignature, ATerrainChunk*, TerrainChunk);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnUploadMeshDoneSignature, ATerrainChunk*, TerrainChunk);
+
 /**
  * 실제 월드에 배치되는 청크 액터
  * 메시는 ProceduralMesh, 데이터는 ChunkData에 들어 있습니다.
@@ -70,11 +74,11 @@ public:
 	FIntVector ChunkCoordinate;
 
 	/** Chunk initialization On Create */
-	void InitializeOnce(ATerrainManager* InManager,FCaveMarchingCubes* InMarchingCubesGenerator);
+	virtual void InitializeOnce(ATerrainManager* InManager,FCaveMarchingCubes* InMarchingCubesGenerator);
 	/** Chunk Init On Pool Rent */
-	void ResetAndActivate(const FIntVector& InChunkCoord, const FVector& InLocation, const FVector& InScale);
+	virtual void ResetAndActivate(const FIntVector& InChunkCoord, const FVector& InLocation, const FVector& InScale);
 	/**Chunk Deactivate On Pool Return*/
-	void Deactivate();
+	virtual void Deactivate();
 
 	/** Chunk initialization entry point */
 	//void InitializeChunk(const FIntVector& InChunkCoord, FCaveMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager,const FVector& InLocation, const FVector& InScale);
@@ -85,16 +89,26 @@ public:
 	/** Generation counter to detect stale prepare tasks */
 	std::atomic<int32> PrepareTaskGeneration = 0; // 증가하는 generation
 	/** Called on worker thread to prepare mesh data */
-	void PrepareMesh(int32 LODLevel, const FChunkData* ChunkData);
+	virtual bool PrepareMesh(int32 LODLevel, const FChunkData* ChunkData);
 
 	/** Called on game thread to upload mesh to ProceduralMeshComponent */
-	void UploadMesh(/*bool bEnableWireframe=false*/);
+	virtual void UploadMesh(/*bool bEnableWireframe=false*/);
 
 	/** Update LOD. */
 	void UpdateLOD(int32 NewLOD, int32 NewFace);
 	
 	/** Clear procedural mesh sections */
 	void ClearMesh();
+
+	/**
+	 * Be aware!
+	 * PrepareMesh() is just a part of chunk load pipeline.
+	 * Thus, PrepareMesh() can fail or duplicated while other pipeline with same chunk is processing.
+	 * When failed, OnUploadMeshDoneSignature may not broadcast after OnPrepareMeshDoneDelegate.
+	 */
+	FOnPrepareMeshDoneSignature OnPrepareMeshDoneDelegate;
+	FOnUploadMeshDoneSignature OnUploadMeshDoneSignature;
+	
 	// 청크 활성화/비활성화
 	/** Activate or deactivate this chunk */
 	UFUNCTION(BlueprintCallable,Category="Terrain Chunk", meta=(ToolTip="Set chunk active state (rendering, update logic)."))
@@ -103,7 +117,7 @@ public:
 	// 청크 리셋 (풀링용)
 	/** Reset chunk to reusable state for pooling */
 	UFUNCTION(BlueprintCallable,Category="Terrain Chunk", meta=(ToolTip="Reset this chunk before returning to pool."))
-	void ResetChunk();
+	virtual void ResetChunk();
 
 	/**
 	 *Material
@@ -171,6 +185,4 @@ private:
 
 	/** UploadMesh but only for borders. */
 	void UploadMeshFace();
-
-	
 };

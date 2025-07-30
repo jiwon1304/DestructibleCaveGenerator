@@ -15,7 +15,7 @@ UChunkPool::UChunkPool()
 {
 }
 
-void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize,int32 InMinSize, int32 InStepSize, TSubclassOf<ATerrainChunk> InChunkClass,ATerrainManager* InTerrainManager)
+void UChunkPool::Initialize(int32 InitialSize, int32 InMaxSize,int32 InMinSize, int32 InStepSize, const TSubclassOf<ATerrainChunk>& InChunkClass, ATerrainManager* InTerrainManager)
 {
     CleanupPool();
 
@@ -91,6 +91,13 @@ void UChunkPool::TickResize()
 
 ATerrainChunk* UChunkPool::RentChunk()
 {
+    bool temp;
+    return RentChunk(temp);
+}
+
+ATerrainChunk* UChunkPool::RentChunk(bool& bCreated)
+{
+    bCreated = false;
     //TRACE_CPUPROFILER_EVENT_SCOPE_STR("UChunkPool::RentChunk")
     if (ReturnedChunks.Num() == 0)
     {
@@ -108,7 +115,8 @@ ATerrainChunk* UChunkPool::RentChunk()
             NewChunk->ResetChunk();
             ++CurrentPoolSize;
             RentedChunks.Add(NewChunk);
-            NewChunk->SetChunkState(ETerrainChunkState::Idle);
+            NewChunk->SetChunkState(ETerrainChunkState::Idle);\
+            bCreated = true;
         }
         else
         {
