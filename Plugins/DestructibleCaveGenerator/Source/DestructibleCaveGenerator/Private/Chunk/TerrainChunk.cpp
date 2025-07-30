@@ -37,7 +37,7 @@ void ATerrainChunk::InitializeOnce(ATerrainManager* InManager,FCaveMarchingCubes
 	LODCalculator = Manager->LODCalculator;
 
 	ProceduralMesh->SetMobility(EComponentMobility::Movable);
-	ProceduralMesh->SetCastShadow(false);
+	ProceduralMesh->SetCastShadow(Manager->ChunkManager->bCastShadows);
 	ProceduralMesh->BoundsScale = Manager->ChunkManager->BoundsScale;
 	ProceduralMesh->bUseComplexAsSimpleCollision = true;
 	ProceduralMesh->bUseAsyncCooking = true;

@@ -191,7 +191,10 @@ public:
 	/** Scale applied to bounding box to prevent flickering */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Debug", meta=(ToolTip="Bounds scaling applied to each chunk to reduce flickering or occlusion culling artifacts."))
 	float BoundsScale=5.0f;
-
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ChunkSetting", meta=(ToolTip="Use shadow of ChunkActor"))
+	bool bCastShadows=false;
+	
 	// (디버그) 청크의 경계 표시		
 	void DrawDebugBounds(UWorld* World, FColor Color);
 
