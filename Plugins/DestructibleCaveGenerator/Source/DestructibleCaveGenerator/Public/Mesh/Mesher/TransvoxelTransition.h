@@ -120,6 +120,8 @@ public:
 		WorldZ_Minus  // world -Z == local +Z
 	} Direction = EWorldZMapping::WorldX_Plus;
 
+	// 부모 클래스의 initialize_cell 함수를 숨기지 않고 계속 사용하겠다고 선언
+	using FTransvoxelRegular::initialize_cell; 
 	/** Full-resolution face에서 sampling하는 간격입니다. */
 
 	void initialize_cell(FTransitionCell& Cell, const FVoxelVector3i& Idx);

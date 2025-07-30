@@ -1,7 +1,9 @@
 // Copyright 2025 J2K2. All Rights Reserved.
 
 #pragma once
-
+#include "Containers/Map.h"
+#include "Containers/Array.h"
+#include "Misc/ScopeLock.h"
 /**
  * method is thread-safe but iterator is unsafe.
  * use ForEach() for safe iteration.

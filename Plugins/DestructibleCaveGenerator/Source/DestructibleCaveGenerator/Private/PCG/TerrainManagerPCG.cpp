@@ -7,7 +7,8 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Core/ChunkManager.h"
 #include "PCG/TerrainChunkPCG.h"
-
+#include "GameFramework/Actor.h"
+#include "Engine/World.h"
 ATerrainManagerPCG::ATerrainManagerPCG()
 {
 	// ChunkManager->OnChunkLoadDelegate.AddDynamic(this, &ATerrainManagerPCG::WaitForPrepare);

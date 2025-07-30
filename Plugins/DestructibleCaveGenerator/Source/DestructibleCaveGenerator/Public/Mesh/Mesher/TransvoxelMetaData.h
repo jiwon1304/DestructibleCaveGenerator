@@ -84,7 +84,7 @@ protected:
 
 	int AppendOrFindVertexID(int64 hash, FVoxelVector Pos, FVoxelVector3f Normal, T MetaData);
 
-	/*virtual*/ int edge_vertex_id(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2,
+	/*virtual*/ int edge_vertex_id_with_material(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2,
 	                           FVoxelVector3f N1, FVoxelVector3f N2, T M1, T M2);
 
 
@@ -106,7 +106,8 @@ protected:
 		return ImplicitMetaData(V);
 		
 	}
-
+	// 부모 클래스들의 initialize_cell_values 함수를 숨기지 않겠다고 선언
+	using FTransvoxelRegular::initialize_cell_values;
 	void initialize_cell_values(FVoxelCellMetaData& Cell, bool Shift);
 
 	/**
@@ -132,7 +133,8 @@ protected:
 	virtual void BuildMesh() override;
 
 	/** FTransvoxelRegular */
-
+	// 부모 클래스들의 initialize_cell 함수를 숨기지 않겠다고 선언
+	using FTransvoxelRegular::initialize_cell;
 	void initialize_cell(FVoxelCellMetaData& Cell, const FVoxelVector3i& Idx)
 	{
 		Cell.i[0] = FVoxelVector3i(Idx.X + 0   , Idx.Y + 0   , Idx.Z + 0   );
@@ -146,7 +148,7 @@ protected:
 	
 		initialize_cell_values(Cell, false);
 	}
-	
+	using FTransvoxelRegular::shift_cell_x;
 	void shift_cell_x(FVoxelCellMetaData& Cell, int XIdx)
 	{
 		Cell.f[0] = Cell.f[1];
@@ -171,13 +173,13 @@ protected:
 		initialize_cell_values(Cell, true);
 
 	}
-
+	using FTransvoxelRegular::polygonize_cell;
 	bool polygonize_cell(FVoxelCellMetaData& Cell, int VertIndexArray[]);
 
 	/**
 *  processing z-slabs of cells in parallel
 */
-	virtual void generate_parallel()
+	virtual void generate_parallel() override
 	{
 		parallel_mesh_access = true;
 
@@ -212,7 +214,7 @@ protected:
 	/**
 	*  fully sequential version, no threading
 	*/
-	virtual void generate_basic()
+	virtual void generate_basic() override
 	{
 		FVoxelCellMetaData Cell;
 		int vertTArray[12];
@@ -278,7 +280,7 @@ int FTransvoxelMetaData<T>::AppendOrFindVertexID(int64 hash, FVoxelVector Pos, F
 }
 
 template <typename T>
-int FTransvoxelMetaData<T>::edge_vertex_id(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2,
+int FTransvoxelMetaData<T>::edge_vertex_id_with_material(const FVoxelVector3i& Idx1, const FVoxelVector3i& Idx2, double F1, double F2,
 	FVoxelVector3f N1, FVoxelVector3f N2, T M1, T M2)
 {
 	int64 hash = edge_hash(Idx1, Idx2);
@@ -504,7 +506,7 @@ bool FTransvoxelMetaData<T>::polygonize_cell(FVoxelCellMetaData& Cell, int VertI
 		T CornerMeta0 = Cell.m[CornerIndex0];
 		T CornerMeta1 = Cell.m[CornerIndex1];
 
-		VertIndexArray[v] = edge_vertex_id(Idx0, Idx1, CornerValue0, CornerValue1,
+		VertIndexArray[v] = edge_vertex_id_with_material(Idx0, Idx1, CornerValue0, CornerValue1,
 		                                   CornerNormal0, CornerNormal1,
 		                                   CornerMeta0, CornerMeta1);
 	}

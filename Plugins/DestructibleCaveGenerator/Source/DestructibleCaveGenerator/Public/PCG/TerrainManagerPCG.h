@@ -5,6 +5,7 @@
 #include "Container/ThreadSafeMap.h"
 #include "Core/TerrainManager.h"
 #include "Destruct/DestructTypes.h"
+#include "Containers/MpscQueue.h"
 #include "TerrainManagerPCG.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSamplePointDestroyedSignature, UInstancedStaticMeshComponent*, InstancedStaticMeshComponent,
@@ -45,7 +46,7 @@ protected:
 	void LoadISMInternal(const FIntVector& ChunkCoord, ATerrainChunk* Chunk);
 	void GenerateActorPCG(const FIntVector& ChunkCoord, ATerrainChunk* Chunk);
 	
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere,Category="PCG")
 	UPCGGraphInterface* PCGGraph = nullptr;
 
 	struct SafeISMDataArray

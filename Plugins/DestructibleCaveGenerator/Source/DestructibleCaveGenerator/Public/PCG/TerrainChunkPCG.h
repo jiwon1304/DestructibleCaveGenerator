@@ -27,6 +27,6 @@ public:
 	void CleanupPCG();
 	
 	/** Contains PCG graph */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY(BlueprintReadWrite,Category="PCG")
 	UPCGComponent* PCGComponent = nullptr;
 };

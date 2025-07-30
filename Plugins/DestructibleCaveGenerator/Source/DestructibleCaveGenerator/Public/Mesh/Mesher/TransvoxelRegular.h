@@ -40,8 +40,8 @@ protected:
 	// 	double f[8];      // field values at corners
 	// };
 	using FRegularCell = FVoxelCell;
-	
-	void initialize_cell(FRegularCell& Cell, const FVoxelVector3i& Idx);
+
+	virtual void initialize_cell(FRegularCell& Cell, const FVoxelVector3i& Idx) override;
 	void shift_cell_x(FRegularCell& Cell, int XIdx) override;
 	bool polygonize_cell(FRegularCell& Cell, int VertIndexArray[]) override;
 	void generate_parallel() override;
