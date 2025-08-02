@@ -66,7 +66,7 @@ void ATerrainChunk::Deactivate()
 
 	// 필요시 상태 리셋
 	SetChunkState(ETerrainChunkState::Idle);
-	CurrentLOD = -1;
+	CurrentLOD = 0;
 
 	// 데이터 초기화나 파괴 이벤트는 필요 시 추가
 	// ChunkData = nullptr;
@@ -95,10 +95,10 @@ void ATerrainChunk::Deactivate()
 }*/
 
 //나중에 적용 안하고 반환만 하게 한 후에 밖에서 적용하도록?
-bool ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
+bool ATerrainChunk::PrepareMesh(int32 LODLevel, const TSharedPtr<FChunkData> ChunkData)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::PrepareMesh)
-	if (ChunkState != ETerrainChunkState::NeedsPrepare)
+	if (bUseChunkState && ChunkState != ETerrainChunkState::NeedsPrepare)
 	{
 		return false;
 	}
@@ -114,7 +114,7 @@ bool ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
 	LODCalculator->CalculateLOD(ChunkCoordinate, Manager->GetReferenceChunkCoord(),
 		CurrentLOD, CurrentLODFace);
 	
-	if (/*LODMeshCache.IsEmpty()||*/ChunkState == ETerrainChunkState::Preparing&&PrepareTaskGeneration==MyGeneration&&MyCoord==ChunkCoordinate)
+	if (!bUseChunkState || /*LODMeshCache.IsEmpty()||*/ChunkState == ETerrainChunkState::Preparing&&PrepareTaskGeneration==MyGeneration&&MyCoord==ChunkCoordinate)
 	{
 
 		FChunkLODLevel LODMeshData;
@@ -136,7 +136,7 @@ bool ATerrainChunk::PrepareMesh(int32 LODLevel, const FChunkData* ChunkData)
 void ATerrainChunk::UploadMesh(/*bool bEnableWireframe*/)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::UploadMesh)
-	if (ChunkState != ETerrainChunkState::NeedsUpload) return;
+	if (bUseChunkState && ChunkState != ETerrainChunkState::NeedsUpload) return;
 	SetChunkState(ETerrainChunkState::Uploading);
 	
 	const FChunkLODLevel& MultiMeshData = GetCurrentLODMeshData();
@@ -224,6 +224,146 @@ void ATerrainChunk::UploadMesh(/*bool bEnableWireframe*/)
 	}
 }
 
+void ATerrainChunk::UploadMesh_NoUpdate()
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::UploadMesh)
+	
+	FScopeLock Lock(&MeshDataLock);
+	const FChunkLODLevel& MultiMeshData = GetCurrentLODMeshData();
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::UploadMesh_AfterLock)
+		// TODO : transition Border 메시도 업로드 
+		int32 SectionIndex = 0;
+		for (const TPair<mat_type, FChunkMaterialSection>& Pair : MultiMeshData.MaterialSections)
+		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(PerMaterialSection)
+			const mat_type MaterialType = Pair.Key;
+			const FChunkMaterialSection& MaterialEntry = Pair.Value;
+		
+			if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
+			{
+				// if (bEnableWireframe)
+				// ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
+				// else
+				// ProceduralMesh->SetMaterial(SectionIndex, Material);
+			}
+			const FMeshData& Interior = MaterialEntry.Interior; // TODO : LOD
+			ProceduralMesh->CreateMeshSection_LinearColor_NoUpdate(
+				SectionIndex,
+				Interior.Vertices,
+				Interior.Triangles,
+				Interior.Normals,
+				Interior.UVs,
+				Interior.Colors,
+				Interior.Tangents,
+				true
+			);
+			SectionIndex++;
+
+			if (CurrentLODFace == -1)
+			{
+				TRACE_CPUPROFILER_EVENT_SCOPE(UploadBorderRegular)
+
+				const FMeshData& RegularFace = MaterialEntry.BorderRegular;
+				if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
+				{
+					// if (bEnableWireframe)
+					// ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
+					// else
+					// ProceduralMesh->SetMaterial(SectionIndex, Material);
+				}
+				ProceduralMesh->CreateMeshSection_LinearColor_NoUpdate(
+					SectionIndex,
+					RegularFace.Vertices,
+					RegularFace.Triangles,
+					RegularFace.Normals,
+					RegularFace.UVs,
+					RegularFace.Colors,
+					RegularFace.Tangents,
+					true
+				);
+				SectionIndex++;
+			}
+			else
+			{
+				TRACE_CPUPROFILER_EVENT_SCOPE(UploadBorder)
+				const FMeshData& RegularFace = MaterialEntry.BorderTransitions.Borders[CurrentLODFace];
+				if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
+				{
+					// if (bEnableWireframe)
+					// ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
+					// else
+					// ProceduralMesh->SetMaterial(SectionIndex, Material);
+				}
+				ProceduralMesh->CreateMeshSection_LinearColor_NoUpdate(
+					SectionIndex,
+					RegularFace.Vertices,
+					RegularFace.Triangles,
+					RegularFace.Normals,
+					RegularFace.UVs,
+					RegularFace.Colors,
+					RegularFace.Tangents,
+					true
+				);
+				SectionIndex++;
+			}
+		}
+		SetChunkState(ETerrainChunkState::Complete);
+	}
+}
+
+void ATerrainChunk::MarkAsDirtyMesh()
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::UploadMesh)
+	
+	FScopeLock Lock(&MeshDataLock);
+	const FChunkLODLevel& MultiMeshData = GetCurrentLODMeshData();
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::UploadMesh_AfterLock)
+		int32 SectionIndex = 0;
+		for (const TPair<mat_type, FChunkMaterialSection>& Pair : MultiMeshData.MaterialSections)
+		{
+			TRACE_CPUPROFILER_EVENT_SCOPE(PerMaterialSection)
+			const mat_type MaterialType = Pair.Key;
+
+			if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
+			{
+				// if (bEnableWireframe)
+				// ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
+				// else
+				ProceduralMesh->SetMaterial(SectionIndex, Material);
+			}
+			SectionIndex++;
+
+			if (CurrentLODFace == -1)
+			{
+				if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
+				{
+					// if (bEnableWireframe)
+					// ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
+					// else
+					ProceduralMesh->SetMaterial(SectionIndex, Material);
+				}
+				SectionIndex++;
+			}
+			else
+			{
+				if (UMaterialInterface* Material = Manager->GetMaterial(MaterialType))
+				{
+					// if (bEnableWireframe)
+					// ProceduralMesh->SetMaterial(SectionIndex,GEngine->WireframeMaterial);
+					// else
+					ProceduralMesh->SetMaterial(SectionIndex, Material);
+				}
+				SectionIndex++;
+			}
+		}
+	}
+	
+	ProceduralMesh->CreateMeshSection_LinearColor_MarkAsDirty();
+	OnUploadMeshDoneSignature.Broadcast(this);
+}
+
 void ATerrainChunk::UpdateLOD(int32 NewLOD, int32 NewFace)
 {
 	// When LOD changes, update both interior and border
@@ -252,7 +392,7 @@ void ATerrainChunk::ClearMesh()
 
 void ATerrainChunk::ResetChunk()
 {
-	LODMeshCache.LODLevels.Empty();
+	InitLODCache();
 	ClearMesh();
 	SetActive(false);
 	SetChunkState(ETerrainChunkState::Unloaded);
@@ -308,10 +448,17 @@ const FChunkLODLevel& ATerrainChunk::GetCurrentLODMeshData()
 	return GetLODMeshData(CurrentLOD);
 }
 
+void ATerrainChunk::LoadMeshData(FChunkStaticMeshData InMeshData)
+{
+	FScopeLock Lock(&MeshDataLock);
+	// LODMeshCache = MoveTemp(InMeshData);
+	LODMeshCache = InMeshData;
+}
+
 void ATerrainChunk::UploadMeshFace()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(ATerrainChunk::UploadMeshBorder)
-	if (ChunkState != ETerrainChunkState::NeedsUpload) return;
+	if (bUseChunkState && ChunkState != ETerrainChunkState::NeedsUpload) return;
 	SetChunkState(ETerrainChunkState::Uploading);
 	
 	const FChunkLODLevel& MultiMeshData = GetCurrentLODMeshData();

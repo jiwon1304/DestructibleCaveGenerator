@@ -113,4 +113,17 @@ struct FChunkStaticMeshData
 	
 	UPROPERTY()
 	FMeshMaterialData MaxDensityMesh;
+
+	/** does not empty */
+	void Init(int32 NumLOD, uint8 NumMaterials)
+	{
+		LODLevels.SetNum(NumLOD);
+		for (FChunkLODLevel& LODLevel : LODLevels)
+		{
+			for (uint8 MatType = 0; MatType < NumMaterials; MatType++)
+			{
+				LODLevel.MaterialSections.Add(MatType);
+			}
+		}
+	}
 };

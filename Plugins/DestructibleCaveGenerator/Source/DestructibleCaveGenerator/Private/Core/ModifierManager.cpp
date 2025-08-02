@@ -83,12 +83,15 @@ int32 UModifierManager::DigWithDestructShape(const FTerrainDestructShape& Shape,
 		int32 LocalCount = 0;
 		const FIntVector ChunkCoord = AffectedCoords[Index];
 		ATerrainChunk* Chunk = nullptr;
-		if (ChunkManager->ActiveChunks.Contains(ChunkCoord))
 		{
-			Chunk = ChunkManager->ActiveChunks[ChunkCoord];
+			FScopeLock ScopeLock(&ChunkManager->ChunkDataMapLock);
+			if (ChunkManager->ActiveChunks.Contains(ChunkCoord))
+			{
+				Chunk = ChunkManager->ActiveChunks[ChunkCoord];
+			}
 		}
 
-		FChunkData* ChunkData = ChunkManager->GetChunkData(ChunkCoord);
+		TSharedPtr<FChunkData> ChunkData = ChunkManager->GetChunkData(ChunkCoord);
 		if (!ChunkData)
 		{
 			FScopeLock Lock(&FailedSection);
@@ -109,7 +112,7 @@ int32 UModifierManager::DigWithDestructShape(const FTerrainDestructShape& Shape,
 				ChunkEventQueues.Add(ChunkCoord, EventQueue);
 			}
 			{
-				FScopeLock Lock(&ChunkManager->ChunkDataMap.GetCriticalSection());
+				FScopeLock Lock(&ChunkManager->ChunkDataMapLock);
 				*ChunkData = LocalChunkData;
 			}
 			{
@@ -250,7 +253,7 @@ int32 UModifierManager::DigWithSphere(const FSphere& Sphere, float Strength,TSet
 			//Complete 시에만 부술지, 아니면 Idle/Filling 아니면 다 부술지 생각해봐야함
 			//if (ChunkState < ETerrainChunkState::Modified)return;
 		}#1#
-		FChunkData* ChunkData = ChunkManager->GetChunkData(ChunkCoord);
+		TSharedPtr<FChunkData> ChunkData = ChunkManager->GetChunkData(ChunkCoord);
 		if (!ChunkData)
 		{
 			{

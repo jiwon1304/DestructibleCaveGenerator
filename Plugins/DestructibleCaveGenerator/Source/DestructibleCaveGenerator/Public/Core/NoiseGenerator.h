@@ -187,7 +187,7 @@ public:
     void Reset();
     
     /** Fill given chunk data with noise values */
-    void FillChunkData(FChunkData* ChunkData, const FIntVector& ChunkCoord) const;
+    void FillChunkData(TSharedPtr<FChunkData> ChunkData, const FIntVector& ChunkCoord) const;
     
     /** Generate 3D noise using a specific noise instance */
     float Generate3DNoise(const TSharedPtr<FastNoiseLite>& InNoiseInstance, const FVector& Position) const;

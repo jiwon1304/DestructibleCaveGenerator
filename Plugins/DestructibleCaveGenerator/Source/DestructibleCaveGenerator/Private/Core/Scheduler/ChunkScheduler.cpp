@@ -9,6 +9,7 @@
 #include "Core/Scheduler/TimeBudgetSystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "SceneManagement.h"
+#include "Core/ChunkManager/ChunkManagerScheduler.h"
 
 FChunkTask::FChunkTask(ATerrainChunk* InChunk, float InPriority, double InCost)
 	: Chunk(InChunk), Priority(InPriority), EstimatedCost(InCost)
@@ -26,7 +27,8 @@ bool FChunkTask::MatchesChunk() const
 void UChunkScheduler::SetTerrainManger(ATerrainManager* InManager)
 {
 	TerrainManager = InManager;
-	ChunkManager = InManager->ChunkManager;
+	ChunkManager = Cast<UChunkManagerScheduler>(InManager->ChunkManager);
+	check(ChunkManager)
 }
 
 void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateMesh, const FVector& PlayerLocation)
@@ -80,7 +82,7 @@ void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateM
 			                  {
 				                  TRACE_CPUPROFILER_EVENT_SCOPE(PrepareNewChunksTask);
 				                  if (!ChunkTask.MatchesChunk())return FChunkTask();
-				                  if (FChunkData* ChunkData = ChunkManager->
+				                  if (TSharedPtr<FChunkData> ChunkData = ChunkManager->
 					                  GetChunkData(ChunkTask.ChunkCoord))
 				                  {
 					                  ChunkTask.Chunk->PrepareMesh(0, ChunkData);
@@ -154,7 +156,7 @@ void UChunkScheduler::PrepareExistingChunks(TArray<ATerrainChunk*>& ChunksToUpda
 				                  TRACE_CPUPROFILER_EVENT_SCOPE(
 					                  PrepareExistingChunksTask);
 				                  if (!ChunkTask.MatchesChunk())return FChunkTask();
-				                  if (FChunkData* ChunkData = ChunkManager->
+				                  if (TSharedPtr<FChunkData> ChunkData = ChunkManager->
 					                  GetChunkData(ChunkTask.ChunkCoord))
 				                  {
 					                  ChunkTask.Chunk->PrepareMesh(0, ChunkData);
@@ -285,11 +287,11 @@ void UChunkScheduler::ProcessGenQueue_Render()
 
 	TArray<FChunkTask> RemainingFrustumChunks;
 	TArray<FChunkTask> RemainingNonFrustumChunks;
-	TerrainManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_RenderFrustum);
+	ChunkManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_RenderFrustum);
 	for (FChunkTask& Task : SortedFrustumChunks)
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(Scheduler_RenderFrustum)
-		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_RenderFrustum))
+		if (!ChunkManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_RenderFrustum))
 		{
 			if (Task.MatchesChunk()) RemainingFrustumChunks.Add(Task);
 			continue;
@@ -306,13 +308,13 @@ void UChunkScheduler::ProcessGenQueue_Render()
 			if (Task.MatchesChunk())Task.Chunk->UploadMesh(/*true*/);
 		}
 	}
-	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_RenderFrustum);
+	ChunkManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_RenderFrustum);
 
-	TerrainManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_RenderNonFrustum);
+	ChunkManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_RenderNonFrustum);
 	for (FChunkTask& Task : SortedNonFrustumChunks)
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(Scheduler_RenderNonFrustum)
-		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_RenderNonFrustum))
+		if (!ChunkManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_RenderNonFrustum))
 		{
 			if (Task.MatchesChunk()) RemainingNonFrustumChunks.Add(Task);
 			continue;
@@ -329,7 +331,7 @@ void UChunkScheduler::ProcessGenQueue_Render()
 			if (Task.MatchesChunk())Task.Chunk->UploadMesh();
 		}
 	}
-	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_RenderNonFrustum);
+	ChunkManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_RenderNonFrustum);
 
 	for (const FChunkTask& Task : RemainingFrustumChunks)
 	{
@@ -365,7 +367,7 @@ void UChunkScheduler::ProcessGenQueue_Background()
 		return A.Priority < B.Priority;
 	});
 
-	TerrainManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_BackgroundHigh);
+	ChunkManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_BackgroundHigh);
 	TArray<FChunkTask> RemainingTasks;
 	for (FChunkTask& Task : AllTasks)
 	{
@@ -373,7 +375,7 @@ void UChunkScheduler::ProcessGenQueue_Background()
 		if (!Task.MatchesChunk())
 			continue;
 
-		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_BackgroundHigh))
+		if (!ChunkManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_BackgroundHigh))
 		{
 			RemainingTasks.Add(MoveTemp(Task));
 			continue;
@@ -385,7 +387,7 @@ void UChunkScheduler::ProcessGenQueue_Background()
 			else Task.Chunk->UploadMesh();
 		}
 	}
-	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_BackgroundHigh);
+	ChunkManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_BackgroundHigh);
 
 	//------------------------------------------------------
 	// 2. 남은 Task를 Low Priority로 수행 (비용 적은 순)
@@ -395,7 +397,7 @@ void UChunkScheduler::ProcessGenQueue_Background()
 		return A.EstimatedCost < B.EstimatedCost;
 	});
 
-	TerrainManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_BackgroundLow);
+	ChunkManager->TimeBudgetState.BeginSection(ETimeBudgetSection::Scheduler_BackgroundLow);
 	TArray<FChunkTask> DeferredTasks;
 	for (FChunkTask& Task : RemainingTasks)
 	{
@@ -403,7 +405,7 @@ void UChunkScheduler::ProcessGenQueue_Background()
 		if (!Task.MatchesChunk())
 			continue;
 
-		if (!TerrainManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_BackgroundLow))
+		if (!ChunkManager->TimeBudgetState.ShouldContinue(ETimeBudgetSection::Scheduler_BackgroundLow))
 		{
 			DeferredTasks.Add(MoveTemp(Task));
 			continue;
@@ -415,7 +417,7 @@ void UChunkScheduler::ProcessGenQueue_Background()
 			else Task.Chunk->UploadMesh();
 		}
 	}
-	TerrainManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_BackgroundLow);
+	ChunkManager->TimeBudgetState.EndSection(ETimeBudgetSection::Scheduler_BackgroundLow);
 
 	//------------------------------------------------------
 	// 3. 다음 프레임으로 이월

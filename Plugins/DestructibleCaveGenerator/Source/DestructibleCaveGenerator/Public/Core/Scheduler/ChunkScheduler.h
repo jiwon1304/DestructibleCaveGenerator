@@ -9,7 +9,7 @@
 #include "ChunkScheduler.generated.h"
 
 class ATerrainManager;
-class UChunkManager;
+class UChunkManagerScheduler;
 class ATerrainChunk;
 
 USTRUCT(BlueprintType)
@@ -77,9 +77,9 @@ private:
 
 	double EstimateCost(ATerrainChunk* Chunk) const;
 	UPROPERTY()
-	UChunkManager* ChunkManager;
+	UChunkManagerScheduler* ChunkManager = nullptr;
 	UPROPERTY()
-	ATerrainManager* TerrainManager;
+	ATerrainManager* TerrainManager = nullptr;
 private:
 	//특정 카메라 기준 우선순위 판단
 	FVector CachedCameraLocation;

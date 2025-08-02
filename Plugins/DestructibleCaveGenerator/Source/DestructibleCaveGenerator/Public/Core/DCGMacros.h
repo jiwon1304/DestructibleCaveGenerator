@@ -21,4 +21,7 @@
 
 DECLARE_LOG_CATEGORY_EXTERN(LogDCG, Display, All);
 
+using FChunkVector = UE::Math::TIntVector3<int32>;
+#define INVALID_CHUNKVECTOR FChunkVector(-INT32_MAX);
+
 // #define DCG_IGNORE_Z_DISTANCE

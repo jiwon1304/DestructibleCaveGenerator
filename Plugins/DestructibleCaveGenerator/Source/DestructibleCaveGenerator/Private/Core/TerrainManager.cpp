@@ -23,7 +23,6 @@ ATerrainManager::ATerrainManager()
 	PrimaryActorTick.bCanEverTick = true;
 
 	// 컴포넌트 생성 및 초기화
-	ChunkManager = CreateDefaultSubobject<UChunkManager>(TEXT("ChunkManager"));
 	NoiseGenerator = CreateDefaultSubobject<UNoiseGenerator>(TEXT("NoiseGenerator"));
 	LODCalculator = CreateDefaultSubobject<ULODCalculator>(TEXT("LODCalculator"));
 	ModifierManager = CreateDefaultSubobject<UModifierManager>(TEXT("ModifierManager"));
@@ -51,9 +50,10 @@ ATerrainManager::~ATerrainManager()
 void ATerrainManager::BeginPlay()
 {
 	Super::BeginPlay();
-	//AddToRoot();
-	TimeBudgetState.Initialize(TimeBudgetConfig);
 	
+	// ChunkManager = NewObject<UChunkManager>(this, ChunkManagerClass, TEXT("ChunkManager"));
+
+	//AddToRoot();
 	if (!TerrainDataInfo.DataTable)
 	{
 		UE_LOG(LogDCG, Error, TEXT("TerrainDataInfo.DataTable is null! Please assign a valid DataTable asset to TerrainManager. The actor will not function."));
@@ -93,7 +93,7 @@ void ATerrainManager::BeginPlay()
 	if (ChunkManager)
 	{
 		ChunkManager->Initialize(this);
-		ChunkManager->LoadInitialChunks(this->GetActorLocation(), NoiseGenerator);
+		ChunkManager->LoadInitialChunks(this->GetActorLocation());
 	}
 	if (ModifierManager)
 	{
@@ -142,7 +142,6 @@ void ATerrainManager::Tick(float DeltaTime)
 	}
 	
 	Super::Tick(DeltaTime);
-	TimeBudgetState.BeginFrame();
 	// 플레이어 위치 업데이트
 	if (APlayerController* PlayerController = GetWorld()->GetFirstPlayerController())
 	{
@@ -150,10 +149,10 @@ void ATerrainManager::Tick(float DeltaTime)
 		{
 			ReferenceLocation = PlayerPawn->GetActorLocation();
 		}
-		const FVector CamLoc = PlayerController->PlayerCameraManager->GetCameraLocation();
-		const FVector CamForward = PlayerController->PlayerCameraManager->GetActorForwardVector();
-		//ChunkManager->ChunkScheduler->UpdateCameraInfo(CamLoc, CamForward);
-		ChunkManager->ChunkScheduler->UpdateCameraViewProjection(GetWorld());
+		// const FVector CamLoc = PlayerController->PlayerCameraManager->GetCameraLocation();
+		// const FVector CamForward = PlayerController->PlayerCameraManager->GetActorForwardVector();
+		// //ChunkManager->ChunkScheduler->UpdateCameraInfo(CamLoc, CamForward);
+		// ChunkManager->ChunkScheduler->UpdateCameraViewProjection(GetWorld());
 	}
 
 	//미완료 파괴 처리
@@ -161,16 +160,11 @@ void ATerrainManager::Tick(float DeltaTime)
 	// 청크 재생성 처리
 	ProcessChunkRegeneration();
 
-	ChunkManager->ProcessChunks();
-
-	ChunkManager->UpdateReferenceChunkCoord(ReferenceLocation);
-
-	ChunkManager->UpdateChunkStreaming(ReferenceLocation, NoiseGenerator);
+	ChunkManager->UpdateChunkStreaming(ReferenceLocation);
 
 	// 거리 기반 LOD 업데이트
 	UpdateLOD();
 
-	if (bLogTimeBudget)TimeBudgetState.LogSectionTimes();
 	if (bDrawBounds)
 	{
 		DrawDebugBounds();
@@ -214,7 +208,11 @@ void ATerrainManager::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
 
-	check(ChunkManager); // 필수 컴포넌트 누락 확인
+	if(!ChunkManager)
+	{
+		UE_LOG(LogDCG, Error, TEXT("Chunk Manager not set!"))
+		ChunkManager = NewObject<UChunkManager>(this, TEXT("ChunkManager"));
+	}// 필수 컴포넌트 누락 확인
 	check(NoiseGenerator);
 	check(LODCalculator);
 	check(ModifierManager);
@@ -541,3 +539,34 @@ void ATerrainManager::TriggerDestructionFXImmediate(uint8 MaterialType, const TA
 		NiagaraComp->Activate(true);
 	}
 }
+
+// // 에디터에서 속성 변경 감지 함수
+// #if WITH_EDITOR
+// void ATerrainManager::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+// {
+// 	Super::PostEditChangeProperty(PropertyChangedEvent);
+//
+// 	FName PropertyName = (PropertyChangedEvent.Property != nullptr)
+// 		? PropertyChangedEvent.Property->GetFName()
+// 		: NAME_None;
+//
+// 	if (PropertyName == GET_MEMBER_NAME_CHECKED(ATerrainManager, ChunkManagerClass))
+// 	{
+// 		if (ChunkManager)
+// 		{
+// 			ChunkManager->ConditionalBeginDestroy();
+// 			ChunkManager = nullptr;
+// 		}
+//
+// 		if (ChunkManagerClass)
+// 		{
+// 			ChunkManager = NewObject<UChunkManager>(
+// 				this,
+// 				ChunkManagerClass,
+// 				NAME_None,
+// 				RF_Transactional
+// 			);
+// 		}
+// 	}
+// }
+// #endif

@@ -7,6 +7,7 @@
 #include "Core/ChunkManager.h"
 #include "Core/ModifierManager.h"
 #include "Core/TerrainManager.h"
+#include "Core/ChunkManager/ChunkManagerScheduler.h"
 
 UTerrainDestructComponent::UTerrainDestructComponent()
 {
@@ -24,13 +25,13 @@ void UTerrainDestructComponent::TickComponent(float DeltaTime, ELevelTick TickTy
                                               FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-
-	if (ChunkManager)
+	
+	if (UChunkManagerScheduler* Manager = Cast<UChunkManagerScheduler>(ChunkManager))
 	{
 		ChunkManager->GetChunkCoordsInRange(CoordsInFillDistance, GetComponentLocation(), FillDistance);
 		for (FIntVector& It : CoordsInFillDistance)
 		{
-			ChunkManager->AddToFillQueue(It);
+			Manager->AddChunksToFill(It);
 		}
 	}
 }

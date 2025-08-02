@@ -286,18 +286,19 @@ class FMyPCGDataFromMeshDataElement : public FPCGDataFromActorElement
 protected:
     virtual void ProcessActor(FPCGContext* InContext, const UPCGDataFromActorSettings* Settings, AActor* FoundActor) const override
     {
-        // 1. FMeshData 멤버 변수 찾기 (리플렉션 사용)
+        // 1. Find mesh data
         static const FName MeshDataPropName("LODMeshCache"); // 실제 Property 이름으로 변경
         FProperty* MeshDataProp = FoundActor->GetClass()->FindPropertyByName(MeshDataPropName);
         if (!MeshDataProp)
             return;
 
-        // 2. FMeshData 구조체 포인터 얻기
+        // 2. get mesh data pointer with property system
         void* MeshDataPtr = MeshDataProp->ContainerPtrToValuePtr<void>(FoundActor);
         FStructProperty* StructProp = CastField<FStructProperty>(MeshDataProp);
         if (!StructProp || StructProp->Struct != FChunkStaticMeshData::StaticStruct())
             return;
 
+        // cast to actual data type
         FChunkStaticMeshData* MeshData = static_cast<FChunkStaticMeshData*>(MeshDataPtr);
         FMeshMaterialData* MaxDensityMesh = &MeshData->MaxDensityMesh;
 
@@ -306,7 +307,7 @@ protected:
         UPCGMetadata* Metadata = PointData->MutableMetadata();
         FPCGMetadataAttribute<int32>* MaterialAttr = Metadata->FindOrCreateAttribute<int32>(TEXT("MaterialIndex"), 0, /*bAllowsInterpolation=*/false, /*bOverrideParent=*/false);
 
-        // 3. 포인트 생성
+        // get points
         TArray<FPCGPoint>& Points = PointData->GetMutablePoints();
         Points.Reserve(MaxDensityMesh->Vertices.Num());
 

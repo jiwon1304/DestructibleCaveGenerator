@@ -13,7 +13,7 @@
 #include "Mesh/Mesher/TransvoxelRegular.h"
 
 
-void FCaveMarchingCubes::GenerateMesh(const FChunkData* ChunkData, int32 LODLevel,
+void FCaveMarchingCubes::GenerateMesh(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel,
 	FChunkLODLevel& OutMultiMesh)
 {
 	switch (Type)
@@ -40,7 +40,7 @@ void FCaveMarchingCubes::GenerateMesh(const FChunkData* ChunkData, int32 LODLeve
 }
 
 void FCaveMarchingCubes::GenerateMeshLegacy(
-	const FChunkData* ChunkData,
+	const TSharedPtr<FChunkData> ChunkData,
 	int32 LODLevel,
 	FChunkLODLevel& OutMultiMesh)
 {
@@ -86,7 +86,7 @@ void FCaveMarchingCubes::GenerateMeshLegacy(
 	});
 }
 
-void FCaveMarchingCubes::GenerateMeshMesher(const FChunkData* ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh)
+void FCaveMarchingCubes::GenerateMeshMesher(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh)
 {
 	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
@@ -145,7 +145,7 @@ void FCaveMarchingCubes::GenerateMeshMesher(const FChunkData* ChunkData, int32 L
 
 
 void FCaveMarchingCubes::GenerateMeshTransVoxel(
-	const FChunkData* ChunkData,
+	const TSharedPtr<FChunkData> ChunkData,
 	int32 LODLevel,
 	FChunkLODLevel& OutMultiMesh)
 {
@@ -204,7 +204,7 @@ void FCaveMarchingCubes::GenerateMeshTransVoxel(
 	});
 }
 
-void FCaveMarchingCubes::GenerateMeshRegular(const FChunkData* ChunkData, int32 LODLevel,
+void FCaveMarchingCubes::GenerateMeshRegular(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel,
 	FChunkLODLevel& OutMultiMesh)
 {
 	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
@@ -305,7 +305,7 @@ void FCaveMarchingCubes::GenerateMeshRegular(const FChunkData* ChunkData, int32 
 	});
 }
 
-void FCaveMarchingCubes::GenerateMeshTransition(const FChunkData* ChunkData,
+void FCaveMarchingCubes::GenerateMeshTransition(const TSharedPtr<FChunkData> ChunkData,
 	int32 LODLevel,
 	FChunkLODLevel& OutMultiMesh)
 {
@@ -428,7 +428,7 @@ void FCaveMarchingCubes::GenerateMeshTransition(const FChunkData* ChunkData,
 	});
 }
 
-void FCaveMarchingCubes::GenerateMaxDensityMesh(const FChunkData* ChunkData, FMeshMaterialData& OutMaxDensityMeshData)
+void FCaveMarchingCubes::GenerateMaxDensityMesh(const TSharedPtr<FChunkData> ChunkData, FMeshMaterialData& OutMaxDensityMeshData)
 {
 	FTransvoxelMetaData<mat_type>* Marcher = new FTransvoxelMetaData<mat_type>();
 	Marcher->Reset();

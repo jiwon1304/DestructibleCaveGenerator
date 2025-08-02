@@ -11,6 +11,8 @@
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSamplePointDestroyedSignature, UInstancedStaticMeshComponent*, InstancedStaticMeshComponent,
 	const TArray<int32>&, Instances);
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FPCGActorEventSignature, AActor*, Actor);
+
 class UPCGGraphInterface;
 /**
  * TerrainManager with PCG support
@@ -26,12 +28,20 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	
+	virtual void Reset() override;
 
 public:
 	UPCGGraphInterface* GetGraph() const { return PCGGraph; }
 
-	UPROPERTY(VisibleAnywhere, BlueprintAssignable, Category = "Event")
+	UPROPERTY(BlueprintAssignable, Category = "Event")
 	FOnSamplePointDestroyedSignature OnSamplePointDestroyedDelegate;
+
+	UPROPERTY(BlueprintAssignable, Category = "Event")
+	FPCGActorEventSignature OnLoadPCGActor;
+
+	UPROPERTY(BlueprintAssignable, Category = "Event")
+	FPCGActorEventSignature OnUnloadPCGActor;
 	
 	UFUNCTION()
 	void OnDestroy(const TArray<FDestructionEventContext>& Contexts);
@@ -41,25 +51,48 @@ public:
 	UFUNCTION()
 	void LoadISM(ATerrainChunk* Chunk);
 
+	/**
+	* TODO : tick을 끄는게 아니라 delegate나 다른 방법을 제공
+	* 
+	 */
+	UFUNCTION()
+	void RegisterActorToChunk(const FIntVector& ChunkCoord, AActor* Actor);
+
+	UFUNCTION()
+	void UnregisterActorFromChunk(const FIntVector& ChunkCoord, AActor* Actor);
+
+	UFUNCTION()
+	void UnregisterAllActorsFromChunk(const FIntVector& ChunkCoord);
+	
+	UFUNCTION()
+	void SetActorActive(FIntVector ChunkCoord, ATerrainChunk* TerrainChunkActor);
+	
+	UFUNCTION()
+	void SetActorInactive(FIntVector ChunkCoord, ATerrainChunk* TerrainChunkActor);
+
 protected:
-	void SaveISMInternal(const FIntVector& ChunkCoord, ATerrainChunk* Chunk);
-	void LoadISMInternal(const FIntVector& ChunkCoord, ATerrainChunk* Chunk);
-	void GenerateActorPCG(const FIntVector& ChunkCoord, ATerrainChunk* Chunk);
+	void SavePCGInternal(const FIntVector& ChunkCoord, ATerrainChunk* Chunk);
+	void LoadPCGInternal(const FIntVector& ChunkCoord, ATerrainChunk* Chunk);
+	void GeneratePCGInternal(const FIntVector& ChunkCoord, ATerrainChunk* Chunk);
 	
 	UPROPERTY(EditAnywhere,Category="PCG")
 	UPCGGraphInterface* PCGGraph = nullptr;
 
-	struct SafeISMDataArray
+	struct FChunkPCGData
 	{
-		TArray<TStructOnScope<FActorComponentInstanceData>> Array;
-		TArray<UStaticMesh*> Meshes;
-		TArray<FName> CompName;
-		uint8 NumArray = 0;
+		bool bGenerated = false;
+		TArray<TStructOnScope<FActorComponentInstanceData>> ISMArray;
+		TArray<UStaticMesh*> ISMMeshes;
+		TArray<FName> ISMCompName;
+		uint8 NumISMArray = 0;
+
+		TArray<AActor*> ActorArray;
 		mutable FCriticalSection CriticalSection;
 	};
 
-	TMap<FIntVector, TUniquePtr<SafeISMDataArray>> ISMDataMap;
+	TMap<FIntVector, TUniquePtr<FChunkPCGData>> PCGDataMap;
 
+	// 무조건 gamethread에서 처리하게 하기?
 	mutable FCriticalSection DataMapCriticalSection;
 	
 	// Pending restore struct
@@ -69,18 +102,23 @@ protected:
 	};
 
 	TMpscQueue<FISMRequest> PendingRestoreQueue;
-	// TArray<FISMRestoreRequest> PendingISMRestoreMap;
-	// mutable FCriticalSection RestoreMapeCiritcalSection;
-
 	TMpscQueue<FISMRequest> PendingSaveQueue;
-	// TArray<FISMRestoreRequest> PendingISMSaveMap;
-	// FCriticalSection SaveMapCriticalSection;
-	
-	// TMpscQueue<FISMRequest> PendingGenerateQueue;
-	// TArray<ATerrainChunk*> PendingPCGGenerationArray;
-	// FCriticalSection PendingPCGGenerationCriticalSection;
 
-private:
+	struct FActorRequest
+	{
+		FIntVector ChunkCoord;
+		AActor* Actor;
+		bool bRegister;
+	};
+	TMpscQueue<FActorRequest> PendingActorQueue;
+
+	TMpscQueue<FIntVector> FlushQueue;
+	
 	UFUNCTION()
 	void RegisterDelegate(FIntVector ChunkCoord, ATerrainChunk* TerrainChunkActor);
+
+	void ProcessISM();
+
+	void ProcessActor();
+	
 };

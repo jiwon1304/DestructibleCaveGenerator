@@ -168,7 +168,7 @@ void UNoiseGenerator::Reset()
 	}
 }
 
-void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
+void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FIntVector& ChunkCoord) const
 {
 	if (!ChunkData) return;
 	
@@ -427,7 +427,7 @@ void UNoiseGenerator::FillChunkData(FChunkData* ChunkData, const FIntVector& Chu
 }
 
 /*
-void UNoiseGenerator::FillChunkDataDemoScene(FChunkData* ChunkData, const FIntVector& ChunkCoord) const
+void UNoiseGenerator::FillChunkDataDemoScene(TSharedPtr<FChunkData> ChunkData, const FIntVector& ChunkCoord) const
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UNoiseGenerator::FillChunkDataDemoScene)
 

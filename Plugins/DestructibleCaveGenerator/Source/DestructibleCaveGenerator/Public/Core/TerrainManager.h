@@ -5,7 +5,6 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Core/NoiseGenerator.h"
-#include "Scheduler/TimeBudgetSystem.h"
 #include "Engine/DataTable.h"
 #include "TerrainManager.generated.h"
 
@@ -14,6 +13,7 @@ class UNiagaraComponent;
 class UNiagaraSystem;
 class ATerrainChunk;
 
+class UChunkManager;
 /**
  * TerrainManager manages procedural terrain generation and destruction,
  * including chunk streaming, noise-based voxel generation, LOD control,
@@ -28,8 +28,8 @@ public:
 	ATerrainManager();
 	~ATerrainManager();
 	/** Main chunk manager handling terrain chunk lifecycle */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Terrain")
-	class UChunkManager* ChunkManager;
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadOnly, Category="Terrain")
+	UChunkManager* ChunkManager;
 
 	/** Noise generator for voxel density calculation */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Terrain")
@@ -45,14 +45,6 @@ public:
 	
 	UFUNCTION(BlueprintCallable, Category="Terrain")
 	UModifierManager* GetModifierManager() const { return ModifierManager; }
-	
-
-	/** Configuration for time budget-based tick scheduling */
-	UPROPERTY(EditAnywhere, Category = "Performance|TimeBudget", meta=(ToolTip="Time budget configuration to control chunk update CPU usage per frame"))
-	FTimeBudgetConfig TimeBudgetConfig;
-
-	/** Runtime state of the time budget system */
-	FTimeBudgetState TimeBudgetState;
 	
 
 	//파티클 관련 코드, 추후 별도 매니저로 이동
@@ -77,7 +69,6 @@ public:
 	void TriggerDestructionFXImmediate(uint8 MaterialType, const TArray<FVector>& Locations,const int SpawnCount=0);
 
 public:
-	
 	/** Current player reference location for distance-based processing */
 	FVector ReferenceLocation;
 
@@ -133,9 +124,6 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Debug")
 	bool bDrawBounds = false;
 
-	UPROPERTY(EditAnywhere, Category = "Performance")
-	bool bLogTimeBudget = false;
-
 	// === 이벤트 ===
 	
 	/** 지형 새로고침 시 호출되는 이벤트 */
@@ -187,4 +175,8 @@ public:
 public:
 	UMaterialInterface* GetMaterial(uint8 Type) const;
 	uint8 GetNumMaterials() const;
+
+// #if WITH_EDITOR
+	// virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
+// #endif
 };

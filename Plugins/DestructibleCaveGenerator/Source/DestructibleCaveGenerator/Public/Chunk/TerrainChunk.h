@@ -58,15 +58,13 @@ class DESTRUCTIBLECAVEGENERATOR_API ATerrainChunk : public AActor
 public:
 	ETerrainChunkState GetChunkState() const { return ChunkState; }
 	void SetChunkState(ETerrainChunkState NewState) { ChunkState = NewState; }
+	bool bUseChunkState = false;
 	ATerrainChunk();
 
 	// 메시
 	/** Procedural mesh component used to render this chunk */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly,Category="Terrain Chunk", meta=(ToolTip="Procedural mesh component used to visualize this terrain chunk."))
 	class UCustomProceduralMeshComponent* ProceduralMesh;
-
-	// 청크 데이터 : ChunkCoordinate로 UChunkManager를 통해 접근할것
-	// FChunkData* ChunkData;
 
 	// 청크 좌표
 	/** World-space coordinate index of this chunk */
@@ -79,20 +77,20 @@ public:
 	virtual void ResetAndActivate(const FIntVector& InChunkCoord, const FVector& InLocation, const FVector& InScale);
 	/**Chunk Deactivate On Pool Return*/
 	virtual void Deactivate();
-
-	/** Chunk initialization entry point */
-	//void InitializeChunk(const FIntVector& InChunkCoord, FCaveMarchingCubes* InMarchingCubesGenerator, ATerrainManager* InManager,const FVector& InLocation, const FVector& InScale);
-
-	/**
-	 * 메시에 이용될 데이터 (버텍스, 인덱스 등)을 생성합니다.
-	 */
+	
 	/** Generation counter to detect stale prepare tasks */
 	std::atomic<int32> PrepareTaskGeneration = 0; // 증가하는 generation
+	
 	/** Called on worker thread to prepare mesh data */
-	virtual bool PrepareMesh(int32 LODLevel, const FChunkData* ChunkData);
+	virtual bool PrepareMesh(int32 LODLevel, const TSharedPtr<FChunkData> ChunkData);
 
 	/** Called on game thread to upload mesh to ProceduralMeshComponent */
 	virtual void UploadMesh(/*bool bEnableWireframe=false*/);
+
+	void UploadMesh_NoUpdate();
+	
+	/** Mark as dirty for ProcedurlaMeshComponent */
+	void MarkAsDirtyMesh();
 
 	/** Update LOD. */
 	void UpdateLOD(int32 NewLOD, int32 NewFace);
@@ -170,6 +168,8 @@ public:
 	const FChunkLODLevel& GetLODMeshData(int32 LODLevel) const;
 	/** Get cached mesh data for current LOD */
 	const FChunkLODLevel& GetCurrentLODMeshData();
+
+	void LoadMeshData(FChunkStaticMeshData InMeshData);
 
 private:
 	/** Current LOD level used for this chunk */

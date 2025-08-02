@@ -536,6 +536,135 @@ void UCustomProceduralMeshComponent::CreateMeshSection_LinearColor(int32 Section
 	CreateMeshSection(SectionIndex, Vertices, Triangles, Normals, UV0, UV1, UV2, UV3, Colors, Tangents, bCreateCollision);
 }
 
+void UCustomProceduralMeshComponent::CreateMeshSection_NoUpdate(int32 SectionIndex, const TArray<FVector>& Vertices,
+	const TArray<int32>& Triangles, const TArray<FVector>& Normals, const TArray<FVector2D>& UV0,
+	const TArray<FVector2D>& UV1, const TArray<FVector2D>& UV2, const TArray<FVector2D>& UV3,
+	const TArray<FColor>& VertexColors, const TArray<FProcMeshTangent>& Tangents, bool bCreateCollision)
+{
+		SCOPE_CYCLE_COUNTER(STAT_ProcMesh_CreateMeshSection);
+	// Ensure sections array is long enough
+	/**
+	 * TODO : make sure in game thread
+	 */
+	if (SectionIndex >= ProcMeshSectionsBuffer.Num())
+	{
+		ProcMeshSectionsBuffer.SetNum(SectionIndex + 1, EAllowShrinking::No);
+	}
+
+	// Reset this section (in case it already existed)
+	FProcMeshSection& NewSection = ProcMeshSectionsBuffer[SectionIndex];
+	const int32 NumVerts = Vertices.Num();
+	//if (NumVerts>4000)UE_LOG(LogTemp, Display, TEXT("NumVerts = %d"),NumVerts);
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(CopyDataToVertexBuffer)
+		// Copy data to vertex buffer
+		NewSection.ProcVertexBuffer.Reset();
+		NewSection.ProcVertexBuffer.AddUninitialized(NumVerts);
+		for (int32 VertIdx = 0; VertIdx < NumVerts; VertIdx++)
+		{
+			FProcMeshVertex& Vertex = NewSection.ProcVertexBuffer[VertIdx];
+
+			Vertex.Position = Vertices[VertIdx];
+			Vertex.Normal = (Normals.Num() == NumVerts) ? Normals[VertIdx] : FVector(0.f, 0.f, 1.f);
+			Vertex.UV0 = (UV0.Num() == NumVerts) ? UV0[VertIdx] : FVector2D(0.f, 0.f);
+			Vertex.UV1 = (UV1.Num() == NumVerts) ? UV1[VertIdx] : FVector2D(0.f, 0.f);
+			Vertex.UV2 = (UV2.Num() == NumVerts) ? UV2[VertIdx] : FVector2D(0.f, 0.f);
+			Vertex.UV3 = (UV3.Num() == NumVerts) ? UV3[VertIdx] : FVector2D(0.f, 0.f);
+			Vertex.Color = (VertexColors.Num() == NumVerts) ? VertexColors[VertIdx] : FColor(255, 255, 255);
+			Vertex.Tangent = (Tangents.Num() == NumVerts) ? Tangents[VertIdx] : FProcMeshTangent();
+
+			// Update bounding box
+			NewSection.SectionLocalBox += Vertex.Position;
+		}
+	}
+	// Get triangle indices, clamping to vertex range
+	const int32 MaxIndex = NumVerts - 1;
+	const auto GetTriIndices = [&Triangles, MaxIndex](int32 Idx)
+	{
+		return TTuple<int32, int32, int32>(FMath::Min(Triangles[Idx    ], MaxIndex),
+										   FMath::Min(Triangles[Idx + 1], MaxIndex),
+			                               FMath::Min(Triangles[Idx + 2], MaxIndex));
+	};
+
+	const int32 NumTriIndices = (Triangles.Num() / 3) * 3; // Ensure number of triangle indices is multiple of three
+
+	// Detect degenerate triangles, i.e. non-unique vertex indices within the same triangle
+	int32 NumDegenerateTriangles = 0;
+	for (int32 IndexIdx = 0; IndexIdx < NumTriIndices; IndexIdx += 3)
+	{
+		int32 a, b, c;
+		Tie(a, b, c) = GetTriIndices(IndexIdx);
+		NumDegenerateTriangles += a == b || a == c || b == c; //-V614
+	}
+	if (NumDegenerateTriangles > 0)
+	{
+		UE_LOG(LogProceduralComponent, Warning, TEXT("Detected %d degenerate triangle%s with non-unique vertex indices for created mesh section in '%s'; degenerate triangles will be dropped."),
+			   NumDegenerateTriangles, NumDegenerateTriangles > 1 ? TEXT("s") : TEXT(""), *GetFullName());
+	}
+
+	// Copy index buffer for non-degenerate triangles
+	NewSection.ProcIndexBuffer.Reset();
+	int32 CopyIndexIdx = 0;
+	NewSection.ProcIndexBuffer.AddUninitialized(NumTriIndices - NumDegenerateTriangles * 3);
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(ProcIndexBuffer)
+		for (int32 IndexIdx = 0; IndexIdx < NumTriIndices; IndexIdx += 3)
+		{
+			int32 a, b, c;
+			Tie(a, b, c) = GetTriIndices(IndexIdx);
+
+			if (a != b && a != c && b != c) //-V614
+			{
+				NewSection.ProcIndexBuffer[CopyIndexIdx++] = a;
+				NewSection.ProcIndexBuffer[CopyIndexIdx++] = b;
+				NewSection.ProcIndexBuffer[CopyIndexIdx++] = c;
+			}
+			else
+			{
+				--NumDegenerateTriangles;
+			}
+		}
+	}
+	check(NumDegenerateTriangles == 0);
+	check(CopyIndexIdx == NewSection.ProcIndexBuffer.Num());
+
+	NewSection.bEnableCollision = bCreateCollision;
+}
+
+void UCustomProceduralMeshComponent::CreateMeshSection_LinearColor_NoUpdate(int32 SectionIndex,
+	const TArray<FVector>& Vertices, const TArray<int32>& Triangles, const TArray<FVector>& Normals,
+	const TArray<FVector2D>& UV0, const TArray<FVector2D>& UV1, const TArray<FVector2D>& UV2,
+	const TArray<FVector2D>& UV3, const TArray<FLinearColor>& VertexColors, const TArray<FProcMeshTangent>& Tangents,
+	bool bCreateCollision, bool bSRGBConversion)
+{
+	// Convert FLinearColors to FColors
+	TArray<FColor> Colors;
+	if (VertexColors.Num() > 0)
+	{
+		Colors.SetNum(VertexColors.Num());
+
+		for (int32 ColorIdx = 0; ColorIdx < VertexColors.Num(); ColorIdx++)
+		{
+			Colors[ColorIdx] = VertexColors[ColorIdx].ToFColor(bSRGBConversion);
+		}
+	}
+
+	CreateMeshSection_NoUpdate(SectionIndex, Vertices, Triangles, Normals, UV0, UV1, UV2, UV3, Colors, Tangents, bCreateCollision);
+}
+
+void UCustomProceduralMeshComponent::CreateMeshSection_LinearColor_MarkAsDirty()
+{
+	ProcMeshSections = ProcMeshSectionsBuffer;
+	UpdateLocalBounds(); // Update overall bounds
+	UpdateCollision(); // Mark collision as dirty
+	MarkRenderStateDirty(); // New section requires recreating scene proxy
+
+	for (auto& Section : ProcMeshSectionsBuffer)
+	{
+		Section.Reset();
+	}
+}
+
 void UCustomProceduralMeshComponent::CreateMeshSection(int32 SectionIndex, const TArray<FVector>& Vertices, const TArray<int32>& Triangles, const TArray<FVector>& Normals, const TArray<FVector2D>& UV0, const TArray<FVector2D>& UV1, const TArray<FVector2D>& UV2, const TArray<FVector2D>& UV3, const TArray<FColor>& VertexColors, const TArray<FProcMeshTangent>& Tangents, bool bCreateCollision)
 {
 	SCOPE_CYCLE_COUNTER(STAT_ProcMesh_CreateMeshSection);
