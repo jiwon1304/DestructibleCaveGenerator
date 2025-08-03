@@ -9,7 +9,7 @@
 #include "ChunkManagerTaskSystem.generated.h"
 
 /**
- * 
+ * (In development, HIGHLY UNSTABLE) Uses UE's TaskGraph system. 
  */
 UCLASS()
 class DESTRUCTIBLECAVEGENERATOR_API UChunkManagerTaskSystem : public UChunkManager

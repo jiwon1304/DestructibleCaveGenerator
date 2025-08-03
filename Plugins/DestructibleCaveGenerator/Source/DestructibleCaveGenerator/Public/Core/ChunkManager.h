@@ -42,6 +42,7 @@ struct FMarchingCubes;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnChunkLoadEvent, FIntVector, ChunkCoord, ATerrainChunk*, TerrainChunkActor);
 
 /**
+ * (Abstract class)
  * UChunkManager controls the lifecycle of terrain chunks including creation,
  * destruction, streaming, and LOD management. It supports various async modes.
  */

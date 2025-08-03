@@ -9,6 +9,8 @@
 #include "Core/ChunkManager.h"
 #include "Core/ModifierManager.h"
 #include "Core/NoiseGenerator.h"
+#include "Core/ChunkManager/ChunkManagerBlockingSerial.h"
+#include "Core/ChunkManager/ChunkManagerScheduler.h"
 #include "Core/Noise/TerrainData.h"
 #include "Core/Scheduler/ChunkScheduler.h"
 #include "Mesh/LODCalculator.h"
@@ -88,6 +90,15 @@ void ATerrainManager::BeginPlay()
 		UE_LOG(LogDCG, Error, TEXT("TerrainDataInfo's row data is empty! Please add data to asset. The actor will not function."));
 		bIsInitialized = false;
 		return;
+	}
+
+	if (ChunkManager == nullptr)
+	{
+		UE_LOG(LogDCG, Error, TEXT("Chunk Manager is not set!"));
+	}
+	else if (!ChunkManager->IsA(UChunkManagerScheduler::StaticClass()) && !ChunkManager->IsA(UChunkManagerBlockingSerial::StaticClass()))
+	{
+		UE_LOG(LogDCG, Error, TEXT("You should choose either Chunk Manager Blocking Serial or Chunk Manager Scheduler."));
 	}
 
 	if (ChunkManager)

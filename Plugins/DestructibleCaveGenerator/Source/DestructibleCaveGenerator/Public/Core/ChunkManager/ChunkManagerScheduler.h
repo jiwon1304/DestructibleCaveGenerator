@@ -24,7 +24,7 @@ struct FChunkFillResult
 
 class UNoiseGenerator;
 /**
- * 
+ * Manages chunks concurrently. Use this class unless debugging
  */
 UCLASS()
 class DESTRUCTIBLECAVEGENERATOR_API UChunkManagerScheduler : public UChunkManager

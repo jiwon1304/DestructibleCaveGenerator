@@ -39,7 +39,6 @@ void UChunkManagerBlockingSerial::UpdateChunks(const FVector& ReferenceLocation)
 		{
 			TSharedPtr<FChunkData> NewChunkData = MakeShared<FChunkData>();
 			NoiseGenerator->FillChunkData(NewChunkData, Coord);
-			FScopeLock ScopeLock(&ChunkDataMapLock);
 			ChunkDataMap.Add(Coord, NewChunkData);
 		}
 	}
@@ -57,21 +56,17 @@ void UChunkManagerBlockingSerial::UpdateChunks(const FVector& ReferenceLocation)
 			NewChunk->ResetAndActivate(Coord, WorldLocation, FVector(VoxelSize));
 			NewChunk->SetActive(true);
 			ChunksToProcess.Emplace(NewChunk);
-			FScopeLock ScopeLock(&ActiveChunksLock);
 			ActiveChunks.Add(Coord, NewChunk);
 		}
 	}
 
+	for (const auto& Pair : ActiveChunks)
 	{
-		FScopeLock ScopeLock(&ActiveChunksLock);
-		for (const auto& Pair : ActiveChunks)
+		ATerrainChunk* Chunk = Pair.Value;
+		if (Chunk->GetChunkState() == ETerrainChunkState::Modified)
 		{
-			ATerrainChunk* Chunk = Pair.Value;
-			if (Chunk->GetChunkState() == ETerrainChunkState::Modified)
-			{
-				ChunksToProcess.Add(Chunk);
-				Chunk->SetChunkState(ETerrainChunkState::Idle);
-			}
+			ChunksToProcess.Add(Chunk);
+			Chunk->SetChunkState(ETerrainChunkState::Idle);
 		}
 	}
 	
@@ -87,13 +82,10 @@ void UChunkManagerBlockingSerial::UpdateChunks(const FVector& ReferenceLocation)
 	// }
 	
 	// Build vertices
+	for (ATerrainChunk* Chunk : ChunksToProcess)
 	{
-		FScopeLock ScopeLock(&ChunkDataMapLock);
-		for (ATerrainChunk* Chunk : ChunksToProcess)
-		{
-			const FChunkVector& Coord = Chunk->ChunkCoordinate;
-			Chunk->PrepareMesh(-1, ChunkDataMap[Coord]);
-		}
+		const FChunkVector& Coord = Chunk->ChunkCoordinate;
+		Chunk->PrepareMesh(-1, ChunkDataMap[Coord]);
 	}
 	// Build Meshes
 	for (ATerrainChunk* Chunk : ChunksToProcess)
