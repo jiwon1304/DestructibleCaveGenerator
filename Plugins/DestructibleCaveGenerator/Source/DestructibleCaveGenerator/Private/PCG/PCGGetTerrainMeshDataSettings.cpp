@@ -274,6 +274,9 @@
 #include "GeometryScript/SceneUtilityFunctions.h"
 #include "DynamicMeshActor.h"
 // #include "ConversionUtils/SceneComponentToDynamicMesh.h"
+#include "Core/TerrainManager.h"
+#include "Core/TerrainSubsystem.h"
+#include "Core/Noise/TerrainData.h"
 #include "Data/PCGPointData.h"
 #include "Materials/MaterialInterface.h"
 
@@ -298,6 +301,26 @@ protected:
         if (!StructProp || StructProp->Struct != FChunkStaticMeshData::StaticStruct())
             return;
 
+        // collect name of materials
+        TArray<FName> MaterialNames;
+        UTerrainSubsystem* Subsystem = FoundActor->GetWorld()->GetSubsystem<UTerrainSubsystem>();
+        if (Subsystem)
+        {
+            ATerrainManager* Manager = Subsystem->GetTerrainManager();
+            if (Manager)
+            {
+                UNoiseGenerator* NoiseGenerator = Manager->NoiseGenerator;
+                TArray<FTerrainData*> TerrainDatas = NoiseGenerator->TerrainDatas;
+                for (FTerrainData* Data : TerrainDatas)
+                {
+                    if (Data)
+                    {
+                        MaterialNames.Add(Data->RowName);
+                    }
+                }
+            }
+        }
+        
         // cast to actual data type
         FChunkStaticMeshData* MeshData = static_cast<FChunkStaticMeshData*>(MeshDataPtr);
         FMeshMaterialData* MaxDensityMesh = &MeshData->MaxDensityMesh;
@@ -305,7 +328,7 @@ protected:
         UPCGPointData* PointData = FPCGContext::NewObject_AnyThread<UPCGPointData>(InContext);
 
         UPCGMetadata* Metadata = PointData->MutableMetadata();
-        FPCGMetadataAttribute<int32>* MaterialAttr = Metadata->FindOrCreateAttribute<int32>(TEXT("MaterialIndex"), 0, /*bAllowsInterpolation=*/false, /*bOverrideParent=*/false);
+        FPCGMetadataAttribute<FName>* MaterialAttr = Metadata->FindOrCreateAttribute<FName>(TEXT("MaterialRowName"), FName(NAME_None), /*bAllowsInterpolation=*/false, /*bOverrideParent=*/false);
 
         // get points
         TArray<FPCGPoint>& Points = PointData->GetMutablePoints();
@@ -324,7 +347,12 @@ protected:
             Point.MetadataEntry = Metadata->AddEntry();
             if(MaxDensityMesh->Materials.IsValidIndex(i))
             {
-                MaterialAttr->SetValue(Point.MetadataEntry, (int32)MaxDensityMesh->Materials[i]);
+                int Row = MaxDensityMesh->Materials[i];
+                check(MaterialNames.IsValidIndex(Row))
+                {
+                    FName MaterialName = MaterialNames[Row];
+                    MaterialAttr->SetValue(Point.MetadataEntry, MaterialName);
+                }
             }
             Points.Add(Point);
         }

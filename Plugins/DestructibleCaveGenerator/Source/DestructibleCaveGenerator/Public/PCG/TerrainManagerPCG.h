@@ -6,6 +6,7 @@
 #include "Core/TerrainManager.h"
 #include "Destruct/DestructTypes.h"
 #include "Containers/MpscQueue.h"
+#include "Core/DCGMacros.h"
 #include "TerrainManagerPCG.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSamplePointDestroyedSignature, UInstancedStaticMeshComponent*, InstancedStaticMeshComponent,
@@ -120,5 +121,11 @@ protected:
 	void ProcessISM();
 
 	void ProcessActor();
-	
+
+	void FlushPCG() const;
+
+private:
+	FChunkVector LastReferenceCoord = INVALID_CHUNKVECTOR;
+
+	bool IsReferenceCoordChanged(FChunkVector NewReferenceCoord);
 };

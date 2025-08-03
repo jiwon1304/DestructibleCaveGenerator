@@ -22,10 +22,9 @@ ATerrainManagerPCG::ATerrainManagerPCG()
 void ATerrainManagerPCG::BeginPlay()
 {
 	Super::BeginPlay();
-
-	ChunkManager->OnChunkLoadDelegate.AddDynamic(this, &ATerrainManagerPCG::RegisterDelegate);
-	ChunkManager->OnChunkUnloadDelegate.AddDynamic(this, &ATerrainManagerPCG::SaveISM);
-	ModifierManager->OnVoxelDestructionGlobal.AddDynamic(this, &ATerrainManagerPCG::OnDestroy);
+	ChunkManager->OnChunkLoadDelegate.AddUniqueDynamic(this, &ATerrainManagerPCG::RegisterDelegate);
+	ChunkManager->OnChunkUnloadDelegate.AddUniqueDynamic(this, &ATerrainManagerPCG::SaveISM);
+	ModifierManager->OnVoxelDestructionGlobal.AddUniqueDynamic(this, &ATerrainManagerPCG::OnDestroy);
 	
 	if (!ChunkManager->ChunkClass->IsChildOf(ATerrainChunkPCG::StaticClass()))
 	{
@@ -113,14 +112,19 @@ void ATerrainManagerPCG::Tick(float DeltaSeconds)
 	ProcessISM();
 	ProcessActor();
 
+	if (IsReferenceCoordChanged(GetReferenceChunkCoord()))
+	{
+		FlushPCG();
+	}
+
 	// if (ChunkManager->bReferenceChunkCoordChanged)
 	// {
-		/**
-		 * Sometimes static meshes spawned from PCG Component do not removed after UnloadChunk()
-		 * We flush the PCG cache when chunk load/unload occurs (= the player crosses chunk bounds)
-		 * FlushCache is only for debugging, so it may cause overhead in PCG Subsystem.
-		 * Maybe should flush only one graph.
-		 */
+	// 	/**
+	// 	 * Sometimes static meshes spawned from PCG Component do not removed after UnloadChunk()
+	// 	 * We flush the PCG cache when chunk load/unload occurs (= the player crosses chunk bounds)
+	// 	 * FlushCache is only for debugging, so it may cause overhead in PCG Subsystem.
+	// 	 * Maybe should flush only one graph.
+	// 	 */
 		// GetWorld()->GetSubsystem<UPCGSubsystem>()->FlushCache();
 	// }
 }
@@ -284,6 +288,21 @@ void ATerrainManagerPCG::ProcessActor()
 			DataPtr->Get()->ActorArray.Empty();
 		}
 	}
+}
+
+void ATerrainManagerPCG::FlushPCG() const
+{
+	GetWorld()->GetSubsystem<UPCGSubsystem>()->FlushCache();
+}
+
+bool ATerrainManagerPCG::IsReferenceCoordChanged(FChunkVector NewReferenceCoord)
+{
+	if (LastReferenceCoord != NewReferenceCoord)
+	{
+		LastReferenceCoord = NewReferenceCoord;
+		return true;
+	}
+	return false;
 }
 
 void ATerrainManagerPCG::SetActorActive(FIntVector ChunkCoord, ATerrainChunk* TerrainChunkActor)
