@@ -19,6 +19,8 @@ enum class EMarchingCubesType : uint8
 	// GPU				UMETA(DisplayName="GPU")
 };
 
+using FDensityArrays = TArray<TPair<mat_type, ChunkDensityArray>>;
+
 /**
  * 
  */
@@ -28,7 +30,7 @@ struct DESTRUCTIBLECAVEGENERATOR_API FCaveMarchingCubes
 	GENERATED_BODY()
 
 public:
-	void GenerateMesh(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	void GenerateMesh(const FDensityArrays& DensityArrays, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
 	
 	UPROPERTY(EditAnywhere,Category="Marching Cubes")
 	EMarchingCubesType Type=EMarchingCubesType::VoxelMesher;
@@ -38,13 +40,13 @@ public:
 	int UVStride = CHUNK_SIZE;
 	
 private:
-	void GenerateMeshLegacy(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
-	void GenerateMeshMesher(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
-	void GenerateMeshTransVoxel(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
-	void GenerateMeshRegular(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
-	void GenerateMeshTransition(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	void GenerateMeshLegacy(const FDensityArrays& DensityArrays, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	void GenerateMeshMesher(const FDensityArrays& DensityArrays, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	void GenerateMeshTransVoxel(const FDensityArrays& DensityArrays, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	void GenerateMeshRegular(const FDensityArrays& DensityArrays, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	void GenerateMeshTransition(const FDensityArrays& DensityArrays, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
 
 	static constexpr float IsoValue = 0.f;
 public:
-	void GenerateMaxDensityMesh(const TSharedPtr<FChunkData> ChunkData, FMeshMaterialData& OutMaxDensityMeshData);
+	void GenerateMaxDensityMesh(const ChunkDensityArray& MaxDensities, const ChunkMaterialArray& MaxMaterials, FMeshMaterialData& OutMaxDensityMeshData);
 };

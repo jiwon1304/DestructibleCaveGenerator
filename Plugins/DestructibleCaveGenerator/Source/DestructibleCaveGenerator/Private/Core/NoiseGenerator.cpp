@@ -199,8 +199,9 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 			{
 				uint32 ParamHash = GetSettingsHash(Data->Noise2DUpperBound);
 				FHeightMapKey MapKey(ChunkCoord2D, ParamHash);
-				
-				FScopeLock Lock(&HeightMapMap.GetCriticalSection());
+
+				// no need to lock. Adding new element is guaranteed to be thread-safe.
+				// FScopeLock Lock(&HeightMapMap.GetCriticalSection());
 				if (HeightMapType* FoundMap = HeightMapMap.Find(MapKey))
 				{
 					UpperHeightMaps[i] = *FoundMap;
@@ -232,7 +233,7 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 				uint32 ParamHash = GetSettingsHash(Data->Noise2DLowerBound);
 				FHeightMapKey MapKey(ChunkCoord2D, ParamHash);
 
-				FScopeLock Lock(&HeightMapMap.GetCriticalSection());
+				// FScopeLock Lock(&HeightMapMap.GetCriticalSection());
 				if (HeightMapType* FoundMap = HeightMapMap.Find(MapKey))
 				{
 					LowerHeightMaps[i] = *FoundMap;
@@ -327,7 +328,8 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 				const float sdfLower = (GridPos.Z - LowerHeight) / Sharpness;
 				const float sdf = FMath::Min(sdfUpper, sdfLower);
 				
-				Density = FMath::Clamp(sdf, CHUNK_DENSITY_MIN, CHUNK_DENSITY_MAX);
+				// Density = FMath::Clamp(sdf, CHUNK_DENSITY_MIN, CHUNK_DENSITY_MAX);
+				Density = FMath::Tanh(sdf);
 			}
 			ChunkData->DensityMap[Index].Set(LocalPosition, Density);
 		}
@@ -381,7 +383,8 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 						const float sdfLower = (GridPos.Z - LowerHeight) / Sharpness;
 						const float sdf = FMath::Min(sdfUpper, sdfLower);
 						
-						Density = FMath::Clamp(sdf, CHUNK_DENSITY_MIN, CHUNK_DENSITY_MAX);
+						// Density = FMath::Clamp(sdf, CHUNK_DENSITY_MIN, CHUNK_DENSITY_MAX);
+						Density = FMath::Tanh(sdf);
 					}
 				}
 			}
@@ -415,8 +418,9 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 					const float sdfUpper = (UpperHeight - GridPos.Z) / Sharpness;
 					const float sdfLower = (GridPos.Z - LowerHeight) / Sharpness;
 					const float sdf = FMath::Min(sdfUpper, sdfLower);
-						
-					Density = FMath::Clamp(sdf, CHUNK_DENSITY_MIN, CHUNK_DENSITY_MAX);
+
+					// Density = FMath::Clamp(sdf, CHUNK_DENSITY_MIN, CHUNK_DENSITY_MAX);
+					Density = FMath::Tanh(sdf);
 				}
 			}
 			
@@ -424,6 +428,7 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 			ChunkData->DensityMap[Index].Set(LocalPosition, Density);
 		}
 	}
+	ChunkData->UpdateMaxDensity();
 }
 
 /*

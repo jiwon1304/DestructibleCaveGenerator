@@ -13,19 +13,19 @@
 #include "Mesh/Mesher/TransvoxelRegular.h"
 
 
-void FCaveMarchingCubes::GenerateMesh(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel,
+void FCaveMarchingCubes::GenerateMesh(const FDensityArrays& DensityArrays, int32 LODLevel,
 	FChunkLODLevel& OutMultiMesh)
 {
 	switch (Type)
 	{
 	case EMarchingCubesType::Legacy:
-		GenerateMeshLegacy(ChunkData, LODLevel, OutMultiMesh);
+		GenerateMeshLegacy(DensityArrays, LODLevel, OutMultiMesh);
 		break;
 	case EMarchingCubesType::VoxelMesher:
-		GenerateMeshMesher(ChunkData, LODLevel, OutMultiMesh);
+		GenerateMeshMesher(DensityArrays, LODLevel, OutMultiMesh);
 		break;
 	case EMarchingCubesType::TransVoxel:
-		GenerateMeshTransVoxel(ChunkData, LODLevel, OutMultiMesh);
+		GenerateMeshTransVoxel(DensityArrays, LODLevel, OutMultiMesh);
 		break;
 	// case EMarchingCubesType::Regular:
 		// GenerateMeshRegular(ChunkData, LODLevel, OutMultiMesh);
@@ -40,16 +40,15 @@ void FCaveMarchingCubes::GenerateMesh(const TSharedPtr<FChunkData> ChunkData, in
 }
 
 void FCaveMarchingCubes::GenerateMeshLegacy(
-	const TSharedPtr<FChunkData> ChunkData,
+	const FDensityArrays& DensityArrays,
 	int32 LODLevel,
 	FChunkLODLevel& OutMultiMesh)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(GenerateMeshLegacy)
 
-	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
 
-	ParallelFor(DensityArray.Num(), [&](int32 Index)
+	ParallelFor(DensityArrays.Num(), [&](int32 Index)
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(GenerateMeshLegacy-Parellel)
 		UE::Geometry::FMarchingCubes* Marcher = new UE::Geometry::FMarchingCubes();
@@ -64,8 +63,8 @@ void FCaveMarchingCubes::GenerateMeshLegacy(
 		Marcher->bParallelCompute = true;
 
 		Marcher->IsoValue += 0.3;
-		mat_type MatType = DensityArray[Index].Key;
-		const ChunkDensityArray& Array = DensityArray[Index].Value;
+		mat_type MatType = DensityArrays[Index].Key;
+		const ChunkDensityArray& Array = DensityArrays[Index].Value;
 
 		Marcher->Implicit = [&Array](UE::Math::TVector<double> Pos) -> double
 		{
@@ -86,12 +85,11 @@ void FCaveMarchingCubes::GenerateMeshLegacy(
 	});
 }
 
-void FCaveMarchingCubes::GenerateMeshMesher(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh)
+void FCaveMarchingCubes::GenerateMeshMesher(const FDensityArrays& DensityArrays, int32 LODLevel, FChunkLODLevel& OutMultiMesh)
 {
-	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
 
-	ParallelFor(DensityArray.Num(), [&](int32 Index)
+	ParallelFor(DensityArrays.Num(), [&](int32 Index)
 	{
 		FVoxelMesher* Marcher = new FVoxelMesher();
 		Marcher->Reset();
@@ -114,8 +112,8 @@ void FCaveMarchingCubes::GenerateMeshMesher(const TSharedPtr<FChunkData> ChunkDa
 		Marcher->UVMultiplier = UVStride;
 		
 		Marcher->IsoValue = 0.0f;
-		mat_type MatType = DensityArray[Index].Key;
-		const ChunkDensityArray& Array = DensityArray[Index].Value;
+		mat_type MatType = DensityArrays[Index].Key;
+		const ChunkDensityArray& Array = DensityArrays[Index].Value;
 
 		Marcher->Implicit = [&Array](UE::Geometry::FVector3i Pos) -> double
 		{
@@ -146,14 +144,13 @@ void FCaveMarchingCubes::GenerateMeshMesher(const TSharedPtr<FChunkData> ChunkDa
 
 
 void FCaveMarchingCubes::GenerateMeshTransVoxel(
-	const TSharedPtr<FChunkData> ChunkData,
+	const FDensityArrays& DensityArrays,
 	int32 LODLevel,
 	FChunkLODLevel& OutMultiMesh)
 {
-	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
 
-	ParallelFor(DensityArray.Num(), [&](int32 Index)
+	ParallelFor(DensityArrays.Num(), [&](int32 Index)
 	{
 		FTransvoxelRegular* Marcher = new FTransvoxelRegular();
 		Marcher->Reset();
@@ -176,8 +173,8 @@ void FCaveMarchingCubes::GenerateMeshTransVoxel(
 		Marcher->UVMultiplier = UVStride;
 
 		Marcher->IsoValue = IsoValue;
-		mat_type MatType = DensityArray[Index].Key;
-		const ChunkDensityArray& Array = DensityArray[Index].Value;
+		mat_type MatType = DensityArrays[Index].Key;
+		const ChunkDensityArray& Array = DensityArrays[Index].Value;
 
 		Marcher->Implicit = [&Array](UE::Geometry::FVector3i Pos) -> double
 		{
@@ -206,13 +203,12 @@ void FCaveMarchingCubes::GenerateMeshTransVoxel(
 	});
 }
 
-void FCaveMarchingCubes::GenerateMeshRegular(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel,
+void FCaveMarchingCubes::GenerateMeshRegular(const FDensityArrays& DensityArrays, int32 LODLevel,
 	FChunkLODLevel& OutMultiMesh)
 {
-	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
 
-	ParallelFor(DensityArray.Num(), [&](int32 Index)
+	ParallelFor(DensityArrays.Num(), [&](int32 Index)
 	{
 		FTransvoxelRegular* RegularMarcher = new FTransvoxelRegular();
 		RegularMarcher->Reset();
@@ -231,8 +227,8 @@ void FCaveMarchingCubes::GenerateMeshRegular(const TSharedPtr<FChunkData> ChunkD
 		RegularMarcher->UVMultiplier = UVStride;
 
 		RegularMarcher->IsoValue = IsoValue;
-		mat_type MatType = DensityArray[Index].Key;
-		const ChunkDensityArray& Array = DensityArray[Index].Value;
+		mat_type MatType = DensityArrays[Index].Key;
+		const ChunkDensityArray& Array = DensityArrays[Index].Value;
 
 		RegularMarcher->Implicit = [&Array](UE::Geometry::FVector3i Pos) -> double
 		{
@@ -308,21 +304,20 @@ void FCaveMarchingCubes::GenerateMeshRegular(const TSharedPtr<FChunkData> ChunkD
 	});
 }
 
-void FCaveMarchingCubes::GenerateMeshTransition(const TSharedPtr<FChunkData> ChunkData,
+void FCaveMarchingCubes::GenerateMeshTransition(const FDensityArrays& DensityArrays,
 	int32 LODLevel,
 	FChunkLODLevel& OutMultiMesh)
 {
 	// maybe need to ensure thread-safety
-	TArray<TPair<mat_type, ChunkDensityArray>> DensityArray = ChunkData->DensityMap.Array();
 	FCriticalSection MeshMapSection;
 
 	const int32 Step = 1u << LODLevel;
 	constexpr int32 NumFaces = 6;
-	ParallelFor(DensityArray.Num(), [&](int32 Index)
+	ParallelFor(DensityArrays.Num(), [&](int32 Index)
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(FCaveMarchingCubes::GenerateMeshTransition::ParallelFor)
-		mat_type MatType = DensityArray[Index].Key;
-		const ChunkDensityArray& Array = DensityArray[Index].Value;
+		mat_type MatType = DensityArrays[Index].Key;
+		const ChunkDensityArray& Array = DensityArrays[Index].Value;
 		
 		FTransvoxelRegular* RegularMarcher = new FTransvoxelRegular();
 		RegularMarcher->Reset();
@@ -433,7 +428,8 @@ void FCaveMarchingCubes::GenerateMeshTransition(const TSharedPtr<FChunkData> Chu
 	});
 }
 
-void FCaveMarchingCubes::GenerateMaxDensityMesh(const TSharedPtr<FChunkData> ChunkData, FMeshMaterialData& OutMaxDensityMeshData)
+void FCaveMarchingCubes::GenerateMaxDensityMesh(const ChunkDensityArray& MaxDensities,
+	const ChunkMaterialArray& MaxMaterials, FMeshMaterialData& OutMaxDensityMeshData)
 {
 	FTransvoxelMetaData<mat_type>* Marcher = new FTransvoxelMetaData<mat_type>();
 	Marcher->Reset();
@@ -449,13 +445,9 @@ void FCaveMarchingCubes::GenerateMaxDensityMesh(const TSharedPtr<FChunkData> Chu
 	Marcher->UVMultiplier = UVStride;
 
 	Marcher->IsoValue = IsoValue;
-
-	ChunkMaterialArray MatArray;
-
-	// Scoped lock?
-	const ChunkDensityArray MaxDensities = ChunkData->GetMaxDensity(MatArray);
 	
-	Marcher->Implicit = [&MaxDensities](UE::Geometry::FVector3i Pos) -> double
+	// Scoped lock?
+	Marcher->Implicit = [MaxDensities](UE::Geometry::FVector3i Pos) -> double
 	{
 		FIntVector Coord(Pos.X, Pos.Y, Pos.Z);
 		return MaxDensities.Get(Coord);
@@ -469,10 +461,10 @@ void FCaveMarchingCubes::GenerateMaxDensityMesh(const TSharedPtr<FChunkData> Chu
 	};
 #endif
 
-	Marcher->ImplicitMetaData = [&MatArray](UE::Geometry::FVector3i Pos) -> mat_type
+	Marcher->ImplicitMetaData = [&MaxMaterials](UE::Geometry::FVector3i Pos) -> mat_type
 	{
 		FIntVector Coord(Pos.X, Pos.Y, Pos.Z);
-		return MatArray.Get(Coord);
+		return MaxMaterials.Get(Coord);
 	};
 	Marcher->Generate();
 

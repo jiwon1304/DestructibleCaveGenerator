@@ -64,6 +64,11 @@ public:
 	/** Per-material voxel metadata (e.g., biome, hardness) */
 	TMap<mat_type, ChunkVoxelDataArray> DataMap;
 
+	/** Array with maximum density */
+	ChunkDensityArray MaxDensityArray;
+	/** The material index of maximum density */
+	ChunkMaterialArray MaxDensityMaterialArray;
+	
 	/** User Data */
 	void* UserData;
 
@@ -118,14 +123,8 @@ public:
 	/** Returns a set of all material types present in the chunk */
 	TSet<uint8> CollectUsedMaterialTypes() const;
 
-	/** Creates a max-density field across all material layers */
-	ChunkDensityArray GetMaxDensity() const;
-	
-	/**
-	 * Creates a max-density field across all material layers.
-	 * OutMaterials indicates which material has max density, along with returned array.
-	 */
-	ChunkDensityArray GetMaxDensity(ChunkMaterialArray& OutMaterials) const;
+	/** Creates max-density field across all material layers */
+	void UpdateMaxDensity();
 
 	/** Sets the same density for the given coordinate across all material arrays */
 	void SetDensityForAllArrays(int16 x, int16 y, int16 z, float InDensity)
@@ -176,7 +175,6 @@ private:
 		int32 Size, float VoxelSize, const FVector& ChunkOrigin,
 		const FTerrainDestructShape& ShapeData, const FTransform& ShapeTransform,
 		const FTransform& InverseTransform,
-		const ChunkDensityArray& MaxDensityArray,
 		float Strength,
 		TMap<mat_type, ChunkDensityArray>& OutDensityMap,
 		TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents=nullptr,
@@ -192,4 +190,10 @@ private:
 		int32& NumModified,
 		int32 CurrentDepth = 0,
 		int32 MaxDepth = 2);*/
+	
+	/**
+	 * Creates a max-density field across all material layers.
+	 * OutMaterials indicates which material has max density, along with returned array.
+	 */
+	ChunkDensityArray GetMaxDensity(ChunkMaterialArray& OutMaterials) const;
 };

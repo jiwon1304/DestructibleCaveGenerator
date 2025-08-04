@@ -117,12 +117,15 @@ bool ATerrainChunk::PrepareMesh(int32 LODLevel, const TSharedPtr<FChunkData> Chu
 	if (!bUseChunkState || /*LODMeshCache.IsEmpty()||*/ChunkState == ETerrainChunkState::Preparing&&PrepareTaskGeneration==MyGeneration&&MyCoord==ChunkCoordinate)
 	{
 		ChunkData->DensityLock.ReadLock();
+		FDensityArrays DensityArrays = ChunkData->DensityMap.Array();
+		ChunkDensityArray MaxDensities = ChunkData->MaxDensityArray;
+		ChunkMaterialArray MaxMaterials = ChunkData->MaxDensityMaterialArray;
+		ChunkData->DensityLock.ReadUnlock();
 		FChunkLODLevel LODMeshData;
-		MarchingCubesGenerator->GenerateMesh(ChunkData, CurrentLOD, LODMeshData);
+		MarchingCubesGenerator->GenerateMesh(DensityArrays, CurrentLOD, LODMeshData);
 
 		FMeshMaterialData MaxDensityMeshData;
-		MarchingCubesGenerator->GenerateMaxDensityMesh(ChunkData, MaxDensityMeshData);
-		ChunkData->DensityLock.ReadUnlock();
+		MarchingCubesGenerator->GenerateMaxDensityMesh(MaxDensities, MaxMaterials, MaxDensityMeshData);
 		FScopeLock Lock(&MeshDataLock);
 		LODMeshCache.LODLevels[CurrentLOD] = LODMeshData;
 		LODMeshCache.MaxDensityMesh = MaxDensityMeshData;
