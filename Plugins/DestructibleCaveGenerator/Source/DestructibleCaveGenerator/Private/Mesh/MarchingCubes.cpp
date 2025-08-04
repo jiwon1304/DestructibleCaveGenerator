@@ -27,14 +27,14 @@ void FCaveMarchingCubes::GenerateMesh(const TSharedPtr<FChunkData> ChunkData, in
 	case EMarchingCubesType::TransVoxel:
 		GenerateMeshTransVoxel(ChunkData, LODLevel, OutMultiMesh);
 		break;
-	case EMarchingCubesType::Regular:
-		GenerateMeshRegular(ChunkData, LODLevel, OutMultiMesh);
-		break;
-	case EMarchingCubesType::Transition:
-		GenerateMeshTransition(ChunkData, LODLevel, OutMultiMesh);
-		break;
-	case EMarchingCubesType::GPU:
-		break;
+	// case EMarchingCubesType::Regular:
+		// GenerateMeshRegular(ChunkData, LODLevel, OutMultiMesh);
+		// break;
+	// case EMarchingCubesType::Transition:
+		// GenerateMeshTransition(ChunkData, LODLevel, OutMultiMesh);
+		// break;
+	// case EMarchingCubesType::GPU:
+		// break;
 	default: ;
 	}
 }
@@ -111,7 +111,8 @@ void FCaveMarchingCubes::GenerateMeshMesher(const TSharedPtr<FChunkData> ChunkDa
 		Marcher->Bounds = FVoxelMesher::FVoxelAxisAlignedBox3i(WorldMin, WorldMax);
 		Marcher->Step = 2;
 		Marcher->bParallelCompute =	false;
-
+		Marcher->UVMultiplier = UVStride;
+		
 		Marcher->IsoValue = 0.0f;
 		mat_type MatType = DensityArray[Index].Key;
 		const ChunkDensityArray& Array = DensityArray[Index].Value;
@@ -172,6 +173,7 @@ void FCaveMarchingCubes::GenerateMeshTransVoxel(
 		Marcher->Bounds = FVoxelMesher::FVoxelAxisAlignedBox3i(WorldMin, WorldMax);
 		Marcher->Step = 2;
 		Marcher->bParallelCompute = false;
+		Marcher->UVMultiplier = UVStride;
 
 		Marcher->IsoValue = IsoValue;
 		mat_type MatType = DensityArray[Index].Key;
@@ -226,6 +228,7 @@ void FCaveMarchingCubes::GenerateMeshRegular(const TSharedPtr<FChunkData> ChunkD
 		RegularMarcher->Bounds = FVoxelMesher::FVoxelAxisAlignedBox3i(WorldMin, WorldMax);
 		RegularMarcher->Step = Step;
 		RegularMarcher->bParallelCompute = false;
+		RegularMarcher->UVMultiplier = UVStride;
 
 		RegularMarcher->IsoValue = IsoValue;
 		mat_type MatType = DensityArray[Index].Key;
@@ -332,6 +335,7 @@ void FCaveMarchingCubes::GenerateMeshTransition(const TSharedPtr<FChunkData> Chu
 		RegularMarcher->Bounds = FVoxelMesher::FVoxelAxisAlignedBox3i(WorldMin, WorldMax);
 		RegularMarcher->Step = Step;
 		RegularMarcher->bParallelCompute = false;
+		RegularMarcher->UVMultiplier = UVStride;
 
 		RegularMarcher->IsoValue = IsoValue;
 
@@ -378,6 +382,7 @@ void FCaveMarchingCubes::GenerateMeshTransition(const TSharedPtr<FChunkData> Chu
 			TransitionMarcher->Step = Step / 2;
 			TransitionMarcher->bParallelCompute = false;
 			TransitionMarcher->IsoValue = IsoValue;
+			TransitionMarcher->UVMultiplier = UVStride;
 
 			TransitionMarcher->Implicit = [&Array](UE::Geometry::FVector3i Pos) -> double
 			{
@@ -441,15 +446,14 @@ void FCaveMarchingCubes::GenerateMaxDensityMesh(const TSharedPtr<FChunkData> Chu
 	Marcher->Bounds = FVoxelMesher::FVoxelAxisAlignedBox3i(WorldMin, WorldMax);
 	Marcher->Step = 1;
 	Marcher->bParallelCompute = false;
+	Marcher->UVMultiplier = UVStride;
 
 	Marcher->IsoValue = IsoValue;
 
 	ChunkMaterialArray MatArray;
 
 	// Scoped lock?
-	ChunkData->DensityLock.ReadLock();
 	const ChunkDensityArray MaxDensities = ChunkData->GetMaxDensity(MatArray);
-	ChunkData->DensityLock.ReadUnlock();
 	
 	Marcher->Implicit = [&MaxDensities](UE::Geometry::FVector3i Pos) -> double
 	{

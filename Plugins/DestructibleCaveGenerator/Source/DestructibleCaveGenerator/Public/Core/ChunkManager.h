@@ -81,7 +81,7 @@ public:
 	/**
 	 * Class of chunks to spawn. You can use your own Blueprint actors.
 	 */
-	UPROPERTY(EditAnywhere, Category="RuntimeClass")
+	UPROPERTY(EditAnywhere, Category="Runtime Class")
 	TSubclassOf<ATerrainChunk> ChunkClass;
 
 
@@ -156,7 +156,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Debug", meta=(ToolTip="Bounds scaling applied to each chunk to reduce flickering or occlusion culling artifacts."))
 	float BoundsScale=5.0f;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="ChunkSetting", meta=(ToolTip="Use shadow of ChunkActor"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Chunk Settings", meta=(ToolTip="Use shadow of ChunkActor"))
 	bool bCastShadows=false;
 	
 	// (디버그) 청크의 경계 표시		

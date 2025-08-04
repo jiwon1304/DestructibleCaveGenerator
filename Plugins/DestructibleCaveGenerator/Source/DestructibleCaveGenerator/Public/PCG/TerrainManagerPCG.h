@@ -35,27 +35,25 @@ protected:
 public:
 	UPCGGraphInterface* GetGraph() const { return PCGGraph; }
 
+	// Broadcasts when a voxel which static mesh spawned on is destroyed  
 	UPROPERTY(BlueprintAssignable, Category = "Event")
 	FOnSamplePointDestroyedSignature OnSamplePointDestroyedDelegate;
 
-	UPROPERTY(BlueprintAssignable, Category = "Event")
-	FPCGActorEventSignature OnLoadPCGActor;
-
-	UPROPERTY(BlueprintAssignable, Category = "Event")
-	FPCGActorEventSignature OnUnloadPCGActor;
+	// UPROPERTY(BlueprintAssignable, Category = "Event")
+	// FPCGActorEventSignature OnLoadPCGActor;
+	//
+	// UPROPERTY(BlueprintAssignable, Category = "Event")
+	// FPCGActorEventSignature OnUnloadPCGActor;
 	
 	UFUNCTION()
 	void OnDestroy(const TArray<FDestructionEventContext>& Contexts);
 	
 	UFUNCTION()
 	void SaveISM(FIntVector ChunkCoord, ATerrainChunk* Chunk);
+	
 	UFUNCTION()
 	void LoadISM(ATerrainChunk* Chunk);
-
-	/**
-	* TODO : tick을 끄는게 아니라 delegate나 다른 방법을 제공
-	* 
-	 */
+	
 	UFUNCTION()
 	void RegisterActorToChunk(const FIntVector& ChunkCoord, AActor* Actor);
 
@@ -75,7 +73,10 @@ protected:
 	void SavePCGInternal(const FIntVector& ChunkCoord, ATerrainChunk* Chunk);
 	void LoadPCGInternal(const FIntVector& ChunkCoord, ATerrainChunk* Chunk);
 	void GeneratePCGInternal(const FIntVector& ChunkCoord, ATerrainChunk* Chunk);
-	
+
+	/**
+	 * PCG Graph to sample on terrain's surface.
+	 */
 	UPROPERTY(EditAnywhere,Category="PCG")
 	UPCGGraphInterface* PCGGraph = nullptr;
 

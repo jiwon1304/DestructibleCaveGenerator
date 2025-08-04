@@ -32,23 +32,21 @@ public:
 	UChunkManager* ChunkManager;
 
 	/** Noise generator for voxel density calculation */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Terrain")
+	UPROPERTY(BlueprintReadOnly, Category="Terrain")
 	class UNoiseGenerator* NoiseGenerator;
 
-	/** LOD calculator for terrain chunks */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Terrain")
+	/** LOD calculator for terrain chunks. Currently work in progress */
+	UPROPERTY(BlueprintReadOnly, Category="Terrain")
 	class ULODCalculator* LODCalculator;
 
 	/** Runtime terrain modifier system */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Terrain")
+	UPROPERTY(BlueprintReadOnly, Category="Terrain")
 	class UModifierManager* ModifierManager;
-	
+
+	/** Get ModifierManager owned by the manager */
 	UFUNCTION(BlueprintCallable, Category="Terrain")
 	UModifierManager* GetModifierManager() const { return ModifierManager; }
-	
 
-	//파티클 관련 코드, 추후 별도 매니저로 이동
-	// Niagara 시스템 기본값
 	/** Default Niagara system for destruction FX */
 	UPROPERTY(EditAnywhere, Category = "Destruction FX", meta=(ToolTip="Default particle system for destruction effects"))
 	UNiagaraSystem* DefaultDestructionSystem;
@@ -56,9 +54,6 @@ public:
 	/** Mapping of material type to pooled NiagaraComponents for FX reuse */
 	UPROPERTY()
 	TMap<uint8, UNiagaraComponent*> NiagaraEmitters;
-
-	/*// 머티리얼 타입별 파괴 위치 큐
-	TMap<uint8, TArray<FVector>> MaterialDestructionPositions;*/
 private:
 	void InitDestructionFX();
 
@@ -79,7 +74,7 @@ public:
 	UPROPERTY()
 	class APlayerCameraManager* CachedCameraManager;
 
-	// === 런타임 지형 갱신 ===
+	// Runtime Terrain Update in runtime
 	
 	/** 지형 새로고침 */
 	UFUNCTION(BlueprintCallable, Category = "Cave System")
@@ -100,34 +95,48 @@ public:
 	void UpdateLOD();
 
 	/** 플레이어가 소속한 청크의 좌표를 반환 */
+	/** Chunk coordinate where the player is located */
 	FIntVector GetReferenceChunkCoord() const;
 	
 	// === Debug Draw Settings ===
+	/**
+	 * Draw the voxel data
+	 * Blue for -1, Red for +1
+	 */
 	UPROPERTY(EditAnywhere, Category = "Debug")
 	bool bDrawDebugPoint = false;
 
-	UPROPERTY(EditAnywhere, Category = "Debug")
-	bool bDrawDebugGradient = false;
-
+	/** Stride of debug points. Giving small value to this property may cause low framerate. */
 	UPROPERTY(EditAnywhere, Category = "Debug", meta=(ClampMin="1"))
 	int PointSamplingStride = 4;
 
+	/** Voxel data with this value will be drawn in green. */
 	UPROPERTY(EditAnywhere, Category = "Debug", meta=(ClampMin="-1", ClampMax="1"))
 	float IsoSurfaceLevelForDebug = 0;
 
+	/**
+	 * Choose target material to draw debug points. The type(index) follows the Data Table asset.
+	 * Note that the index in data table starts with 1, but this property starts with 0.
+	 */
 	UPROPERTY(EditAnywhere, Category = "Debug", meta=(ClampMin="0", ClampMax="255"))
 	uint8 MaterialTypeForDebug = 0;
 
+	/** Draw the voxel data's gradient. The gradients are used for generating normals of the meshes. */
+	UPROPERTY(EditAnywhere, Category = "Debug")
+	bool bDrawDebugGradient = false;
+
+	/** Stride of debug gradient points. Giving small value to this property may cause low framerate. */
 	UPROPERTY(EditAnywhere, Category = "Debug", meta=(ClampMin="1"))
 	int GradientSamplingStride = 4;
 
+	/** Draw debug lines along the chunks' borders  */
 	UPROPERTY(EditAnywhere, Category = "Debug")
 	bool bDrawBounds = false;
 
 	// === 이벤트 ===
 	
-	/** 지형 새로고침 시 호출되는 이벤트 */
 	DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnTerrainRefreshed, const TArray<FIntVector>&, RefreshedChunks);
+	/** 지형 새로고침 시 호출되는 이벤트 */
 	/** Called when terrain is refreshed */
 	UPROPERTY(BlueprintAssignable, Category = "Events")
 	FOnTerrainRefreshed OnTerrainRefreshed;

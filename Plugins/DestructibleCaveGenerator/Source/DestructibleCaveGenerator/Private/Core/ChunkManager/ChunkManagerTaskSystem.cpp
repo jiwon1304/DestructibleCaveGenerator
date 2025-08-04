@@ -325,11 +325,13 @@ FGraphEventRef UChunkManagerTaskSystem::RequestMeshTasks(
 		FGraphEventRef LODTask = FFunctionGraphTask::CreateAndDispatchWhenReady(
 			[this, Results, Level]()
 			{
+				Results->ChunkData->DataLock.ReadLock();
 				MarchingCubes.GenerateMesh(
 					Results->ChunkData,
 					Level,
 					Results->MeshData->LODLevels[Level]
 				);
+				Results->ChunkData->DataLock.ReadUnlock();
 			},
 			TStatId(), Prerequisite, ENamedThreads::AnyBackgroundThreadNormalTask
 		);
@@ -339,10 +341,12 @@ FGraphEventRef UChunkManagerTaskSystem::RequestMeshTasks(
 	FGraphEventRef MaxDensityTask = FFunctionGraphTask::CreateAndDispatchWhenReady(
 		[this, Results]()
 		{
+			Results->ChunkData->DataLock.ReadLock();
 			MarchingCubes.GenerateMaxDensityMesh(
 				Results->ChunkData,
 				Results->MeshData->MaxDensityMesh
 			);
+			Results->ChunkData->DataLock.ReadUnlock();
 		},
 		TStatId(), Prerequisite, ENamedThreads::AnyBackgroundThreadNormalTask
 	);

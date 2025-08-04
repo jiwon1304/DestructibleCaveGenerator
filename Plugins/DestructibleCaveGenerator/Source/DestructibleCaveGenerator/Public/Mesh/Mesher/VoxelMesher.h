@@ -60,10 +60,15 @@ public:
 	int Step = 1;
 
 	/**
+	 * Multiplier for UV Sampling.
+	 */
+	int UVMultiplier = CHUNK_SIZE;
+
+	/**
 	 *  Use multi-threading? Generally a good idea unless problem is very small or
 	 *  you are multi-threading at a higher level (which may be more efficient)
 	 */
-	bool bParallelCompute = false;
+	bool bParallelCompute = true;
 	
 	/** if this function returns true, we should abort calculation */
 	TFunction<bool(void)> CancelF = []() { return false; };
@@ -784,8 +789,8 @@ protected:
 	        }
 	    }*/
 	// --- 3. Box Mapping UV 계산 및 정점/삼각형 최종 추가 ---
-
-    const double CS = CHUNK_SIZE+1.0;
+		
+    const double CS = UVMultiplier > 0 ? UVMultiplier : CHUNK_SIZE;
 
     // 삼각형을 순회하며 Box-Mapping UV를 적용합니다.
     for (const TArray<FVoxelIndex3i>& TriangleList : TriangleSectionLists)
@@ -825,21 +830,21 @@ protected:
             // 3c. Hard Projection으로 UV 계산
             if (AbsFaceNormal.X > AbsFaceNormal.Y && AbsFaceNormal.X > AbsFaceNormal.Z) // X축 지배
             {
-                UvA = FVector2f(FMath::Frac(PosA.Y / CS), FMath::Frac(PosA.Z / CS));
-                UvB = FVector2f(FMath::Frac(PosB.Y / CS), FMath::Frac(PosB.Z / CS));
-                UvC = FVector2f(FMath::Frac(PosC.Y / CS), FMath::Frac(PosC.Z / CS));
+                UvA = FVector2f((PosA.Y / CS), (PosA.Z / CS));
+                UvB = FVector2f((PosB.Y / CS), (PosB.Z / CS));
+                UvC = FVector2f((PosC.Y / CS), (PosC.Z / CS));
             }
             else if (AbsFaceNormal.Y > AbsFaceNormal.Z) // Y축 지배
             {
-                UvA = FVector2f(FMath::Frac(PosA.X / CS), FMath::Frac(PosA.Z / CS));
-                UvB = FVector2f(FMath::Frac(PosB.X / CS), FMath::Frac(PosB.Z / CS));
-                UvC = FVector2f(FMath::Frac(PosC.X / CS), FMath::Frac(PosC.Z / CS));
+                UvA = FVector2f((PosA.X / CS), (PosA.Z / CS));
+                UvB = FVector2f((PosB.X / CS), (PosB.Z / CS));
+                UvC = FVector2f((PosC.X / CS), (PosC.Z / CS));
             }
             else // Z축 지배 (또는 모든 값이 같을 때의 기본값)
             {
-                UvA = FVector2f(FMath::Frac(PosA.X / CS), FMath::Frac(PosA.Y / CS));
-                UvB = FVector2f(FMath::Frac(PosB.X / CS), FMath::Frac(PosB.Y / CS));
-                UvC = FVector2f(FMath::Frac(PosC.X / CS), FMath::Frac(PosC.Y / CS));
+                UvA = FVector2f((PosA.X / CS), (PosA.Y / CS));
+                UvB = FVector2f((PosB.X / CS), (PosB.Y / CS));
+                UvC = FVector2f((PosC.X / CS), (PosC.Y / CS));
             }
 
             // 3d. 정점 복제: 각 삼각형은 고유한 정점을 가집니다.

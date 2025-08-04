@@ -99,7 +99,9 @@ int32 UModifierManager::DigWithDestructShape(const FTerrainDestructShape& Shape,
 			return;
 		}
 
+		ChunkData->DensityLock.ReadLock();
 		FChunkData LocalChunkData = *ChunkData;
+		ChunkData->DensityLock.ReadUnlock();
 		TQueue<FDestructionEvent, EQueueMode::Mpsc>* EventQueue = new TQueue<FDestructionEvent, EQueueMode::Mpsc>();
 
 		if (LocalChunkData.ModifyVoxelsByShape(Shape, ChunkManager->VoxelSize, ChunkCoord, Strength, EventQueue) > 0)

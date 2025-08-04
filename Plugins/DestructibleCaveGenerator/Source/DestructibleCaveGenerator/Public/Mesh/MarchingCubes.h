@@ -14,9 +14,9 @@ enum class EMarchingCubesType : uint8
 	Legacy			UMETA(DisplayName="FMarchingCubes"),
 	VoxelMesher		UMETA(DisplayName="VoxelMesher"),
 	TransVoxel		UMETA(DisplayName="TransVoxel"),
-	Regular			UMETA(DisplayName="Regular"),
-	Transition		UMETA(DisplayName="Transition"),
-	GPU				UMETA(DisplayName="GPU")
+	// Regular			UMETA(DisplayName="Regular"),
+	// Transition		UMETA(DisplayName="Transition"),
+	// GPU				UMETA(DisplayName="GPU")
 };
 
 /**
@@ -31,15 +31,20 @@ public:
 	void GenerateMesh(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
 	
 	UPROPERTY(EditAnywhere,Category="Marching Cubes")
-	EMarchingCubesType Type=EMarchingCubesType::Transition;
+	EMarchingCubesType Type=EMarchingCubesType::VoxelMesher;
+
+	/** UV TexCoord is wrapped within this value. To avoid discontinuous uv, set this value as a divisor of CHUNK_SIZE(32) */
+	UPROPERTY(EditAnywhere, Category="Textures")
+	int UVStride = CHUNK_SIZE;
+	
 private:
-	static void GenerateMeshLegacy(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
-	static void GenerateMeshMesher(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
-	static void GenerateMeshTransVoxel(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
-	static void GenerateMeshRegular(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
-	static void GenerateMeshTransition(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	void GenerateMeshLegacy(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	void GenerateMeshMesher(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	void GenerateMeshTransVoxel(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	void GenerateMeshRegular(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	void GenerateMeshTransition(const TSharedPtr<FChunkData> ChunkData, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
 
 	static constexpr float IsoValue = 0.f;
 public:
-	static void GenerateMaxDensityMesh(const TSharedPtr<FChunkData> ChunkData, FMeshMaterialData& OutMaxDensityMeshData);
+	void GenerateMaxDensityMesh(const TSharedPtr<FChunkData> ChunkData, FMeshMaterialData& OutMaxDensityMeshData);
 };
