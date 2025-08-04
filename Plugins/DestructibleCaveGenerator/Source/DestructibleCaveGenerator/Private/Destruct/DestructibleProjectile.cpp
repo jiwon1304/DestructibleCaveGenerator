@@ -86,10 +86,7 @@ void ADestructibleProjectile::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	if (DestructComponent&&!DestroyOnOverlap)
 	{
-		if (DestructComponent->ApplyDestruction())
-		{
-			//if (DestroyOnOverlap)Destroy();
-		}
+		DestructComponent->QueueDestruction();
 	}
 }
 
@@ -99,7 +96,7 @@ void ADestructibleProjectile::OnProjectileOverlap(UPrimitiveComponent* Overlappe
 {
 	if (DestructComponent&&DestroyOnOverlap)
 	{
-		DestructComponent->ApplyDestruction();
+		DestructComponent->QueueDestruction();
 	}
 	if (DestroyOnOverlap)Destroy();
 }

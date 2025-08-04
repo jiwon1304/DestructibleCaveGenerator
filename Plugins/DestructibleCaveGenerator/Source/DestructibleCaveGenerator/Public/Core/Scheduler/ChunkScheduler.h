@@ -81,6 +81,7 @@ private:
 	UPROPERTY()
 	ATerrainManager* TerrainManager = nullptr;
 private:
+	int32 PhysicsDistance=0;
 	//특정 카메라 기준 우선순위 판단
 	FVector CachedCameraLocation;
 	FVector CachedCameraForward;

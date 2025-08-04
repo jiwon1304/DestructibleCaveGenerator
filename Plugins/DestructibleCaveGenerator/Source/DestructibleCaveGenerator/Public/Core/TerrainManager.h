@@ -8,6 +8,7 @@
 #include "Engine/DataTable.h"
 #include "TerrainManager.generated.h"
 
+class UTerrainDestructionFXManager;
 struct FTerrainData;
 class UNiagaraComponent;
 class UNiagaraSystem;
@@ -46,22 +47,30 @@ public:
 	/** Get ModifierManager owned by the manager */
 	UFUNCTION(BlueprintCallable, Category="Terrain")
 	UModifierManager* GetModifierManager() const { return ModifierManager; }
-
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Terrain")
+	UTerrainDestructionFXManager* DestructionFXManager;
 	/** Default Niagara system for destruction FX */
+	/*
 	UPROPERTY(EditAnywhere, Category = "Destruction FX", meta=(ToolTip="Default particle system for destruction effects"))
 	UNiagaraSystem* DefaultDestructionSystem;
+	*/
 
 	/** Mapping of material type to pooled NiagaraComponents for FX reuse */
-	UPROPERTY()
-	TMap<uint8, UNiagaraComponent*> NiagaraEmitters;
+	/*UPROPERTY()
+	TMap<uint8, UNiagaraComponent*> NiagaraEmitters;*/
+
+	/*// 머티리얼 타입별 파괴 위치 큐
+	TMap<uint8, TArray<FVector>> MaterialDestructionPositions;*/
 private:
-	void InitDestructionFX();
+	//void InitDestructionFX();
 
 	bool bIsInitialized;
 public:
 	/** Immediately spawn destruction FX at given locations */
+	/*
 	UFUNCTION(BlueprintCallable, Category = "DestructionFX")
 	void TriggerDestructionFXImmediate(uint8 MaterialType, const TArray<FVector>& Locations,const int SpawnCount=0);
+	*/
 
 public:
 	/** Current player reference location for distance-based processing */

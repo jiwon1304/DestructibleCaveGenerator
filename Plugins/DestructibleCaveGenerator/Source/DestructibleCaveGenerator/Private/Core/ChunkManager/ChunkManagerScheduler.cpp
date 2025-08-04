@@ -26,6 +26,10 @@ void UChunkManagerScheduler::UpdateChunks(const FVector& ReferenceLocation)
 
 	UpdateCameraInfo();
 	
+	//앞으로 이동
+	//1프레임 지연되는 대신 Wait하는 병목이 사라지고 RenderThread와 시간차가 줄어들어 Flicker 감소
+	ChunkScheduler->ProcessGenQueue();
+	
 	const UNoiseGenerator* NoiseGenerator = OwnerManager->NoiseGenerator;
 	check(NoiseGenerator);
 
@@ -39,9 +43,6 @@ void UChunkManagerScheduler::UpdateChunks(const FVector& ReferenceLocation)
 	ChunkScheduler->PrepareExistingChunks(ChunksToUpdateMesh, ReferenceLocation);
 	ChunkScheduler->PrepareNewChunks(ChunksToGenerateMesh, ReferenceLocation);
 
-	//앞으로 이동
-	//1프레임 지연되는 대신 Wait하는 병목이 사라질듯
-	ChunkScheduler->ProcessGenQueue();
 	
 	FillChunks(NoiseGenerator);
 	

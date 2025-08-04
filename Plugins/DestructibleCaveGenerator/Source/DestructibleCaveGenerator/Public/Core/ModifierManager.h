@@ -20,12 +20,12 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVoxelDestructionGlobalEvent, const 
 /**
  * Internal structure to represent a pending dig operation.
  */
-struct FPendingDigOperation
+/*struct FPendingDigOperation
 {
 	FTerrainDestructShape Shape;
 	TSet<FIntVector> FailedCoords;
 	float Strength;
-};
+};*/
 
 /**
  * UModifierManager handles runtime voxel destruction (and possibly addition/smoothing in the future).
@@ -42,11 +42,14 @@ public:
 
 	/** Called per-frame to handle retry logic */
 	void Tick(float DeltaTime);
+	TArray<FPendingDigOperation> PendingDestructShapes;
 	/** Dig with a spherical volume */
 	UFUNCTION(BlueprintCallable, Category="Voxel")
-	int32 DigWithDestructShape(const FTerrainDestructShape& Shape, float Strength);
+	void QueueDestructShape(const FTerrainDestructShape& Shape, float Strength);
+
+	//int32 DigWithDestructShape(const FTerrainDestructShape& Shape, float Strength);
 	
-	int32 DigWithDestructShape(const FTerrainDestructShape& Shape, float Strength,TSet<FIntVector>& FailedCoords,const TSet<FIntVector>* MaskingCoords=nullptr);
+	int32 FlushQueuedDestruction(TSet<FIntVector>& OutFailedCoords, const TSet<FIntVector>* MaskingCoords=nullptr);
 	/** Dig with sphere and expose FailedCoords + MaskingCoords for controlled editing */
 	//int32 DigWithSphere(const FSphere& Sphere, float Strength, TSet<FIntVector>& FailedCoords, const TSet<FIntVector>* MaskingCoords = nullptr);
 

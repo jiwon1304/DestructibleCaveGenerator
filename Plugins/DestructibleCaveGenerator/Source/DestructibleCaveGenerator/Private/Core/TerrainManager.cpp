@@ -11,6 +11,8 @@
 #include "Core/NoiseGenerator.h"
 #include "Core/ChunkManager/ChunkManagerBlockingSerial.h"
 #include "Core/ChunkManager/ChunkManagerScheduler.h"
+#include "Core/TerrainDestructionFXManager.h"
+#include "Core/TerrainSubsystem.h"
 #include "Core/Noise/TerrainData.h"
 #include "Core/Scheduler/ChunkScheduler.h"
 #include "Mesh/LODCalculator.h"
@@ -28,6 +30,7 @@ ATerrainManager::ATerrainManager()
 	NoiseGenerator = CreateDefaultSubobject<UNoiseGenerator>(TEXT("NoiseGenerator"));
 	LODCalculator = CreateDefaultSubobject<ULODCalculator>(TEXT("LODCalculator"));
 	ModifierManager = CreateDefaultSubobject<UModifierManager>(TEXT("ModifierManager"));
+	DestructionFXManager = CreateDefaultSubobject<UTerrainDestructionFXManager>(TEXT("DestructionFXManager"));
 
 	//Procedural 부착용
 	//RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -114,7 +117,17 @@ void ATerrainManager::BeginPlay()
 	{
 		NoiseGenerator->Initialize(TerrainDatas);
 	}
-	
+	if (DestructionFXManager)
+	{
+		DestructionFXManager->Initialize(this);
+	}
+	if (UWorld* World = GetWorld())
+	{
+		if (UTerrainSubsystem* TerrainSubsystem = World->GetSubsystem<UTerrainSubsystem>())
+		{
+			TerrainSubsystem->GetTerrainManager();
+		}
+	}
 	/*static ConstructorHelpers::FObjectFinder<UNiagaraSystem> DefaultParticleFinder(
 	TEXT("/All/Plugins/DestructibleCaveGenerator/FX_ParticleTest.FX_ParticleTest"));
 	if (DefaultParticleFinder.Succeeded())
@@ -126,7 +139,7 @@ void ATerrainManager::BeginPlay()
 		RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("RootComponent"));
 		SetRootComponent(RootComponent);
 	}*/
-	InitDestructionFX();
+	//InitDestructionFX();
 	/*// MaterialTypeToParticleMap 초기화
 	for (uint8 Type = 0; Type < MaterialList.Num(); ++Type)
 	{
@@ -165,6 +178,7 @@ void ATerrainManager::Tick(float DeltaTime)
 		// //ChunkManager->ChunkScheduler->UpdateCameraInfo(CamLoc, CamForward);
 		// ChunkManager->ChunkScheduler->UpdateCameraViewProjection(GetWorld());
 	}
+	//if (ChunkManager->ChunkLoadMode==EChunkLoadMode::ScheduledTask)ChunkManager->ChunkScheduler->ProcessGenQueue();
 
 	//미완료 파괴 처리
 	ModifierManager->Tick(DeltaTime);
@@ -462,7 +476,7 @@ void ATerrainManager::ProcessChunkRegeneration()
 		//NiagaraComp->SetVariableVec3(FName("User.Velocity"), Velocity); // 필요 시
 	}
 }*/
-void ATerrainManager::InitDestructionFX()
+/*void ATerrainManager::InitDestructionFX()
 {
 	for (uint8 i = 0; i < TerrainDataCount; ++i)
 	{
@@ -476,7 +490,7 @@ void ATerrainManager::InitDestructionFX()
 			FVector::ZeroVector,
 			FRotator::ZeroRotator,
 			EAttachLocation::KeepRelativeOffset,
-			false);*/
+			false);#1#
 		UNiagaraComponent* NiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
 			reinterpret_cast<UObject*> (GetWorld()),
 			DefaultDestructionSystem,
@@ -491,7 +505,7 @@ void ATerrainManager::InitDestructionFX()
 			NiagaraEmitters.Add(i, NiagaraComp);
 		}
 	}
-}
+}*/
 
 /*void ATerrainManager::QueueDestructionFX(uint8 MaterialType, const FVector& WorldPos)
 {
@@ -520,6 +534,7 @@ void ATerrainManager::FlushDestructionFX()
 
 	MaterialDestructionPositions.Reset(); // 다음 틱을 위해 초기화
 }*/
+/*
 void ATerrainManager::TriggerDestructionFXImmediate(uint8 MaterialType, const TArray<FVector>& Locations,const int SpawnCount)
 {
 	if (!Locations.Num()||SpawnCount<=0)
@@ -550,6 +565,7 @@ void ATerrainManager::TriggerDestructionFXImmediate(uint8 MaterialType, const TA
 		NiagaraComp->Activate(true);
 	}
 }
+*/
 
 // // 에디터에서 속성 변경 감지 함수
 // #if WITH_EDITOR

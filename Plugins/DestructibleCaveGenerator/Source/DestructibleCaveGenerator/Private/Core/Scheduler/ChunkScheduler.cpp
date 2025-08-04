@@ -29,6 +29,7 @@ void UChunkScheduler::SetTerrainManger(ATerrainManager* InManager)
 	TerrainManager = InManager;
 	ChunkManager = Cast<UChunkManagerScheduler>(InManager->ChunkManager);
 	check(ChunkManager)
+	PhysicsDistance = ChunkManager->PhysicsDistance;
 }
 
 void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateMesh, const FVector& PlayerLocation)
@@ -90,7 +91,7 @@ void UChunkScheduler::PrepareNewChunks(TArray<ATerrainChunk*>& ChunksToGenerateM
 				                  }
 				                  return FChunkTask();
 				                  //return static_cast<ATerrainChunk*>(nullptr);
-			                  }/*,LowLevelTasks::ETaskPriority::BackgroundHigh*/);
+			                  },LowLevelTasks::ETaskPriority::BackgroundHigh);
 		NewMeshTasks.Enqueue(MoveTemp(Task));
 	}
 
@@ -559,8 +560,8 @@ int32 UChunkScheduler::GetDistanceFromCamera(const ATerrainChunk* Chunk) const
 bool UChunkScheduler::NeedsPhysicsInteraction(ATerrainChunk* Chunk/*, const FVector& PlayerLocation*/) const
 {
 	//return false;
-	if (!Chunk) return false;
-	return GetDistanceFromCamera(Chunk) <= 1;
+	if (!Chunk||PhysicsDistance<0) return false;
+	return GetDistanceFromCamera(Chunk) <= PhysicsDistance;
 	/*const float PhysicsRange = 1000.f; // example threshold
 	return FVector::DistSquared(Chunk->GetActorLocation(), PlayerLocation) < FMath::Square(PhysicsRange);*/
 }

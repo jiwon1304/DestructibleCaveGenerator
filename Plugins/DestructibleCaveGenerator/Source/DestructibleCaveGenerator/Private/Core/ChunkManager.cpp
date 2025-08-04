@@ -14,7 +14,7 @@
 #include "Utils/ChunkUtils.h"
 UE_DISABLE_OPTIMIZATION
 
-UChunkManager::UChunkManager() : ChunkClass(ATerrainChunk::StaticClass() )
+UChunkManager::UChunkManager() : ChunkClass(ATerrainChunk::StaticClass())
 {
 }
 
@@ -22,9 +22,9 @@ void UChunkManager::Initialize(ATerrainManager* InManager)
 {
 	if (!ChunkClass)
 	{
-		ChunkClass = ATerrainChunk::StaticClass();	
+		ChunkClass = ATerrainChunk::StaticClass();
 	}
-	
+
 	OwnerManager = InManager;
 
 	// ChunkScheduler = NewObject<UChunkScheduler>(this);
@@ -34,7 +34,7 @@ void UChunkManager::Initialize(ATerrainManager* InManager)
 	ChunkPool = NewObject<UChunkPool>(this);
 	if (ChunkPool)
 	{
-		ChunkPool->Initialize(InitialPoolSize, INT_MAX, pow(RenderDistance * 2 + 1, 3)*2, 2,
+		ChunkPool->Initialize(InitialPoolSize, INT_MAX, pow(RenderDistance * 2 + 1, 3) * 2, 2,
 		                      ChunkClass, InManager);
 	}
 	// FillDistance = RenderDistance + 2;
@@ -556,7 +556,7 @@ void UChunkManager::Reset()
 		{
 			UnloadChunk(Coord);
 		}
-			
+
 		ActiveChunks.Empty();
 		//ChunkPool->CleanupPool();
 	}

@@ -7,6 +7,7 @@
 #include "GameFramework/Actor.h"
 #include "TerrainDestructComponent.generated.h"
 
+struct FBasicParticleData;
 class UChunkManager;
 class UModifierManager;
 
@@ -47,9 +48,12 @@ public:
 	 * Applies destruction using the current shape and strength settings.
 	 * Returns the number of chunks modified.
 	 */
-	UFUNCTION(BlueprintCallable, Category = "Destruction", meta = (ToolTip = "Applies terrain destruction using the configured shape and strength. Returns the number of affected chunks."))
-	int32 ApplyDestruction();
-
+	UFUNCTION(BlueprintCallable, Category = "Destruction", meta = (ToolTip = "Queues a terrain destruction operation using the current component's transform and configured shape. The actual modification will occur during the next tick."))
+	void QueueDestruction();
+	UFUNCTION(BlueprintCallable, Category = "Destruction", meta = (ToolTip = "Queues a terrain destruction operation using the specified world transform and configured shape. The actual modification will occur during the next tick."))
+	void QueueDestructionWithTransform(const FTransform& Transform);
+	UFUNCTION(BlueprintCallable, Category = "Destruction", meta = (ToolTip = "Queues multiple terrain destruction operations using particle positions. Each particle will apply destruction using the configured shape. Actual modification will occur during the next tick."))
+	void QueueDestructionWithParticles(const TArray<FBasicParticleData>& ParticleData);
 private:
 	/** Cached pointer to the terrain chunk manager */
 	UPROPERTY()

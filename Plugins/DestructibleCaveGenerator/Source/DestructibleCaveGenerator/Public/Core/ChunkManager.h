@@ -123,6 +123,8 @@ public:
 	/** Number of chunks loaded in each direction from camera */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Streaming", meta = (EditCondition = "bUpdateStreaming", ClampMin = 0, ToolTip="Number of chunks to render in each direction from the player."))
 	int32 RenderDistance = 1;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Streaming", meta = (EditCondition = "bUpdateStreaming", ClampMin = 0, ToolTip="Distance of chunks to render immediate.-1 to disable"))
+	int32 PhysicsDistance=-1;
 
 	/**
 	 * BeginPlay에서 청크를 생성할 지의 여부

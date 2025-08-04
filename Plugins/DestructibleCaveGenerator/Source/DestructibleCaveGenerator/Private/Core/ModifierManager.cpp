@@ -19,8 +19,9 @@ void UModifierManager::Initialize(class ATerrainManager* InTerrainManager)
 void UModifierManager::Tick(float DeltaTime)
 {
 	//Super::Tick(DeltaTime);
-
-	if (RetryList.IsEmpty()) return;
+	TSet<FIntVector> FailedCoords;
+	int32 Result = FlushQueuedDestruction(FailedCoords);
+	/*if (RetryList.IsEmpty()) return;
 	//RetryList.Empty();
 	TArray<FPendingDigOperation> RemainingRetries;
 
@@ -38,23 +39,184 @@ void UModifierManager::Tick(float DeltaTime)
 		}
 	}
 
-	RetryList = MoveTemp(RemainingRetries);
+	RetryList = MoveTemp(RemainingRetries);*/
 }
-int32 UModifierManager::DigWithDestructShape(const FTerrainDestructShape& Shape, float Strength)
+void UModifierManager::QueueDestructShape(const FTerrainDestructShape& Shape, float Strength)
+{
+	PendingDestructShapes.Add({ Shape, Strength });
+}
+/*int32 UModifierManager::DigWithDestructShape(const FTerrainDestructShape& Shape, float Strength)
 {
 	TSet<FIntVector> FailedCoords;
 	int32 Result = DigWithDestructShape(Shape,Strength,FailedCoords);
-	RetryList.Add({Shape,FailedCoords,Strength});
+	//RetryList.Add({Shape,FailedCoords,Strength});
 	return Result;
+}*/
+int32 UModifierManager::FlushQueuedDestruction(TSet<FIntVector>& OutFailedCoords, const TSet<FIntVector>* MaskingCoords)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(UModifierManager::FlushQueuedDestruction)
+
+	if (!TerrainManager || !TerrainManager->ChunkManager)
+		return 0;
+	UChunkManager* ChunkManager = TerrainManager->ChunkManager;
+
+	TMap<FIntVector, TSet<const FPendingDigOperation*>> CoordToOps;
+	TMap<FIntVector, TArray<const FPendingDigOperation*>> FinalCoordToOps;
+	for (const FPendingDigOperation& Op : PendingDestructShapes)
+	{
+		FBox Bounds = Op.Shape.GetBounds();
+		TSet<FIntVector> Coords = ChunkManager->GetChunkCoordsInAABB(Bounds);
+		for (const FIntVector& Coord : Coords)
+		{
+			if (!MaskingCoords || MaskingCoords->Contains(Coord))
+			{
+				CoordToOps.FindOrAdd(Coord).Add(&Op);
+			}
+		}
+	}
+	for (const auto& Pair : CoordToOps)
+	{
+		FinalCoordToOps.Add(Pair.Key, Pair.Value.Array());
+	}
+	TMap<FIntVector, FChunkData> ModifiedChunkData;
+	TMap<FIntVector, TQueue<FDestructionEvent, EQueueMode::Mpsc>*> ChunkEventQueues;
+	TArray<FIntVector> CoordKeys;
+	FinalCoordToOps.GetKeys(CoordKeys);
+
+	FCriticalSection ResultLock;
+	TArray<int32> ModifiedCountThd;
+	ModifiedCountThd.SetNum(CoordKeys.Num());
+	ParallelFor(CoordKeys.Num(), [&](int32 Index)
+	{
+		const FIntVector& Coord = CoordKeys[Index];
+		const TArray<const FPendingDigOperation*>& OpList = FinalCoordToOps[Coord];
+
+		TSharedPtr<FChunkData> ChunkData = nullptr;
+		{
+			//FScopeLock Lock(&ChunkManager->ChunkDataMap.GetCriticalSection());
+			ChunkData = ChunkManager->GetChunkData(Coord);
+		}
+		if (!ChunkData)
+		{
+			FScopeLock Lock(&ResultLock);
+			OutFailedCoords.Add(Coord);
+			ModifiedCountThd[Index] = 0;
+			return;
+		}
+
+		FChunkData LocalData = *ChunkData;
+		TQueue<FDestructionEvent, EQueueMode::Mpsc>* EventQueue = new TQueue<FDestructionEvent, EQueueMode::Mpsc>();
+		int32 LocalModifiedCount = 0;
+		LocalModifiedCount+=LocalData.ModifyVoxelsByShapes(OpList,ChunkManager->VoxelSize, Coord,EventQueue);
+		/*for (const FPendingDigOperation* Op : OpList)
+		{
+			LocalModifiedCount += LocalData.ModifyVoxelsByShape(Op->Shape, ChunkManager->VoxelSize, Coord, Op->Strength, EventQueue);
+		}*/
+
+		if (LocalModifiedCount > 0)
+		{
+			FScopeLock Lock(&ResultLock);
+			ModifiedChunkData.Add(Coord, MoveTemp(LocalData));
+			ChunkEventQueues.Add(Coord, EventQueue);
+		}
+		else
+		{
+			delete EventQueue;
+		}
+
+		ModifiedCountThd[Index] = LocalModifiedCount;
+	});
+
+	int32 TotalModifiedCount = 0;
+	for (int32 Count : ModifiedCountThd)
+	{
+		TotalModifiedCount += Count;
+	}
+
+	if (TotalModifiedCount > 0)
+	{
+		for (const auto& Pair : ModifiedChunkData)
+		{
+			const FIntVector& Coord = Pair.Key;
+			const FChunkData& Local = Pair.Value;
+
+			if (TSharedPtr<FChunkData> Target = ChunkManager->GetChunkData(Coord))
+			{
+				*Target = Local;
+				ChunkManager->ChunkCoordsToSave.Add(Coord);
+				if (ATerrainChunk** ChunkRef = ChunkManager->ActiveChunks.Find(Coord))
+				{
+					if (ATerrainChunk* Chunk = *ChunkRef){
+						Chunk->SetChunkState(ETerrainChunkState::Modified);
+					}
+				}
+			}
+		}
+		if (UWorld* World = TerrainManager->GetWorld())
+		{
+			if (UTerrainSubsystem* Subsystem = World->GetSubsystem<UTerrainSubsystem>())
+			{
+				if (UGameplayStatsManager* Stats = Subsystem->GetStatsManager())
+				{
+					Stats->Destruction.RegisterDig(TotalModifiedCount, ChunkManager->VoxelSize);
+				}
+			}
+		}
+	}
+
+	AsyncTask(ENamedThreads::GameThread, [this, ChunkEventQueues]
+	{
+		TArray<FDestructionEventContext> EventContexts;
+		for (const auto& Pair : ChunkEventQueues)
+		{
+			const FIntVector ChunkCoord = Pair.Key;
+			TQueue<FDestructionEvent, EQueueMode::Mpsc>* Queue = Pair.Value;
+			if (!Queue) continue;
+
+			FDestructionEventContext Context;
+			Context.ChunkCoord = ChunkCoord;
+
+			TMap<uint8, TArray<FVector>> MaterialToPositions;
+			FDestructionEvent E;
+			while (Queue->Dequeue(E))
+			{
+				Context.Events.Add(E);
+				MaterialToPositions.FindOrAdd(E.MaterialType).Add(E.VoxelWorldPosition);
+			}
+			delete Queue;
+
+			for (const auto& MatPair : MaterialToPositions)
+			{
+				FPerMaterialVoxels Entry;
+				Entry.MaterialType = MatPair.Key;
+				Entry.VoxelPositions = MatPair.Value;
+				Context.PerMaterialVoxelPositions.Add(Entry);
+			}
+
+			if (Context.Events.Num() > 0)
+			{
+				OnVoxelDestruction.Broadcast(Context);
+				EventContexts.Add(Context);
+			}
+		}
+		if (EventContexts.Num() > 0)
+		{
+			OnVoxelDestructionGlobal.Broadcast(EventContexts);
+		}
+	});
+
+	PendingDestructShapes.Empty();
+	return TotalModifiedCount;
 }
 
-int32 UModifierManager::DigWithDestructShape(const FTerrainDestructShape& Shape, float Strength, TSet<FIntVector>& FailedCoords, const TSet<FIntVector>* MaskingCoords)
+
+
+/*int32 UModifierManager::DigWithDestructShape(const FTerrainDestructShape& Shape, float Strength, TSet<FIntVector>& FailedCoords, const TSet<FIntVector>* MaskingCoords)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UModifierManager::DigWithDestructShape)
 
 	if (!TerrainManager || !TerrainManager->ChunkManager)
 		return 0;
-
 	UChunkManager* ChunkManager = TerrainManager->ChunkManager;
 
 	const FBox ShapeBounds = Shape.GetBounds();
@@ -83,25 +245,23 @@ int32 UModifierManager::DigWithDestructShape(const FTerrainDestructShape& Shape,
 		int32 LocalCount = 0;
 		const FIntVector ChunkCoord = AffectedCoords[Index];
 		ATerrainChunk* Chunk = nullptr;
+		if (ChunkManager->ActiveChunks.Contains(ChunkCoord))
 		{
-			FScopeLock ScopeLock(&ChunkManager->ChunkDataMapLock);
-			if (ChunkManager->ActiveChunks.Contains(ChunkCoord))
-			{
-				Chunk = ChunkManager->ActiveChunks[ChunkCoord];
-			}
+			Chunk = ChunkManager->ActiveChunks[ChunkCoord];
 		}
-
-		TSharedPtr<FChunkData> ChunkData = ChunkManager->GetChunkData(ChunkCoord);
+		FChunkData LocalChunkData;
+		FChunkData* ChunkData = nullptr;
+		{
+			FScopeLock Lock(&ChunkManager->ChunkDataMap.GetCriticalSection()); // 또는 적절한 락
+			ChunkData = ChunkManager->GetChunkData(ChunkCoord);
+			LocalChunkData = *ChunkData;
+		}
 		if (!ChunkData)
 		{
 			FScopeLock Lock(&FailedSection);
 			FailedCoords.Add(ChunkCoord);
 			return;
 		}
-
-		ChunkData->DensityLock.ReadLock();
-		FChunkData LocalChunkData = *ChunkData;
-		ChunkData->DensityLock.ReadUnlock();
 		TQueue<FDestructionEvent, EQueueMode::Mpsc>* EventQueue = new TQueue<FDestructionEvent, EQueueMode::Mpsc>();
 
 		if (LocalChunkData.ModifyVoxelsByShape(Shape, ChunkManager->VoxelSize, ChunkCoord, Strength, EventQueue) > 0)
@@ -114,7 +274,7 @@ int32 UModifierManager::DigWithDestructShape(const FTerrainDestructShape& Shape,
 				ChunkEventQueues.Add(ChunkCoord, EventQueue);
 			}
 			{
-				FScopeLock Lock(&ChunkManager->ChunkDataMapLock);
+				FScopeLock Lock(&ChunkManager->ChunkDataMap.GetCriticalSection());
 				*ChunkData = LocalChunkData;
 			}
 			{
@@ -196,179 +356,4 @@ int32 UModifierManager::DigWithDestructShape(const FTerrainDestructShape& Shape,
 	});
 
 	return TotalModifiedCount;
-}
-
-/*
-int32 UModifierManager::DigWithSphere(const FSphere& Sphere, float Strength,TSet<FIntVector>& FailedCoords,const TSet<FIntVector>* MaskingCoords)
-{
-	TRACE_CPUPROFILER_EVENT_SCOPE(UModifierManager::DigWithShape)
-	if (!TerrainManager)
-		return 0;
-
-	UChunkManager* ChunkManager = TerrainManager->ChunkManager;
-	if (!ChunkManager)
-		return 0;
-
-	/#1#/ 1. Shape Bounds 계산
-	const FSphere Sphere(ShapeComponent->GetComponentLocation(),
-	                     Cast<USphereComponent>(ShapeComponent)
-		                     ? Cast<USphereComponent>(ShapeComponent)->GetScaledSphereRadius()
-		                     : 100.0f);#1#
-	const FBox SphereBox = FBox(Sphere.Center - FVector(Sphere.W), Sphere.Center + FVector(Sphere.W));
-	// 2. 포함되는 Coord 계산, 나중에 별도 함수로 분리
-
-
-	int TotalModifiedCount = 0;
-	TArray<int32> ModifiedCountThd;
-	TArray<FIntVector> AllCoords = ChunkManager->GetChunkCoordsInAABB(SphereBox).Array();
-	TArray<FIntVector> AffectedCoords;
-	
-	AffectedCoords.Reserve(AllCoords.Num());
-
-	for (const FIntVector& Coord : AllCoords)
-	{
-		if (!MaskingCoords || MaskingCoords->Contains(Coord))
-		{
-			AffectedCoords.Add(Coord);
-		}
-	}
-	ModifiedCountThd.SetNum(AffectedCoords.Num());
-
-	FCriticalSection DestructionQueueLock;
-	TMap<FIntVector, TQueue<FDestructionEvent, EQueueMode::Mpsc>*> ChunkEventQueues;
-	//TODO: 여기 다른 Shape도 추가하기
-	//일단 Sphere로 하드코딩
-	// 3. 각 Chunk에 대해 Shape 내부에 포함되는 Voxel을 수정 (병렬화)
-	FCriticalSection FailedSection;
-	ParallelFor(AffectedCoords.Num(), [&](int32 Index)
-	{
-		int32 LocalCount = 0;
-		FIntVector ChunkCoord = AffectedCoords[Index];
-		ATerrainChunk* Chunk = nullptr;
-		if (ChunkManager->ActiveChunks.Contains(ChunkCoord))
-		{
-			Chunk = ChunkManager->ActiveChunks[ChunkCoord];
-		}
-		/*if (Chunk)
-		{
-			auto ChunkState = Chunk->GetChunkState();
-			//Complete 시에만 부술지, 아니면 Idle/Filling 아니면 다 부술지 생각해봐야함
-			//if (ChunkState < ETerrainChunkState::Modified)return;
-		}#1#
-		TSharedPtr<FChunkData> ChunkData = ChunkManager->GetChunkData(ChunkCoord);
-		if (!ChunkData)
-		{
-			{
-				FScopeLock Lock(&FailedSection);
-				FailedCoords.Add(ChunkCoord);
-			}
-			return;
-		}
-		//로컬 변수 수정 후 옮기기
-		FChunkData LocalChunkData = *ChunkData;
-		TQueue<FDestructionEvent, EQueueMode::Mpsc>* EventQueue = new TQueue<FDestructionEvent, EQueueMode::Mpsc>();
-		if (LocalChunkData.ModifyVoxelsBySphere(Sphere, ChunkManager->VoxelSize, ChunkCoord, Strength,
-		                                       EventQueue))
-		{
-			//Chunk->MarkRebuildNeeded();
-			if (Chunk)Chunk->SetChunkState(ETerrainChunkState::Modified);
-			{
-				FScopeLock Lock(&DestructionQueueLock);
-				ChunkEventQueues.Add(ChunkCoord, EventQueue);
-			}
-			//안전하게 복사하는 다른 방법 있는지
-			{
-				FScopeLock Lock(&ChunkManager->ChunkDataMap.GetCriticalSection());
-				*ChunkData = LocalChunkData;
-			}
-			{
-				//파괴된 Coord 목록 저장
-				FScopeLock Lock(&TerrainManager->ChunkManager->ChunkCoordsToSaveLock);
-				TerrainManager->ChunkManager->ChunkCoordsToSave.Add(ChunkCoord);
-			}
-			LocalCount++;
-		}
-		else
-		{
-			delete EventQueue;
-		}
-
-		ModifiedCountThd[Index] = LocalCount;
-	}); // 필요시 true로 변경
-
-	for (int32 Count : ModifiedCountThd)
-	{
-		TotalModifiedCount += Count;
-	}
-
-	// 4. 통계 누적 등 (예: StatsManager)
-	if (TotalModifiedCount > 0)
-	{
-		if (UWorld* World = TerrainManager->GetWorld())
-		{
-			if (UTerrainSubsystem* Subsystem = World->GetSubsystem<UTerrainSubsystem>())
-			{
-				if (UGameplayStatsManager* Stats = Subsystem->GetStatsManager())
-				{
-					Stats->Destruction.RegisterDig(TotalModifiedCount, ChunkManager->VoxelSize);
-				}
-			}
-		}
-	}
-
-	AsyncTask(ENamedThreads::GameThread, [this,ChunkEventQueues,Sphere]()
-	{
-		TArray<FDestructionEventContext> EventContexts;
-		//TArray<FDestructionEvent> AllEvents;
-
-		for (const auto& Pair : ChunkEventQueues)
-		{
-			const FIntVector ChunkCoord = Pair.Key;
-			TQueue<FDestructionEvent, EQueueMode::Mpsc>* Queue = Pair.Value;
-			if (!Queue)
-			{
-				continue; // nullptr 보호
-			}
-			FDestructionEventContext Context;
-			Context.ChunkCoord = ChunkCoord;
-			Context.ShapeWorldCenter = Sphere.Center;
-			Context.ShapeRadius = Sphere.W;
-			TMap<uint8, TArray<FVector>> MaterialToPositions;
-
-			//Context.Events.Add(Event); // FDestructionEvent
-			//TArray<FDestructionEvent> Events;
-			FDestructionEvent E;
-			while (Queue->Dequeue(E))
-			{
-				Context.Events.Add(E);
-				MaterialToPositions.FindOrAdd(E.MaterialType).Add(E.VoxelWorldPosition);
-			}
-			delete Queue;
-			// TMap -> TArray<FPerMaterialVoxels> 변환
-			for (const auto& MatPair : MaterialToPositions)
-			{
-				FPerMaterialVoxels Entry;
-				Entry.MaterialType = MatPair.Key;
-				Entry.VoxelPositions = MatPair.Value;
-				Context.PerMaterialVoxelPositions.Add(Entry);
-			}
-			if (Context.Events.Num() > 0)
-			{
-				/*UE_LOG(LogChunk, Warning, TEXT("BroadCast:(%d,%d,%d)%d"), ChunkCoord.X, ChunkCoord.Y, ChunkCoord.Z,
-				       Context.Events.Num());#1#
-				OnVoxelDestruction.Broadcast(Context);
-				EventContexts.Add(Context);
-			}
-		}
-		if (EventContexts.Num() > 0)
-		{
-			//UE_LOG(LogChunk, Warning, TEXT("Global BroadCast:%d"), EventContexts.Num());
-			OnVoxelDestructionGlobal.Broadcast(EventContexts);
-		}
-	});
-
-	//UE_LOG(LogTemp, Log, TEXT("TotalModifiedCount = %d"), TotalModifiedCount);
-	//PROFILE_END("DigWithShape");
-	return TotalModifiedCount;
-}
-*/
+}*/

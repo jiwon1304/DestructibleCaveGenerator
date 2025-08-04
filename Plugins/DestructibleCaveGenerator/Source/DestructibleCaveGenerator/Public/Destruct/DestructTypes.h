@@ -26,15 +26,7 @@ struct FTerrainDestructShape
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruct Shape")
 	ETerrainDestructShapeType ShapeType = ETerrainDestructShapeType::Sphere;
-
-	/** 사용자 설정용 로컬 Transform (위치, 회전, 스케일) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruct Shape")
-	FTransform LocalTransform = FTransform::Identity;
-
-	/** 컴포넌트 기준 Transform (게임 중 외부에서 설정됨, 에디터에서 노출 안 함) */
-	UPROPERTY(Transient)
-	FTransform ComponentWorldTransform = FTransform::Identity;
-
+	
 	/** Sphere 반지름 (스케일 포함되기 전 값) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruct Shape", meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Sphere"))
 	float Radius = 300.0f;
@@ -54,16 +46,32 @@ struct FTerrainDestructShape
 	/** Cone 용 - Transform 원점으로부터 꼭지점(Tip)까지의 거리 (+X축 방향) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruct Shape", meta = (EditCondition = "ShapeType == ETerrainDestructShapeType::Cone", ClampMin = "0.0", DisplayName = "Distance to Tip"))
 	float DistanceToTip = 400.0f;
-	
-	/** 최종 월드 기준 Transform 반환 (Component 기준 × 로컬 오프셋) */
-	FTransform GetTransform() const
-	{
-		return LocalTransform * ComponentWorldTransform;
-	}
+private:
+	/** 사용자 설정용 로컬 Transform (위치, 회전, 스케일) */
+	UPROPERTY()
+	FTransform LocalTransform = FTransform::Identity;
 
-	/** Bound 박스 계산 (변환 적용 후) */
-	FBox GetBounds() const;
+	/** 컴포넌트 기준 Transform (게임 중 외부에서 설정됨, 에디터에서 노출 안 함) */
+	UPROPERTY()
+	FTransform ComponentWorldTransform = FTransform::Identity;
+	
+	FTransform CachedWorldTransform;
+	FTransform CachedInverseTransform;
+	FBox CachedBounds;
+
+public:
+	void SetLocalTransform(const FTransform& InLocal);
+	void SetComponentWorldTransform(const FTransform& InWorld);
+	// Getter: 단순 반환
+	const FTransform& GetTransform() const { return CachedWorldTransform; }
+	const FTransform& GetInverseTransform() const { return CachedInverseTransform; }
+	const FBox& GetBounds() const { return CachedBounds; }
+
+	// 초기 캐시 수동 호출 (EditAnywhere에서 변경된 값으로 적용하려면)
+	void UpdateCachedData();
+
 	FFadeResult ComputeFadeAndContainment(const FVector& WorldPoint, const FTransform& InverseTransform, float FadeThickness) const;
+
 
 };
 /**
@@ -133,4 +141,11 @@ struct FDestructionEventContext
 	/** Per-material voxel world positions for optimized visualization or grouping */
 	UPROPERTY(BlueprintReadWrite, Category = "Destruction", meta = (ToolTip = "Voxel world positions grouped by material type."))
 	TArray<FPerMaterialVoxels> PerMaterialVoxelPositions;
+};
+struct FPendingDigOperation
+{
+	FTerrainDestructShape Shape;
+	float Strength;
+	FPendingDigOperation(const FTerrainDestructShape& InShape, float InStrength)
+		: Shape(InShape), Strength(InStrength) {}
 };

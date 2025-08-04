@@ -10,6 +10,7 @@
 #include "Containers/Queue.h"
 #include "ChunkData.generated.h"
 
+struct FPendingDigOperation;
 struct FTerrainDestructShape;
 struct FDestructionEvent;
 using mat_type = uint8;
@@ -80,17 +81,21 @@ public:
 
 	/** Read-Write lock for UserData */
 	mutable FRWLock UserLcok;
-	
+
 	/** Whether the chunk is modified from the initial noise. Cannot be reverted after modified. */
 	UPROPERTY()
 	bool bModified = false;
-	
+
 	/** Make sure FRWLock is not copied */
 	/** Copy constructor */
 	FChunkData(const FChunkData& Other)
-	: DensityMap(Other.DensityMap), DataMap(Other.DataMap) {}
+		: DensityMap(Other.DensityMap), DataMap(Other.DataMap)
+	{
+	}
 
-	FChunkData() {}
+	FChunkData()
+	{
+	}
 
 	/** copy assignment operator */
 	FChunkData& operator=(const FChunkData& Other)
@@ -108,13 +113,18 @@ public:
 		}
 		return *this;
 	}
-	
+
 	/**
 	 * Applies destructive modification using a spherical shape.
 	 * Optionally outputs a queue of destruction events.
 	 */
 	int32 ModifyVoxelsByShape(const FTerrainDestructShape& Shape, float VoxelSize, const FIntVector& ChunkCoord,
 	                          float Strength, TQueue<FDestructionEvent, EQueueMode::Mpsc>* OutDestructionEvents);
+	int32 ModifyVoxelsByShapes(
+		const TArray<const FPendingDigOperation*>& Ops,
+		float VoxelSize,
+		const FIntVector& ChunkCoord,
+		TQueue<FDestructionEvent, EQueueMode::Mpsc>* OutDestructionEvents);
 	/** Serializes the chunk into raw bytes (for saving to disk) */
 	void SerializeToBytes(TArray<uint8>& OutBytes) const;
 	/** Loads chunk data from raw bytes (from disk) */
@@ -122,7 +132,7 @@ public:
 
 	/** Returns a set of all material types present in the chunk */
 	TSet<uint8> CollectUsedMaterialTypes() const;
-
+	ChunkDensityArray GetMaxDensity(ChunkMaterialArray& OutMaterials) const;
 	/** Creates max-density field across all material layers */
 	void UpdateMaxDensity();
 
@@ -158,18 +168,6 @@ public:
 	mat_type GetMaterialType(FIntVector Coord);
 
 private:
-	// Recursive parallel density modification for hierarchical shapes
-	/*int32 ModifyDensityRecursive_Parallel(
-		const FIntVector& Min, const FIntVector& Max,
-		int32 Size, float VoxelSize, const FVector& ChunkOrigin,
-		const struct FShapeData& ShapeData, const FTransform& ShapeTransform,
-		const FTransform& InverseTransform, const float& RadiusSquared,
-		const ChunkDensityArray& MaxDensityArray,
-		float Strength,
-		TMap<mat_type, ChunkDensityArray>& OutDensityMap,
-		TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents,
-		int32 CurrentDepth = 0,
-		int32 MaxDepth = 2);*/
 	int32 ModifyDensityRecursive_Parallel(
 		const FIntVector& Min, const FIntVector& Max,
 		int32 Size, float VoxelSize, const FVector& ChunkOrigin,
@@ -177,23 +175,15 @@ private:
 		const FTransform& InverseTransform,
 		float Strength,
 		TMap<mat_type, ChunkDensityArray>& OutDensityMap,
-		TQueue<FDestructionEvent,EQueueMode::Mpsc>* OutDestructionEvents=nullptr,
-		int32 CurrentDepth=0,
-		int32 MaxDepth=2);
-	// Recursive single-threaded density modification
-	/*void ModifyDensityRecursive(
+		TQueue<FDestructionEvent, EQueueMode::Mpsc>* OutDestructionEvents = nullptr,
+		int32 CurrentDepth = 0,
+		int32 MaxDepth = 2);
+	int32 ModifyDensityRecursive_Parallel_Multi(
 		const FIntVector& Min, const FIntVector& Max,
 		int32 Size, float VoxelSize, const FVector& ChunkOrigin,
-		const struct FShapeData& ShapeData, const FTransform& ShapeTransform,
-		const ChunkDensityArray& MaxDensityArray,
-		float Strength,
-		int32& NumModified,
-		int32 CurrentDepth = 0,
-		int32 MaxDepth = 2);*/
-	
-	/**
-	 * Creates a max-density field across all material layers.
-	 * OutMaterials indicates which material has max density, along with returned array.
-	 */
-	ChunkDensityArray GetMaxDensity(ChunkMaterialArray& OutMaterials) const;
+		const TArray<const FPendingDigOperation*>& Ops,
+		TMap<mat_type, ChunkDensityArray>& OutDensityMap,
+		TQueue<FDestructionEvent, EQueueMode::Mpsc>* OutDestructionEvents = nullptr,
+		int32 CurrentDepth=0,
+		int32 MaxDepth = 2);
 };
