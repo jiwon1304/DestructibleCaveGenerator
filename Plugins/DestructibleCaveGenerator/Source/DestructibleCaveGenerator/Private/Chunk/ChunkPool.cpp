@@ -198,6 +198,13 @@ ATerrainChunk* UChunkPool::CreateNewChunk() const
     FActorSpawnParameters SpawnParams;
     SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     ATerrainChunk* TerrainChunk = World->SpawnActor<ATerrainChunk>(ChunkClass, FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
-    TerrainChunk->InitializeOnce(TerrainManager,&TerrainManager->ChunkManager->MarchingCubes);
+    if (TerrainChunk)
+    {
+        TerrainChunk->InitializeOnce(TerrainManager,&TerrainManager->ChunkManager->MarchingCubes);
+#if WITH_EDITOR
+        TerrainChunk->SetFolderPath(FName(TEXT("TerrainChunk")));
+#endif
+    }
+
     return TerrainChunk;
 }
