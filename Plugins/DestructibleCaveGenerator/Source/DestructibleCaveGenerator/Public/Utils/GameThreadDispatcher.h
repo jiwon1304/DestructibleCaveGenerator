@@ -3,7 +3,7 @@
 
 #include "HAL/Event.h"
 #include "HAL/PlatformProcess.h"
-
+#include "Containers/MpscQueue.h"
 class FGameThreadDispatcher
 {
 private:

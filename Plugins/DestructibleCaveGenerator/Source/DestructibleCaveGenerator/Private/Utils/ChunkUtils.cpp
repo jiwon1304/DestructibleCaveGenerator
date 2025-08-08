@@ -66,4 +66,9 @@ namespace FChunkUtils
         G_CubeShellOffsetsCache.Empty();
         UE_LOG(LogTemp, Log, TEXT("Cube shell offsets cache has been cleared."));
     }
+    int32 GetChunkCoordDistance(const FIntVector& A, const FIntVector& B)
+    {
+        return FMath::Max3(FMath::Abs(A.X - B.X), FMath::Abs(A.Y - B.Y), FMath::Abs(A.Z - B.Z)); // Manhattan
+        //return FMath::Abs(A.X - B.X) + FMath::Abs(A.Y - B.Y) + FMath::Abs(A.Z - B.Z); // Manhattan
+    }
 }

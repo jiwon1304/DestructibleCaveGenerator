@@ -39,8 +39,10 @@ struct FMarchingCubes;
 // 	GPURunnable          UMETA(DisplayName = "Async GPU Runnable")
 // };
 
+//FIntVector::XYZ deprecated Warning
+PRAGMA_DISABLE_DEPRECATION_WARNINGS
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnChunkLoadEvent, FIntVector, ChunkCoord, ATerrainChunk*, TerrainChunkActor);
-
+PRAGMA_ENABLE_DEPRECATION_WARNINGS
 /**
  * (Abstract class)
  * UChunkManager controls the lifecycle of terrain chunks including creation,

@@ -10,6 +10,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "SceneManagement.h"
 #include "Core/ChunkManager/ChunkManagerScheduler.h"
+#include "Utils/ChunkUtils.h"
 
 FChunkTask::FChunkTask(ATerrainChunk* InChunk, float InPriority, double InCost)
 	: Chunk(InChunk), Priority(InPriority), EstimatedCost(InCost)
@@ -544,16 +545,12 @@ void UChunkScheduler::UpdateCameraViewProjection(UWorld* WorldContext)
 */
 }
 
-int32 UChunkScheduler::GetChunkCoordDistance(const FIntVector& A, const FIntVector& B) const
-{
-	return FMath::Max3(FMath::Abs(A.X - B.X), FMath::Abs(A.Y - B.Y), FMath::Abs(A.Z - B.Z)); // Manhattan
-	//return FMath::Abs(A.X - B.X) + FMath::Abs(A.Y - B.Y) + FMath::Abs(A.Z - B.Z); // Manhattan
-}
+
 
 int32 UChunkScheduler::GetDistanceFromCamera(const ATerrainChunk* Chunk) const
 {
 	if (!Chunk) return INT32_MAX;
-	return GetChunkCoordDistance(Chunk->ChunkCoordinate, CachedCameraChunkCoord);
+	return FChunkUtils::GetChunkCoordDistance(Chunk->ChunkCoordinate, CachedCameraChunkCoord);
 }
 
 

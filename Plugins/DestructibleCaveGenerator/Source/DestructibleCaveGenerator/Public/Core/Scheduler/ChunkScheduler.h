@@ -60,7 +60,6 @@ public:
 	//void UpdateCameraInfo(const FVector& InCameraLocation,const FVector& InCameraForward);
 	void UpdateCameraViewProjection(UWorld* WorldContext);
 	
-	int32 GetChunkCoordDistance(const FIntVector& A, const FIntVector& B) const;
 	int32 GetDistanceFromCamera(const ATerrainChunk* Chunk) const;
 	const FIntVector& GetCameraChunkCoord() const { return CachedCameraChunkCoord; }
 private:

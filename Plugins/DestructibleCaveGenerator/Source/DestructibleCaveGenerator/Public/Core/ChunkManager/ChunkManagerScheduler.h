@@ -40,7 +40,7 @@ public:
 	virtual void Reset() override;
 	
 	/** Extended generation range beyond render distance (internal use) */
-	UPROPERTY(BlueprintReadOnly)
+	UPROPERTY()
 	int32 FillDistance = 0; // RenderDistance보다 넓게 설정
 
 	//Chunk Fill 관련 함수

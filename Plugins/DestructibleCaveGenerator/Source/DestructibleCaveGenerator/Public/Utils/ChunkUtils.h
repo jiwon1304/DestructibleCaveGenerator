@@ -19,4 +19,6 @@ namespace FChunkUtils
 	 * 레벨 종료 또는 메모리 정리가 필요할 때 호출할 수 있습니다.
 	 */
 	void ClearCubeShellCache();
+	int32 GetChunkCoordDistance(const FIntVector& A, const FIntVector& B);
+
 }

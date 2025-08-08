@@ -263,16 +263,14 @@
 #include "PCG/PCGGetTerrainMeshDataSettings.h"
 
 #include "PCGContext.h"
-#include "Data/PCGDynamicMeshData.h"
 #include "Data/PCGGetDataFunctionRegistry.h"
+//#include "Helpers/PCGGeometryHelpers.h"
+#if WITH_EDITOR
 #include "Helpers/PCGGeometryHelpers.h"
+#include "Elements/PCGGetDynamicMeshData.h"
+#endif
 #include "Helpers/PCGHelpers.h"
 
-#include "Elements/PCGGetDynamicMeshData.h"
-#include "Elements/PCGPointOperationElementBase.h"
-
-#include "GeometryScript/SceneUtilityFunctions.h"
-#include "DynamicMeshActor.h"
 // #include "ConversionUtils/SceneComponentToDynamicMesh.h"
 #include "Core/TerrainManager.h"
 #include "Core/TerrainSubsystem.h"
@@ -281,7 +279,7 @@
 #include "Materials/MaterialInterface.h"
 
 #include "Mesh/MeshData.h"
-
+#include "Engine/World.h"
 UE_DISABLE_OPTIMIZATION
 
 class FMyPCGDataFromMeshDataElement : public FPCGDataFromActorElement

@@ -7,6 +7,7 @@
 #include "Core/Scheduler/ChunkScheduler.h"
 #include "Mesh/LODCalculator.h"
 #include "Utils/ChunkUtils.h"
+#include "Engine/World.h"
 
 void UChunkManagerScheduler::Initialize(ATerrainManager* InManager)
 {
@@ -17,7 +18,7 @@ void UChunkManagerScheduler::Initialize(ATerrainManager* InManager)
 
 	TimeBudgetState.Initialize(TimeBudgetConfig);
 
-	FillDistance = RenderDistance + 2;
+	FillDistance = RenderDistance+1;
 }
 
 void UChunkManagerScheduler::UpdateChunks(const FVector& ReferenceLocation)
@@ -145,6 +146,31 @@ void UChunkManagerScheduler::LoadAndUnloadChunks(const UNoiseGenerator* Generato
 				break;
 			}
 		}
+		/*{
+			FScopeLock Lock1(&ChunkDataMapLock);
+			FScopeLock Lock2(&ChunkCoordsToSaveLock);
+			for (auto ChunkData:ChunkDataMap)
+			{
+				if (TimeBudgetState.ShouldContinue(ETimeBudgetSection::ChunkManager_UnloadChunks))
+				{
+					int32 Dist = FChunkUtils::GetChunkCoordDistance(ChunkData.Key,CenterChunk);
+					if (Dist>FillDistance)
+					{
+						if (!ChunkCoordsToSave.Contains(ChunkData.Key))
+						{
+							if (ChunkDataMap.Contains(ChunkData.Key))
+							{
+								ChunkDataMap.Remove(ChunkData.Key);
+							}
+						}
+					}
+				}else
+				{
+					break;
+				}
+			}
+
+		}*/
 		TimeBudgetState.EndSection(ETimeBudgetSection::ChunkManager_UnloadChunks);
 	}
 

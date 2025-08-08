@@ -23,48 +23,47 @@ public class DestructibleCaveGenerator : ModuleRules
 		);
 			
 		
-		PublicDependencyModuleNames.AddRange(
-			new string[]
-			{
-				"Core",
-				"ProceduralMeshComponent",
-				"CoreUObject",
-				"Engine",
-				"RHI",
-				"RenderCore",
-				"Renderer",
-				"TraceLog",
-				"PhysicsCore",
-				"InputCore",
-				"PCG",
-				"GeometryCore",
-				"GeometryFramework",
-				"DynamicMesh",
-				"PCGGeometryScriptInterop",
-				"ModelingComponents",
-				// ... add other public dependencies that you statically link with here ...
-			}
-		);
+		PublicDependencyModuleNames.AddRange(new[]
+		{
+			"Core",
+			"CoreUObject",
+			"Engine",
+			"RHI",
+			"RenderCore",
+			"Renderer",
+			"TraceLog",
+			"PhysicsCore",
+			"InputCore",
+			"PCG",
+			"GeometryCore",
+			"GeometryFramework",
+			"DynamicMesh",
+			"ProceduralMeshComponent",
+			"Niagara"
+		});
 
 		// FastNoiseLite 구현을 위한 매크로 정의
 		PublicDefinitions.Add("FNL_IMPL=1");
 			
 		
-		PrivateDependencyModuleNames.AddRange(
-			new string[]
+		PrivateDependencyModuleNames.AddRange(new[]
+		{
+			"CoreUObject",
+			"Engine",
+			"Slate",
+			"SlateCore",
+		});
+		
+		//Editor 전용 모듈은 에디터 타겟에서만
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.AddRange(new[]
 			{
-				"CoreUObject",
-				"Engine",
-				"Slate",
-				"SlateCore", 
-				//"SubPlugin", 
-				"Niagara",
+				"ModelingComponents",
 				"GeometryScriptingCore",
-				// ... add private dependencies that you statically link with here ...
-			}
-		);
-		
-		
+				"PCGGeometryScriptInterop"
+			});
+		}
 		DynamicallyLoadedModuleNames.AddRange(
 			new string[]
 			{

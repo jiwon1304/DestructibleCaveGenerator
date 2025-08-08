@@ -732,7 +732,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel_Multi(
 						Density = FMath::Clamp(Density + AccumulatedStrength * (1 - MatType / 256.f), -1.f, 1.f);
 						OutDensityMap[MatType].Set(LocalCoord, Density);
 					}
-					if (OutDestructionEvents)
+					if (OutDestructionEvents&&(OldDensity * NewDensity <= 0))
 					{
 						FDestructionEvent Event;
 						Event.VoxelWorldPosition = VoxelWorldPos;
