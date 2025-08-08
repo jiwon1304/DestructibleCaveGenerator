@@ -1,5 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
+// Copyright 2025 J2K2. All Rights Reserved.
 
 #include "PCG/PCGRegisterActorToChunkSettings.h"
 #include "Data/PCGPointData.h"
