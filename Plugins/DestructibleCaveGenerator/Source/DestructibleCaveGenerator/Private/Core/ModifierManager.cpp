@@ -165,7 +165,7 @@ int32 UModifierManager::FlushQueuedDestruction(TSet<FIntVector>& OutFailedCoords
 	}
 
 	TMap<FIntVector, TArray<const FPendingDigOperation>> LocalCoordToOps;
-	for (auto CoordToOp:FinalCoordToOps)
+	for (auto CoordToOp:FinalCoordToOps){
 		TArray<const FPendingDigOperation> PendingDigOperations;
 		for (int32 Idx = 0;Idx<CoordToOp.Value.Num();Idx++)
 		{
