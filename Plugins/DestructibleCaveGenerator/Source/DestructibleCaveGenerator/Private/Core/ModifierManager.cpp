@@ -163,12 +163,17 @@ int32 UModifierManager::FlushQueuedDestruction(TSet<FIntVector>& OutFailedCoords
 			}
 		}
 	}
-	FTerrainDestructShape ShapeCopy; 
-	if (PendingDestructShapes.IsValidIndex(0))
-	{
-		ShapeCopy = PendingDestructShapes[0].Shape;
+
+	TMap<FIntVector, TArray<const FPendingDigOperation>> LocalCoordToOps;
+	for (auto CoordToOp:FinalCoordToOps)
+		TArray<const FPendingDigOperation> PendingDigOperations;
+		for (int32 Idx = 0;Idx<CoordToOp.Value.Num();Idx++)
+		{
+			PendingDigOperations.Add(*CoordToOp.Value[Idx]);
+		}
+		LocalCoordToOps.Add(CoordToOp.Key,PendingDigOperations);
 	}
-	AsyncTask(ENamedThreads::GameThread, [this, ChunkEventQueues, ShapeCopy]
+	AsyncTask(ENamedThreads::GameThread, [this, ChunkEventQueues, LocalCoordToOps]
 	{
 		TArray<FDestructionEventContext> EventContexts;
 		for (const auto& Pair : ChunkEventQueues)
@@ -179,8 +184,10 @@ int32 UModifierManager::FlushQueuedDestruction(TSet<FIntVector>& OutFailedCoords
 
 			FDestructionEventContext Context;
 			Context.ChunkCoord = ChunkCoord;
-			Context.DestructShape = ShapeCopy;
-
+			for (auto Idx:LocalCoordToOps[ChunkCoord])
+			{
+				Context.DestructShapes.Add(Idx.Shape);
+			}
 			TMap<uint8, TArray<FVector>> MaterialToPositions;
 			FDestructionEvent E;
 			while (Queue->Dequeue(E))

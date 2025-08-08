@@ -340,7 +340,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel(
 			{
 				const FVector VoxelWorldPos = ChunkOrigin + FVector(LocalCoord) * VoxelSize;
 				FFadeResult FadeResult = ShapeData.ComputeFadeAndContainment(
-					VoxelWorldPos, InverseTransform, FadeThickness);
+					VoxelWorldPos, FadeThickness);
 				if (!FadeResult.bInside)
 					continue;
 
@@ -713,7 +713,7 @@ int32 FChunkData::ModifyDensityRecursive_Parallel_Multi(
 			for (const FPendingDigOperation* Op : SubOps)
 			{
 				const FTransform& Inverse = Op->Shape.GetInverseTransform();
-				const FFadeResult Fade = Op->Shape.ComputeFadeAndContainment(VoxelWorldPos, Inverse, VoxelSize);
+				const FFadeResult Fade = Op->Shape.ComputeFadeAndContainment(VoxelWorldPos, VoxelSize);
 				if (Fade.bInside)
 				{
 					AccumulatedStrength += Op->Strength * Fade.FadeFactor;

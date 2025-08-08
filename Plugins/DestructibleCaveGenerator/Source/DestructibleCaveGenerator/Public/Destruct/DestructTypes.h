@@ -3,6 +3,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Math/Vector.h" // FVector, FVector::GetTypeHash
+#include "Math/Quat.h"   // FQuat, FQuat::GetTypeHash
+#include "Math/Transform.h"
+#include "Hash/CityHash.h" // HashCombine, GetTypeHash helpers
 #include "DestructTypes.generated.h"
 
 UENUM(BlueprintType)
@@ -70,10 +74,61 @@ public:
 	// 초기 캐시 수동 호출 (EditAnywhere에서 변경된 값으로 적용하려면)
 	void UpdateCachedData();
 
-	FFadeResult ComputeFadeAndContainment(const FVector& WorldPoint, const FTransform& InverseTransform, float FadeThickness) const;
+	FFadeResult ComputeFadeAndContainment(const FVector& WorldPoint, float FadeThickness) const;
 
 
 };
+// 근사 비교 헬퍼
+inline bool NearlyEqual(float A, float B, float Tol = KINDA_SMALL_NUMBER) { return FMath::Abs(A - B) <= Tol; }
+inline bool NearlyEqual(const FVector& A, const FVector& B, float Tol = KINDA_SMALL_NUMBER) { return A.Equals(B, Tol); }
+
+// 동등 비교
+FORCEINLINE bool operator==(const FTerrainDestructShape& L, const FTerrainDestructShape& R)
+{
+	if (L.ShapeType != R.ShapeType) return false;
+
+	// 공통 파라미터 비교
+	bool bCommon =
+		NearlyEqual(L.Radius, R.Radius) &&
+		NearlyEqual(L.BoxHalfExtent, R.BoxHalfExtent) &&
+		NearlyEqual(L.ConeRadius, R.ConeRadius) &&
+		NearlyEqual(L.DistanceToBase, R.DistanceToBase) &&
+		NearlyEqual(L.DistanceToTip, R.DistanceToTip);
+
+	// (월드 트랜스폼까지 키에 포함하고 싶으면)
+	// FTransform은 직접 Equals가 없으니 구성요소로 비교
+	const FTransform& LW = L.GetTransform();
+	const FTransform& RW = R.GetTransform();
+	bCommon = bCommon &&
+		NearlyEqual(LW.GetLocation(), RW.GetLocation()) &&
+		(LW.GetRotation().Equals(RW.GetRotation(), KINDA_SMALL_NUMBER)) && // FQuat::Equals
+		NearlyEqual(LW.GetScale3D(), RW.GetScale3D());
+
+	return bCommon;
+}
+
+// 해시
+FORCEINLINE uint32 GetTypeHash(const FTerrainDestructShape& S)
+{
+	uint32 H = ::GetTypeHash(static_cast<uint8>(S.ShapeType));
+
+	// 파라미터들
+	H = HashCombine(H, GetTypeHash(S.Radius));
+	H = HashCombine(H, GetTypeHash(S.BoxHalfExtent));
+	H = HashCombine(H, GetTypeHash(S.ConeRadius));
+	H = HashCombine(H, GetTypeHash(S.DistanceToBase));
+	H = HashCombine(H, GetTypeHash(S.DistanceToTip));
+
+	// (월드 트랜스폼을 키에 포함하려면 — 포함하지 않으면 주석 처리)
+	const FTransform& W = S.GetTransform();
+	H = HashCombine(H, GetTypeHash(W.GetLocation()));
+	// 회전은 쿼터니언 성질 때문에 축약해서 해시: X,Y,Z,W를 조합
+	const FQuat Q = W.GetRotation();
+	H = HashCombine(H, HashCombine(::GetTypeHash(Q.X), HashCombine(::GetTypeHash(Q.Y), HashCombine(::GetTypeHash(Q.Z), ::GetTypeHash(Q.W)))));
+	H = HashCombine(H, GetTypeHash(W.GetScale3D()));
+
+	return H;
+}
 /**
  * Holds voxel positions grouped by material type.
  */
@@ -127,8 +182,8 @@ struct FDestructionEventContext
 	GENERATED_BODY()
 
 	/** Center of the destructive shape in world space */
-	UPROPERTY(BlueprintReadWrite, Category = "Destruction", meta = (ToolTip = "Shape used at destruct"))
-	FTerrainDestructShape DestructShape;
+	UPROPERTY(BlueprintReadWrite, Category = "Destruction", meta = (ToolTip = "Shapes used at destruct"))
+	TArray<FTerrainDestructShape> DestructShapes;
 
 	/** Chunk coordinate where the destruction occurred */
 	UPROPERTY(BlueprintReadWrite, Category = "Destruction", meta = (ToolTip = "Coordinate of the chunk that was affected by destruction."))

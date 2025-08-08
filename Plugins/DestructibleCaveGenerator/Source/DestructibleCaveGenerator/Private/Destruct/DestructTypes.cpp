@@ -70,10 +70,12 @@ void FTerrainDestructShape::UpdateCachedData()
 }
 
 
-FFadeResult FTerrainDestructShape::ComputeFadeAndContainment(const FVector& WorldPoint, const FTransform& InverseTransform, float FadeThickness) const
+FFadeResult FTerrainDestructShape::ComputeFadeAndContainment(const FVector& WorldPoint, float FadeThickness) const
 {
 	FFadeResult Result;
-	const FVector LocalPoint = InverseTransform.TransformPosition(WorldPoint);
+
+	// 월드 → 로컬(스케일/회전/위치 모두 포함)
+	const FVector LocalPoint = CachedInverseTransform.TransformPosition(WorldPoint);
 
 	switch (ShapeType)
 	{
@@ -81,28 +83,29 @@ FFadeResult FTerrainDestructShape::ComputeFadeAndContainment(const FVector& Worl
 		{
 			const float Dist = LocalPoint.Size();
 			const float FadeStart = Radius - FadeThickness;
-			const float FadeEnd = Radius;
+			const float FadeEnd   = Radius;
 
 			Result.FadeFactor = FMath::Clamp((FadeEnd - Dist) / FadeThickness, 0.f, 1.f);
-			Result.bInside = Dist <= Radius;
+			Result.bInside    = (Dist <= Radius);
 			break;
 		}
 	case ETerrainDestructShapeType::OBB:
 		{
 			const FVector AbsLocal = LocalPoint.GetAbs();
-			const FVector BoxExtent = this->BoxHalfExtent;
-			const FVector FadeStart = BoxExtent - FVector(FadeThickness);
+			const FVector Ext = BoxHalfExtent;
+			const FVector FadeStart = Ext - FVector(FadeThickness);
 			const FVector tVec = (FadeStart - AbsLocal) / FadeThickness;
 
 			Result.FadeFactor = FMath::Min3(
 				FMath::Clamp(tVec.X, 0.f, 1.f),
 				FMath::Clamp(tVec.Y, 0.f, 1.f),
-				FMath::Clamp(tVec.Z, 0.f, 1.f));
+				FMath::Clamp(tVec.Z, 0.f, 1.f)
+			);
 
-			Result.bInside = 
-				AbsLocal.X <= BoxExtent.X &&
-				AbsLocal.Y <= BoxExtent.Y &&
-				AbsLocal.Z <= BoxExtent.Z;
+			Result.bInside =
+				(AbsLocal.X <= Ext.X) &&
+				(AbsLocal.Y <= Ext.Y) &&
+				(AbsLocal.Z <= Ext.Z);
 			break;
 		}
 	case ETerrainDestructShapeType::Cone:
@@ -110,40 +113,28 @@ FFadeResult FTerrainDestructShape::ComputeFadeAndContainment(const FVector& Worl
 			const float R = ConeRadius;
 			const float TotalHeight = DistanceToBase + DistanceToTip;
 
-			// Handle zero-height cone to prevent division by zero
 			if (TotalHeight <= KINDA_SMALL_NUMBER)
 			{
-				break;
+				break; // 퇴각
 			}
-			
-			// 1. Check if the point is within the height range of the cone [-DistanceToBase, DistanceToTip]
+
 			const float x = LocalPoint.X;
 			if (x < -DistanceToBase || x > DistanceToTip)
 			{
-				break; // Point is outside the cone's height range
+				break; // 높이 범위 밖
 			}
-			
-			// 2. Calculate the cone's radius at the point's height (x)
-			// Radius is linearly interpolated from R at the base (x = -DistanceToBase) to 0 at the tip (x = DistanceToTip).
-			// The formula simplifies to: R * (DistanceToTip - x) / TotalHeight
-			const float RadiusAtLocalX = R * (DistanceToTip - x) / TotalHeight;
-			
-			// 3. Check if the point is inside the radius at that height
-			const float yzDist = FVector2D(LocalPoint.Y, LocalPoint.Z).Size();
 
-			Result.bInside = yzDist <= RadiusAtLocalX;
+			// x에서의 유효 반지름 (Base→Tip 선형감소)
+			const float RadiusAtX = R * (DistanceToTip - x) / TotalHeight;
+
+			const float yzDist = FVector2D(LocalPoint.Y, LocalPoint.Z).Size();
+			Result.bInside = (yzDist <= RadiusAtX);
 			if (Result.bInside)
 			{
-				// 4. If inside, calculate fade factor based on distance to the surface
-				Result.FadeFactor = FMath::Clamp((RadiusAtLocalX - yzDist) / FadeThickness, 0.f, 1.f);
+				Result.FadeFactor = FMath::Clamp((RadiusAtX - yzDist) / FadeThickness, 0.f, 1.f);
 			}
-			// If not inside, Result.FadeFactor remains 0.f by default
-			
 			break;
 		}
-
-
-
 	default:
 		break;
 	}

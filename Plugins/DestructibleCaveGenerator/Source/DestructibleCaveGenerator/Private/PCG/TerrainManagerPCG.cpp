@@ -35,6 +35,12 @@ void ATerrainManagerPCG::BeginPlay()
 
 void ATerrainManagerPCG::OnDestroy(const TArray<FDestructionEventContext>& Contexts)
 {
+	TSet<FTerrainDestructShape> Shapes;
+	for (const FDestructionEventContext& Context : Contexts)
+	{
+		for (FTerrainDestructShape Idx:Context.DestructShapes)
+			Shapes.Add(Idx);
+	}
 	for (const FDestructionEventContext& Context : Contexts)
 	{
 		FIntVector ChunkCoord = Context.ChunkCoord;
@@ -46,8 +52,8 @@ void ATerrainManagerPCG::OnDestroy(const TArray<FDestructionEventContext>& Conte
 			ATerrainChunkPCG* ChunkPCG = Cast<ATerrainChunkPCG>(*ChunkPtr);
 			if (ChunkPCG)
 			{
-				const FTerrainDestructShape& Shape = Context.DestructShape;
-				const FTransform InverseShapeTransform = Shape.GetTransform().Inverse();
+				//const FTerrainDestructShape& Shape = Context.DestructShape;
+				//const FTransform InverseShapeTransform = Shape.GetTransform().Inverse();
 				
 				 TArray<UInstancedStaticMeshComponent*> ISMComponents;
 				 ChunkPCG->GetComponents<UInstancedStaticMeshComponent>(ISMComponents);
@@ -65,13 +71,18 @@ void ATerrainManagerPCG::OnDestroy(const TArray<FDestructionEventContext>& Conte
 				 		Comp->GetInstanceTransform(i, InstanceLocalTransform);
 				 		FTransform InstanceWorldTransform = InstanceLocalTransform * CompTransform;
 				 		FVector WorldPosition = InstanceWorldTransform.GetLocation();
+				 		//FFadeResult FadeResult = Shape.ComputeFadeAndContainment(WorldPosition, ChunkManager->VoxelSize);
+						for (auto Shape:Shapes)
+						{
+							FFadeResult FadeResult = Shape.ComputeFadeAndContainment(WorldPosition, ChunkManager->VoxelSize);
+							if (FadeResult.bInside)
+							{
+								InstancesToRemove.Add(i);
+								bDestroyedAny = true;
+								break;
+							}
+						}
 
-				 		FFadeResult FadeResult = Shape.ComputeFadeAndContainment(WorldPosition, InverseShapeTransform, ChunkManager->VoxelSize);
-				 		if (FadeResult.bInside)
-				 		{
-				 			InstancesToRemove.Add(i);
-				 			bDestroyedAny = true;
-				 		}
 				 	}
 				 	if (bDestroyedAny)
 				 	{
