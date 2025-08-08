@@ -121,6 +121,7 @@ void UTerrainDestructComponent::QueueDestructionWithTransform(const FTransform& 
 	if (!ModifierManager)
 	{
 		UE_LOG(LogDCG, Warning, TEXT("UTerrainDestructComponent: Failed to find ModifierManager"));
+		return;
 	}
 
 	DestructShape.SetComponentWorldTransform(Transform);
