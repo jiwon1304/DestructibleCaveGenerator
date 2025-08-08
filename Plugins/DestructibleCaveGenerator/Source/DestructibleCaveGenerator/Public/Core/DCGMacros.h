@@ -1,12 +1,18 @@
 // Copyright 2025 J2K2. All Rights Reserved.
-// 관련 매크로
+
 #pragma once
+
 #include "Logging/LogMacros.h"
 
 // #define DCG_DISABLE_OPTIMIZATION UE_DISABLE_OPTIMIZATION
 // #define DCG_DISABLE_OPTIMIZATION
 
+// Voxels per chunk's corner.
+// Large value -> Fewer actors thus less overhead in chunk managing.
+// Small value -> Fewer voxels per chunk thus less overhead in modification.
+// Set large value when there is few chunk modifications.
 #define DCG_CHUNK_SIZE 32
+
 // for calculating vertex normal.
 // either using gradient or triangle normal
 #define DCG_CHUNK_MARGIN 1 
@@ -28,5 +34,4 @@ using FChunkVector = UE::Math::TIntVector3<int32>;
 // DEBUGS
 
 // #define DCG_IGNORE_Z_DISTANCE
-
 // #define DCG_ENABLE_LOD
