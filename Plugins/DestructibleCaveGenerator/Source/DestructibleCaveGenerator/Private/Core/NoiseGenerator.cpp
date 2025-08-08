@@ -6,8 +6,6 @@
 #include "Container/ThreadSafeMap.h"
 #include "Core/Noise/TerrainData.h"
 
-DCG_DISABLE_OPTIMIZATION
-
 UNoiseGenerator::UNoiseGenerator()
 {}
 
@@ -181,7 +179,7 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 	}
 	
 	FIntVector2 ChunkCoord2D = {ChunkCoord.X, ChunkCoord.Y};
-	using HeightMapType = TLinearArray2D<CHUNK_SIZE + 1, CHUNK_MARGIN, float>;
+	using HeightMapType = TLinearArray2D<DCG_CHUNK_SIZE + 1, DCG_CHUNK_MARGIN, float>;
 	static TThreadSafeMap<FHeightMapKey, HeightMapType> HeightMapMap;
 	
 	TArray<HeightMapType> UpperHeightMaps;
@@ -209,11 +207,11 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 				else
 				{
 					HeightMapType NewHeightMap;
-					for (int y = -CHUNK_MARGIN; y <= CHUNK_SIZE + CHUNK_MARGIN; ++y)
+					for (int y = -DCG_CHUNK_MARGIN; y <= DCG_CHUNK_SIZE + DCG_CHUNK_MARGIN; ++y)
 					{
-						for (int x = -CHUNK_MARGIN; x <= CHUNK_SIZE + CHUNK_MARGIN; ++x)
+						for (int x = -DCG_CHUNK_MARGIN; x <= DCG_CHUNK_SIZE + DCG_CHUNK_MARGIN; ++x)
 						{
-							FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
+							FIntVector ChunkOrigin = ChunkCoord * DCG_CHUNK_SIZE;
 							FIntVector LocalPosition = FIntVector(x,y,0);
 							FIntVector GridPos = ChunkOrigin + LocalPosition;
 							float SurfaceHeight = Generate2DNoise(*FoundInstance, FVector2D(GridPos.X, GridPos.Y));
@@ -241,11 +239,11 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 				else
 				{
 					HeightMapType NewHeightMap;
-					for (int y = -CHUNK_MARGIN; y <= CHUNK_SIZE + CHUNK_MARGIN; ++y)
+					for (int y = -DCG_CHUNK_MARGIN; y <= DCG_CHUNK_SIZE + DCG_CHUNK_MARGIN; ++y)
 					{
-						for (int x = -CHUNK_MARGIN; x <= CHUNK_SIZE + CHUNK_MARGIN; ++x)
+						for (int x = -DCG_CHUNK_MARGIN; x <= DCG_CHUNK_SIZE + DCG_CHUNK_MARGIN; ++x)
 						{
-							FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
+							FIntVector ChunkOrigin = ChunkCoord * DCG_CHUNK_SIZE;
 							FIntVector LocalPosition = FIntVector(x,y,0);
 							FIntVector GridPos = ChunkOrigin + LocalPosition;
 							float SurfaceHeight = Generate2DNoise(*FoundInstance, FVector2D(GridPos.X, GridPos.Y));
@@ -279,14 +277,14 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 	}
 
 	// 1. 모든 재질에 대한 DensityMap을 미리 생성하여 ChunkData에 추가합니다.
-	ChunkData->DensityMap.Reserve(TerrainDatas.Num());
+	ChunkData->DensityMap.SetNum(TerrainDatas.Num());
 	for (int32 i = 0; i < TerrainDatas.Num(); ++i)
 	{
-		ChunkData->DensityMap.Add(i, ChunkDensityArray());
+		ChunkData->DensityMap[i] = ChunkDensityArray();
 	}
 
 	const ChunkDensityArray TempVoxelIterator;
-	const FIntVector ChunkOrigin = ChunkCoord * CHUNK_SIZE;
+	const FIntVector ChunkOrigin = ChunkCoord * DCG_CHUNK_SIZE;
 
 	// --- Pass 1: Generate Base Terrains ---
 	for (const auto& Pair : TempVoxelIterator)
@@ -297,7 +295,7 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 		for (const int32 Index : BaseTerrainIndices)
 		{
 			const auto& Data = TerrainDatas[Index];
-			float Density = CHUNK_DENSITY_MIN;
+			float Density = DCG_CHUNK_DENSITY_MIN;
 
 			const float UpperHeight = Data->UseNoise2DUpperBound ? UpperHeightMaps[Index].Get(LocalPosition.X, LocalPosition.Y) * 16.f + Data->UpperBound : Data->UpperBound;
 			const float LowerHeight = Data->UseNoise2DLowerBound ? LowerHeightMaps[Index].Get(LocalPosition.X, LocalPosition.Y) * 16.f + Data->LowerBound : Data->LowerBound;
@@ -317,9 +315,9 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 					const float sdfLower = (GridPos.Z - LowerHeight) / Sharpness;
 					const float sdf = FMath::Min(sdfUpper, sdfLower);
 					
-					if (sdf < -1.0f) Density = CHUNK_DENSITY_MIN;
+					if (sdf < -1.0f) Density = DCG_CHUNK_DENSITY_MIN;
 					else if (sdf > 1.0f) Density = NoiseDensity;
-					else Density = FMath::Lerp(CHUNK_DENSITY_MIN, NoiseDensity, (sdf + 1.0f) * 0.5f);
+					else Density = FMath::Lerp(DCG_CHUNK_DENSITY_MIN, NoiseDensity, (sdf + 1.0f) * 0.5f);
 				}
 			}
 			else
@@ -344,7 +342,7 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 		for (const int32 Index : OreIndices)
 		{
 			const auto& Data = TerrainDatas[Index];
-			float Density = CHUNK_DENSITY_MIN;
+			float Density = DCG_CHUNK_DENSITY_MIN;
 
 			// 1. 이 광물이 속할 기반 지형의 인덱스를 찾습니다.
 			const int32* BaseTerrainIndexPtr = RowNameToIndexMap.Find(Data->BaseTerrainRowName);
@@ -372,9 +370,9 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 							const float sdfLower = (GridPos.Z - LowerHeight) / Sharpness;
 							const float sdf = FMath::Min(sdfUpper, sdfLower);
 							
-							if (sdf < -1.0f) Density = CHUNK_DENSITY_MIN;
+							if (sdf < -1.0f) Density = DCG_CHUNK_DENSITY_MIN;
 							else if (sdf > 1.0f) Density = NoiseDensity;
-							else Density = FMath::Lerp(CHUNK_DENSITY_MIN, NoiseDensity, (sdf + 1.0f) * 0.5f);
+							else Density = FMath::Lerp(DCG_CHUNK_DENSITY_MIN, NoiseDensity, (sdf + 1.0f) * 0.5f);
 						}
 					}
 					else
@@ -408,9 +406,9 @@ void UNoiseGenerator::FillChunkData(TSharedPtr<FChunkData> ChunkData, const FInt
 						const float sdfLower = (GridPos.Z - LowerHeight) / Sharpness;
 						const float sdf = FMath::Min(sdfUpper, sdfLower);
 							
-						if (sdf < -1.0f) Density = CHUNK_DENSITY_MIN;
+						if (sdf < -1.0f) Density = DCG_CHUNK_DENSITY_MIN;
 						else if (sdf > 1.0f) Density = NoiseDensity;
-						else Density = FMath::Lerp(CHUNK_DENSITY_MIN, NoiseDensity, (sdf + 1.0f) * 0.5f);
+						else Density = FMath::Lerp(DCG_CHUNK_DENSITY_MIN, NoiseDensity, (sdf + 1.0f) * 0.5f);
 					}
 				}
 				else

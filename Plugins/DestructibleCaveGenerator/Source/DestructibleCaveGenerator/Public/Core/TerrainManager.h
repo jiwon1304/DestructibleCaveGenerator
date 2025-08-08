@@ -61,11 +61,14 @@ public:
 
 	/*// 머티리얼 타입별 파괴 위치 큐
 	TMap<uint8, TArray<FVector>> MaterialDestructionPositions;*/
-private:
+protected:
 	//void InitDestructionFX();
 
 	bool bIsInitialized;
+
 public:
+	UPROPERTY(EditAnywhere, Category="LOD")
+	bool bUseLOD = false;
 	/** Immediately spawn destruction FX at given locations */
 	/*
 	UFUNCTION(BlueprintCallable, Category = "DestructionFX")
@@ -96,12 +99,6 @@ public:
 	/** 특정 영역 내 청크들 새로고침 */
 	UFUNCTION(BlueprintCallable, Category = "Cave System")
 	void RefreshChunksInBounds(const FBox& Bounds);
-
-	// 거리 기반 LOD 업데이트
-	// 메시 생성 및 로드
-	/** Updates terrain LODs based on ReferenceLocation */
-	UFUNCTION(BlueprintCallable,Category="LOD")
-	void UpdateLOD();
 
 	/** 플레이어가 소속한 청크의 좌표를 반환 */
 	/** Chunk coordinate where the player is located */
@@ -157,8 +154,9 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 	virtual void PostInitializeComponents()override;
 
-private:
-	
+protected:
+	/** Update reference coord / chunk coord */
+	void UpdateReferences();
 	// === 청크 재생성 관련 ===
 	
 	/** 재생성이 필요한 청크들 */
@@ -179,6 +177,7 @@ private:
 	UFUNCTION(CallInEditor, Category = "Terrain")
 	void RegenerateAllChunks();
 	/** 디버그 드로잉 */
+	void DrawDebug();
 	void DrawDebugBounds();
 	void DrawDebugPoints();
 	void DrawDebugGradients();

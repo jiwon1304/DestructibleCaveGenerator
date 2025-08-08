@@ -11,6 +11,10 @@ ULODCalculator::ULODCalculator()
 void ULODCalculator::CalculateLOD(const FIntVector& ReferenceChunkCoord, const FIntVector& TargetChunkCoord,
 	int& OutLODLevel, int& OutFace) const
 {
+#if DCG_MAX_LOD_LEVEL == 0
+	OutLODLevel = 0;
+	OutFace = -1;
+#else
 	FIntVector TargetToRef = ReferenceChunkCoord - TargetChunkCoord;
 
 	int dx = TargetToRef.X;
@@ -59,20 +63,13 @@ void ULODCalculator::CalculateLOD(const FIntVector& ReferenceChunkCoord, const F
 		// *** 오직 한 축만 최대 거리일 때만 방향 부여 ***
 		if (MaxAxisCount == 1)
 		{
-			if (Axes[MaxAxisIndex] > 0)
+			if (Axes[MaxAxisIndex] < 0)
 				OutFace = MaxAxisIndex;      // 0:X+, 1:Y+, 2:Z+
-			else if (Axes[MaxAxisIndex] < 0)
+			else if (Axes[MaxAxisIndex] > 0)
 				OutFace = MaxAxisIndex + 3;  // 3:X-, 4:Y-, 5:Z-
 			// 축 값이 0인 경우엔 방향 없음(실제로는 이 조건에 안걸림)
 		}
 		// 두 축 이상이 Chebyshev 최대라면(모서리나 꼭짓점), -1을 유지
 	}
-}
-
-void ULODCalculator::UpdateChunkLOD(const FIntVector& ChunkCoord, const FVector& ReferenceLocation)
-{
-}
-
-void ULODCalculator::CleanupLODCache()
-{
+#endif
 }

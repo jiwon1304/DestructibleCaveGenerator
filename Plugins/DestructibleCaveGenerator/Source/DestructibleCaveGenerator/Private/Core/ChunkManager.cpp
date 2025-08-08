@@ -118,9 +118,9 @@ FIntVector UChunkManager::WorldToChunkCoord(const FVector& WorldLocation) const
 {
 	// 월드 좌표 → 청크 좌표 변환 (음수 좌표도 정렬되도록)
 	return FIntVector(
-		FMath::FloorToInt(WorldLocation.X / (CHUNK_SIZE * VoxelSize)),
-		FMath::FloorToInt(WorldLocation.Y / (CHUNK_SIZE * VoxelSize)),
-		FMath::FloorToInt(WorldLocation.Z / (CHUNK_SIZE * VoxelSize))
+		FMath::FloorToInt(WorldLocation.X / (DCG_CHUNK_SIZE * VoxelSize)),
+		FMath::FloorToInt(WorldLocation.Y / (DCG_CHUNK_SIZE * VoxelSize)),
+		FMath::FloorToInt(WorldLocation.Z / (DCG_CHUNK_SIZE * VoxelSize))
 	);
 }
 
@@ -128,9 +128,9 @@ FVector UChunkManager::ChunkToWorldLocation(const FIntVector& ChunkCoord) const
 {
 	// 청크 좌표 → 월드 좌표 변환 (청크의 시작점 위치)
 	return FVector(
-		ChunkCoord.X * CHUNK_SIZE * VoxelSize,
-		ChunkCoord.Y * CHUNK_SIZE * VoxelSize,
-		ChunkCoord.Z * CHUNK_SIZE * VoxelSize
+		ChunkCoord.X * DCG_CHUNK_SIZE * VoxelSize,
+		ChunkCoord.Y * DCG_CHUNK_SIZE * VoxelSize,
+		ChunkCoord.Z * DCG_CHUNK_SIZE * VoxelSize
 	);
 }
 
@@ -190,7 +190,7 @@ TArray<ATerrainChunk*> UChunkManager::GetChunksInRadius(const FVector& Center, f
 		if (!Chunk) continue;
 
 		FVector Origin = ChunkToWorldLocation(Chunk->ChunkCoordinate);
-		FVector Extent = FVector(CHUNK_SIZE * VoxelSize);
+		FVector Extent = FVector(DCG_CHUNK_SIZE * VoxelSize);
 
 		FBox ChunkBox(Origin - Extent, Origin + Extent);
 		// 일단 AABB끼리 검사. 나중에 Sphere-Box 비교 찾으면 바꾸면 될듯
@@ -221,7 +221,7 @@ TArray<ATerrainChunk*> UChunkManager::GetChunksInBox(const FBox& Box)
 
 		//Chunk->GetActorBounds(false, Origin, Extent);
 		FVector Origin = ChunkToWorldLocation(Chunk->ChunkCoordinate);
-		FVector Extent = FVector(CHUNK_SIZE * VoxelSize);
+		FVector Extent = FVector(DCG_CHUNK_SIZE * VoxelSize);
 		FBox ChunkBox(Origin - Extent, Origin + Extent);
 
 		// 두 AABB가 겹치는지 검사
@@ -641,8 +641,8 @@ void UChunkManager::DrawDebugBounds(UWorld* World, FColor Color)
 		// 원하는 작업 수행
 		if (ATerrainChunk* Chunk = Pair.Value)
 		{
-			const FVector Origin = FVector(ChunkCoord) * CHUNK_SIZE * VoxelSize;
-			const FVector BoxExtent = FVector(CHUNK_SIZE * VoxelSize * 0.5f);
+			const FVector Origin = FVector(ChunkCoord) * DCG_CHUNK_SIZE * VoxelSize;
+			const FVector BoxExtent = FVector(DCG_CHUNK_SIZE * VoxelSize * 0.5f);
 
 			DrawDebugBox(
 				World,
@@ -666,7 +666,7 @@ void UChunkManager::DrawDebugPoints(UWorld* World, int Stride, mat_type MatType,
 
 		if (ATerrainChunk* Chunk = Pair.Value)
 		{
-			const FVector Origin = FVector(ChunkCoord) * CHUNK_SIZE * VoxelSize;
+			const FVector Origin = FVector(ChunkCoord) * DCG_CHUNK_SIZE * VoxelSize;
 			TSharedPtr<FChunkData> Data = ChunkDataMap[ChunkCoord];
 			if (Data == nullptr)
 			{
@@ -691,21 +691,22 @@ void UChunkManager::DrawDebugPoints(UWorld* World, int Stride, mat_type MatType,
 					if (Val <= IsoLevel)
 					{
 						// Blue (-) → Green (IsoValue)
-						float Alpha = FMath::Clamp((Val - CHUNK_DENSITY_MIN) / (IsoLevel - CHUNK_DENSITY_MIN), 0.f,
+						float Alpha = FMath::Clamp(FMath::Pow((Val - DCG_CHUNK_DENSITY_MIN) / (IsoLevel - DCG_CHUNK_DENSITY_MIN), 0.3), 0.f,
 						                           1.f);
 						Col = FLinearColor::LerpUsingHSV(FLinearColor::Blue, FLinearColor::Green, Alpha);
 					}
 					else
 					{
 						// Green (IsoValue) → Red (+)
-						float Alpha = FMath::Clamp((Val - IsoLevel) / (CHUNK_DENSITY_MAX - IsoLevel), 0.f, 1.f);
+						float Alpha = FMath::Clamp(FMath::Pow((Val - IsoLevel) / (DCG_CHUNK_DENSITY_MAX - IsoLevel), 0.3), 0.f, 1.f);
 						Col = FLinearColor::LerpUsingHSV(FLinearColor::Green, FLinearColor::Red, Alpha);
 					}
 
+					const float PointSize = 8.f;
 					DrawDebugPoint(
 						World,
 						Origin + FVector(Offset),
-						4.f * StrideSqrt,
+						PointSize * StrideSqrt,
 						Col.ToFColor(true)
 					);
 				}
@@ -724,7 +725,7 @@ void UChunkManager::DrawDebugGradients(UWorld* World, int Stride)
 
 		if (ATerrainChunk* Chunk = Pair.Value)
 		{
-			const FVector Origin = FVector(ChunkCoord) * CHUNK_SIZE * VoxelSize;
+			const FVector Origin = FVector(ChunkCoord) * DCG_CHUNK_SIZE * VoxelSize;
 			TSharedPtr<FChunkData> Data = ChunkDataMap[ChunkCoord];
 			if (Data == nullptr)
 			{

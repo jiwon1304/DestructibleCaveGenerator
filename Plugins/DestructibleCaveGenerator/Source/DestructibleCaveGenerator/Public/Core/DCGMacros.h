@@ -4,24 +4,29 @@
 #include "Logging/LogMacros.h"
 
 // #define DCG_DISABLE_OPTIMIZATION UE_DISABLE_OPTIMIZATION
-#define DCG_DISABLE_OPTIMIZATION
+// #define DCG_DISABLE_OPTIMIZATION
 
-#define CHUNK_SIZE 32
-// normal 계산을 위해서 필수. gradient 또는 polygon단위 normal 계산에 이용
-// gradient계산을 위해서는 1로 충분
-#define CHUNK_MARGIN 1 
-#define CHUNK_DENSITY_MIN -1.f
-#define CHUNK_DENSITY_MAX 1.f
+#define DCG_CHUNK_SIZE 32
+// for calculating vertex normal.
+// either using gradient or triangle normal
+#define DCG_CHUNK_MARGIN 1 
+#define DCG_CHUNK_DENSITY_MIN -1.f
+#define DCG_CHUNK_DENSITY_MAX 1.f
 
 /**
  * 2^MAX_LOD_LEVEL should be less than CHUNK_SIZE / 2
  * therefore, CHUNK_SIZE = 16 -> MAX_LOD_LEVEL should be <= 2
+ * if LOD_LEVEL is 0, LOD calculation will be disabled
  */
-#define MAX_LOD_LEVEL 3
+#define DCG_MAX_LOD_LEVEL 0
 
 DECLARE_LOG_CATEGORY_EXTERN(LogDCG, Display, All);
 
 using FChunkVector = UE::Math::TIntVector3<int32>;
-#define INVALID_CHUNKVECTOR FChunkVector(-INT32_MAX);
+#define DCG_INVALID_CHUNKVECTOR FChunkVector(-INT32_MAX);
+
+// DEBUGS
 
 // #define DCG_IGNORE_Z_DISTANCE
+
+// #define DCG_ENABLE_LOD

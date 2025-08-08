@@ -316,17 +316,17 @@ FGraphEventRef UChunkManagerTaskSystem::RequestMeshTasks(
 	}
 
 	Results->MeshData = MakeShared<FChunkStaticMeshData>();
-	Results->MeshData->Init(MAX_LOD_LEVEL + 1, OwnerManager->GetNumMaterials());
+	Results->MeshData->Init(DCG_MAX_LOD_LEVEL + 1, OwnerManager->GetNumMaterials());
 
 	FGraphEventArray TaskRefs;
 
-	for (int Level = 0; Level <= MAX_LOD_LEVEL; ++Level)
+	for (int Level = 0; Level <= DCG_MAX_LOD_LEVEL; ++Level)
 	{
 		FGraphEventRef LODTask = FFunctionGraphTask::CreateAndDispatchWhenReady(
 			[this, Results, Level]()
 			{
 				Results->ChunkData->DataLock.ReadLock();
-				FDensityArrays DensityArrays = Results->ChunkData->DensityMap.Array();
+				FDensityArrays DensityArrays = Results->ChunkData->DensityMap;
 				Results->ChunkData->DataLock.ReadUnlock();
 				MarchingCubes.GenerateMesh(
 					DensityArrays,

@@ -654,7 +654,7 @@ void UCustomProceduralMeshComponent::CreateMeshSection_LinearColor_NoUpdate(int3
 
 void UCustomProceduralMeshComponent::CreateMeshSection_LinearColor_MarkAsDirty()
 {
-	ProcMeshSections = ProcMeshSectionsBuffer;
+	ProcMeshSections = MoveTemp(ProcMeshSectionsBuffer);
 	UpdateLocalBounds(); // Update overall bounds
 	UpdateCollision(); // Mark collision as dirty
 	MarkRenderStateDirty(); // New section requires recreating scene proxy
@@ -942,6 +942,12 @@ bool UCustomProceduralMeshComponent::IsMeshSectionVisible(int32 SectionIndex) co
 int32 UCustomProceduralMeshComponent::GetNumSections() const
 {
 	return ProcMeshSections.Num();
+}
+
+void UCustomProceduralMeshComponent::SetNumSections(int NumSections)
+{
+	ProcMeshSections.SetNum(NumSections);
+	ProcMeshSectionsBuffer.SetNum(NumSections);
 }
 
 void UCustomProceduralMeshComponent::AddCollisionConvexMesh(TArray<FVector> ConvexVerts)

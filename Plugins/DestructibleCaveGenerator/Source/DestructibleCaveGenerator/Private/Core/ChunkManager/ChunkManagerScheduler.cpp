@@ -6,6 +6,7 @@
 #include "Chunk/TerrainChunk.h"
 #include "Core/TerrainManager.h"
 #include "Core/Scheduler/ChunkScheduler.h"
+#include "Mesh/LODCalculator.h"
 #include "Utils/ChunkUtils.h"
 
 void UChunkManagerScheduler::Initialize(ATerrainManager* InManager)
@@ -47,6 +48,31 @@ void UChunkManagerScheduler::UpdateChunks(const FVector& ReferenceLocation)
 	FillChunks(NoiseGenerator);
 	
 	if (bLogTimeBudget)TimeBudgetState.LogSectionTimes();
+
+#if DCG_MAX_LOD_LEVEL != 0
+	if (OwnerManager->bUseLOD)
+	{
+	    for (auto Pair : ActiveChunks)
+	    {
+    		FIntVector Coord = Pair.Key;
+    		ATerrainChunk* Chunk = Pair.Value;
+
+    		int32 Level, Face;
+    		OwnerManager->LODCalculator->CalculateLOD(ReferenceCoord, Coord, Level, Face);
+    		Chunk->UpdateLOD(Level, Face);
+	    }
+	}
+	else
+	{
+		for (auto Pair : ActiveChunks)
+		{
+			FIntVector Coord = Pair.Key;
+			ATerrainChunk* Chunk = Pair.Value;
+
+			Chunk->UpdateLOD(0, -1);
+		}
+	}
+#endif
 }
 
 void UChunkManagerScheduler::Release()

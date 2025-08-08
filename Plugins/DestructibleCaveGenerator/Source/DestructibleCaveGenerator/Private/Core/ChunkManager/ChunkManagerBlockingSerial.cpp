@@ -6,6 +6,7 @@
 #include "Chunk/TerrainChunk.h"
 #include "Core/NoiseGenerator.h"
 #include "Core/TerrainManager.h"
+#include "Mesh/LODCalculator.h"
 
 void UChunkManagerBlockingSerial::UpdateChunks(const FVector& ReferenceLocation)
 {
@@ -91,5 +92,33 @@ void UChunkManagerBlockingSerial::UpdateChunks(const FVector& ReferenceLocation)
 	for (ATerrainChunk* Chunk : ChunksToProcess)
 	{
 		Chunk->UploadMesh();
+	}
+
+	if (IsReferenceChunkCoordChanged())
+	{
+#if DCG_MAX_LOD_LEVEL != 0
+		if (OwnerManager->bUseLOD)
+		{
+			for (auto Pair : ActiveChunks)
+			{
+				FIntVector Coord = Pair.Key;
+				ATerrainChunk* Chunk = Pair.Value;
+
+				int32 Level, Face;
+				OwnerManager->LODCalculator->CalculateLOD(ReferenceCoord, Coord, Level, Face);
+				Chunk->UpdateLOD(Level, Face);
+			}
+		}
+		else
+		{
+			for (auto Pair : ActiveChunks)
+			{
+				FIntVector Coord = Pair.Key;
+				ATerrainChunk* Chunk = Pair.Value;
+
+				Chunk->UpdateLOD(0, -1);
+			}
+		}
+#endif
 	}
 }

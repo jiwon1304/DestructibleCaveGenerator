@@ -20,7 +20,7 @@ public:
 
 	// LOD 레벨 설정
 	UPROPERTY(EditAnywhere, BlueprintReadWrite,Category="LOD")
-	int LODDistance = 2;
+	int LODDistance = 1;
 
 	// LOD 계산
 	UFUNCTION(BlueprintPure,Category="LOD")
@@ -30,14 +30,6 @@ public:
 	// 청크별 LOD 캐시
 	// UPROPERTY()
 	// TMap<FIntVector, struct FLODData> LODCache;
-
-	// LOD 상태 업데이트
-	UFUNCTION(BlueprintCallable,Category="LOD")
-	void UpdateChunkLOD(const FIntVector& ChunkCoord, const FVector& ReferenceLocation);
-
-	// 캐시 정리
-	UFUNCTION(BlueprintCallable,Category="LOD")
-	void CleanupLODCache();
 
 private:
 	// Lazy 정점 정리 타이머

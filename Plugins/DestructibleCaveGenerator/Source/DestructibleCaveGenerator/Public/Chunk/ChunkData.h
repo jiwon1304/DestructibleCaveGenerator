@@ -30,9 +30,11 @@ struct FVoxelData
 // using ChunkVoxelDataArray = TMortonArray32<FVoxelData, CHUNK_SIZE + 1, CHUNK_MARGIN>;
 
 // Voxel storage per material type
-using ChunkDensityArray = TLinearArray3D<float, CHUNK_SIZE + 1, CHUNK_MARGIN>;
-using ChunkVoxelDataArray = TLinearArray3D<FVoxelData, CHUNK_SIZE + 1, CHUNK_MARGIN>;
-using ChunkMaterialArray = TLinearArray3D<mat_type, CHUNK_SIZE + 1, CHUNK_MARGIN>;
+using ChunkDensityArray = TLinearArray3D<float, DCG_CHUNK_SIZE + 1, DCG_CHUNK_MARGIN>;
+using ChunkVoxelDataArray = TLinearArray3D<FVoxelData, DCG_CHUNK_SIZE + 1, DCG_CHUNK_MARGIN>;
+using ChunkMaterialArray = TLinearArray3D<mat_type, DCG_CHUNK_SIZE + 1, DCG_CHUNK_MARGIN>;
+using FDensityArrays = TArray<ChunkDensityArray>;
+using FVoxelDataArrays = TArray<ChunkVoxelDataArray>;
 
 /**
  * 청크 내부의 정보
@@ -61,9 +63,9 @@ public:
 	// ChunkVoxelDataArray VoxelData;
 
 	/** Per-material scalar field density data */
-	TMap<mat_type, ChunkDensityArray> DensityMap;
+	FDensityArrays DensityMap;
 	/** Per-material voxel metadata (e.g., biome, hardness) */
-	TMap<mat_type, ChunkVoxelDataArray> DataMap;
+	FVoxelDataArrays DataMap;
 
 	/** Array with maximum density */
 	ChunkDensityArray MaxDensityArray;
@@ -130,12 +132,10 @@ public:
 	/** Loads chunk data from raw bytes (from disk) */
 	void DeserializeFromBytes(const TArray<uint8>& InBytes);
 
-	/** Returns a set of all material types present in the chunk */
-	TSet<uint8> CollectUsedMaterialTypes() const;
-	ChunkDensityArray GetMaxDensity(ChunkMaterialArray& OutMaterials) const;
 	/** Creates max-density field across all material layers */
 	void UpdateMaxDensity();
-
+	ChunkDensityArray GetMaxDensity(ChunkMaterialArray& OutMaterials) const;
+	
 	/** Sets the same density for the given coordinate across all material arrays */
 	void SetDensityForAllArrays(int16 x, int16 y, int16 z, float InDensity)
 	{
@@ -145,21 +145,21 @@ public:
 	/** Sets the same density for the given coordinate across all material arrays */
 	void SetDensityForAllArrays(FIntVector Coord, float InDensity)
 	{
-		for (auto& Pair : DensityMap)
+		for (ChunkDensityArray& Array : DensityMap)
 		{
-			Pair.Value.Set(Coord, InDensity);
+			Array.Set(Coord, InDensity);
 		}
 	}
 
 	/** Applies a lambda to modify density at Coord for all material types */
-	void ApplyForAllMaterials(FIntVector Coord, const TFunction<float(mat_type, float)>& Func)
+	void ApplyForAllArrays(FIntVector Coord, const TFunction<float(mat_type, float)>& Func)
 	{
-		for (auto& Pair : DensityMap)
+		for (uint8 mat_type = 0; mat_type < DensityMap.Num(); ++mat_type)
 		{
-			mat_type Type = Pair.Key;
-			float Density = Pair.Value.Get(Coord);
-			Density = Func(Type, Density);
-			Pair.Value.Set(Coord, Density);
+			ChunkDensityArray& Array = DensityMap[mat_type];
+			float Density = Array.Get(Coord);
+			Density = Func(mat_type, Density);
+			Array.Set(Coord, Density);
 		}
 	}
 
@@ -174,7 +174,7 @@ private:
 		const FTerrainDestructShape& ShapeData, const FTransform& ShapeTransform,
 		const FTransform& InverseTransform,
 		float Strength,
-		TMap<mat_type, ChunkDensityArray>& OutDensityMap,
+		FDensityArrays& OutDensityMap,
 		TQueue<FDestructionEvent, EQueueMode::Mpsc>* OutDestructionEvents = nullptr,
 		int32 CurrentDepth = 0,
 		int32 MaxDepth = 2);
@@ -182,7 +182,7 @@ private:
 		const FIntVector& Min, const FIntVector& Max,
 		int32 Size, float VoxelSize, const FVector& ChunkOrigin,
 		const TArray<const FPendingDigOperation*>& Ops,
-		TMap<mat_type, ChunkDensityArray>& OutDensityMap,
+		FDensityArrays& OutDensityMap,
 		TQueue<FDestructionEvent, EQueueMode::Mpsc>* OutDestructionEvents = nullptr,
 		int32 CurrentDepth=0,
 		int32 MaxDepth = 2);

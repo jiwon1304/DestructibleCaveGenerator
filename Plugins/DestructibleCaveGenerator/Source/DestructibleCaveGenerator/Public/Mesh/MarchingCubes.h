@@ -14,13 +14,14 @@ enum class EMarchingCubesType : uint8
 	Legacy			UMETA(DisplayName="FMarchingCubes"),
 	VoxelMesher		UMETA(DisplayName="VoxelMesher"),
 	TransVoxel		UMETA(DisplayName="TransVoxel"),
-	// Regular			UMETA(DisplayName="Regular"),
-	// Transition		UMETA(DisplayName="Transition"),
+#if DCG_MAX_LOD_LEVEL != 0
+	Regular			UMETA(DisplayName="Regular"),
+	Transition		UMETA(DisplayName="Transition"),
+#endif
 	// GPU				UMETA(DisplayName="GPU")
 };
 
-using FDensityArrays = TArray<TPair<mat_type, ChunkDensityArray>>;
-
+// using FDensityArrays = TArray<TPair<mat_type, ChunkDensityArray>>;
 /**
  * 
  */
@@ -30,14 +31,17 @@ struct DESTRUCTIBLECAVEGENERATOR_API FCaveMarchingCubes
 	GENERATED_BODY()
 
 public:
-	void GenerateMesh(const FDensityArrays& DensityArrays, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
+	/**
+	 * To avoid data race, we should copy the array
+	 */
+	void GenerateMesh(const FDensityArrays DensityArrays, int32 LODLevel, FChunkLODLevel& OutMultiMesh);
 	
 	UPROPERTY(EditAnywhere,Category="Marching Cubes")
 	EMarchingCubesType Type=EMarchingCubesType::VoxelMesher;
 
 	/** UV TexCoord is wrapped within this value. To avoid discontinuous uv, set this value as a divisor of CHUNK_SIZE(32) */
 	UPROPERTY(EditAnywhere, Category="Textures")
-	int UVStride = CHUNK_SIZE;
+	int UVStride = DCG_CHUNK_SIZE;
 	
 private:
 	void GenerateMeshLegacy(const FDensityArrays& DensityArrays, int32 LODLevel, FChunkLODLevel& OutMultiMesh);

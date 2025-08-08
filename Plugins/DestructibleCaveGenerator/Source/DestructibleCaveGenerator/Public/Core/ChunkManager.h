@@ -269,7 +269,7 @@ protected:
 
 	bool IsReferenceChunkCoordChanged() const { return ReferenceCoord != LastReferenceCoord; }
 	
-	FChunkVector ReferenceCoord = /*FChunkVector::ZeroValue*/INVALID_CHUNKVECTOR;
+	FChunkVector ReferenceCoord = /*FChunkVector::ZeroValue*/DCG_INVALID_CHUNKVECTOR;
 	FChunkVector LastReferenceCoord/* = INVALID_CHUNKVECTOR*/;
 	
 	void GetChunksToLoad(TArray<FChunkVector>& ChunkCoords) const;

@@ -166,18 +166,9 @@ void ATerrainManager::Tick(float DeltaTime)
 	}
 	
 	Super::Tick(DeltaTime);
-	// 플레이어 위치 업데이트
-	if (APlayerController* PlayerController = GetWorld()->GetFirstPlayerController())
-	{
-		if (APawn* PlayerPawn = PlayerController->GetPawn())
-		{
-			ReferenceLocation = PlayerPawn->GetActorLocation();
-		}
-		// const FVector CamLoc = PlayerController->PlayerCameraManager->GetCameraLocation();
-		// const FVector CamForward = PlayerController->PlayerCameraManager->GetActorForwardVector();
-		// //ChunkManager->ChunkScheduler->UpdateCameraInfo(CamLoc, CamForward);
-		// ChunkManager->ChunkScheduler->UpdateCameraViewProjection(GetWorld());
-	}
+
+	UpdateReferences();
+	
 	//if (ChunkManager->ChunkLoadMode==EChunkLoadMode::ScheduledTask)ChunkManager->ChunkScheduler->ProcessGenQueue();
 
 	//미완료 파괴 처리
@@ -187,46 +178,13 @@ void ATerrainManager::Tick(float DeltaTime)
 
 	ChunkManager->UpdateChunkStreaming(ReferenceLocation);
 
-	// 거리 기반 LOD 업데이트
-	UpdateLOD();
-
-	if (bDrawBounds)
-	{
-		DrawDebugBounds();
-	}
-	if (bDrawDebugPoint)
-	{
-		DrawDebugPoints();
-	}
-	if (bDrawDebugGradient)
-	{
-		DrawDebugGradients();
-	}
 	//FlushDestructionFX();
-}
-
-void ATerrainManager::UpdateLOD()
-{
-	// if (ChunkManager && LODCalculator)
-	// {
-	// 	for (ATerrainChunk* Chunk : ChunkManager->ChunkPool->RentedChunks)
-	// 	{
-	// 		// 메시를 새로 생성 필요
-	// 		if (Chunk->ChunkState == EChunkState::LoadingMesh)
-	// 		{
-	// 			Chunk->PrepareMesh(Chunk->CurrentLOD);
-	// 			Chunk->GenerateMesh();
-	// 			Chunk->ChunkState = EChunkState::Loaded;
-	// 		}
-	// 	}
-	// 	// 거리 기반으로 LOD 계산 및 적용
-	// 	// 예시: ChunkManager->UpdateChunksLOD(ReferenceLocation, RenderDistance, LODCalculator);
-	// }
+	DrawDebug();
 }
 
 FIntVector ATerrainManager::GetReferenceChunkCoord() const
 {
-	return FIntVector(ReferenceLocation / (CHUNK_SIZE * ChunkManager->VoxelSize));
+	return FIntVector(ReferenceLocation / (DCG_CHUNK_SIZE * ChunkManager->VoxelSize));
 }
 
 void ATerrainManager::PostInitializeComponents()
@@ -241,6 +199,18 @@ void ATerrainManager::PostInitializeComponents()
 	check(NoiseGenerator);
 	check(LODCalculator);
 	check(ModifierManager);
+}
+
+void ATerrainManager::UpdateReferences()
+{
+	// 플레이어 위치 업데이트
+	if (APlayerController* PlayerController = GetWorld()->GetFirstPlayerController())
+	{
+		if (APawn* PlayerPawn = PlayerController->GetPawn())
+		{
+			ReferenceLocation = PlayerPawn->GetActorLocation();
+		}
+	}
 }
 
 void ATerrainManager::SaveChunkToDisk(const FIntVector& ChunkCoord)
@@ -265,6 +235,22 @@ void ATerrainManager::RegenerateAllChunks()
 {
 	ChunkManager->Reset();
 	NoiseGenerator->Reset();
+}
+
+void ATerrainManager::DrawDebug()
+{
+	if (bDrawBounds)
+	{
+		DrawDebugBounds();
+	}
+	if (bDrawDebugPoint)
+	{
+		DrawDebugPoints();
+	}
+	if (bDrawDebugGradient)
+	{
+		DrawDebugGradients();
+	}
 }
 
 void ATerrainManager::DrawDebugBounds()

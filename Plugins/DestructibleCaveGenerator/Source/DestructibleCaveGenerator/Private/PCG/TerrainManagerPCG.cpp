@@ -87,9 +87,9 @@ void ATerrainManagerPCG::OnDestroy(const TArray<FDestructionEventContext>& Conte
 
 void ATerrainManagerPCG::SaveISM(FIntVector ChunkCoord, ATerrainChunk* Chunk)
 {
-	// SaveISMInternal(ChunkCoord, Chunk);
-	FISMRequest Request = {ChunkCoord, Chunk};
-	PendingSaveQueue.Enqueue(Request);
+	SavePCGInternal(ChunkCoord, Chunk);
+	// FISMRequest Request = {ChunkCoord, Chunk};
+	// PendingSaveQueue.Enqueue(Request);
 	// 멀티쓰레딩 환경에서 남아있는 경우가 발생함.
 	Chunk->OnUploadMeshDoneSignature.RemoveDynamic(this, &ATerrainManagerPCG::LoadISM);
 }
@@ -138,7 +138,16 @@ void ATerrainManagerPCG::Reset()
 
 void ATerrainManagerPCG::LoadPCGInternal(const FIntVector& ChunkCoord, ATerrainChunk* Chunk)
 {
-	check(ChunkCoord == Chunk->ChunkCoordinate)
+	// check(ChunkCoord == Chunk->ChunkCoordinate)
+	// chunk has changed after request;
+	if (ChunkCoord != Chunk->ChunkCoordinate)
+	{
+		UE_LOG(LogDCG, Warning, TEXT("Chunk has changed after load request. Request : (%d, %d, %d), Actor : (%d, %d, %d)\n"
+							   "This happens when the chunk is prepared to load but not loaded eventually. "
+							   "Usually, the player is crossing the chunk bounds too frequently."),
+			ChunkCoord.X, ChunkCoord.Y, ChunkCoord.Z, Chunk->ChunkCoordinate.X, Chunk->ChunkCoordinate.Y, Chunk->ChunkCoordinate.Z);
+		return;	
+	}
 	TUniquePtr<FChunkPCGData>& DataPtr = PCGDataMap[ChunkCoord];
 	// if (!DataPtr || !DataPtr->IsValid())
 	// {
@@ -165,6 +174,8 @@ void ATerrainManagerPCG::LoadPCGInternal(const FIntVector& ChunkCoord, ATerrainC
 
 void ATerrainManagerPCG::SavePCGInternal(const FIntVector& ChunkCoord, ATerrainChunk* Chunk)
 {
+	// this function is called after chunk has been 
+	
 	TArray<UInstancedStaticMeshComponent*> ISMComponents;
 	Chunk->GetComponents<UInstancedStaticMeshComponent>(ISMComponents);
 
@@ -227,7 +238,7 @@ void ATerrainManagerPCG::ProcessISM()
 			}
 			else
 			{
-				check(1)
+				check(0)
 			}
 
 			TUniquePtr<FChunkPCGData>& DataPtr = PCGDataMap.FindOrAdd(RestoreReq.ChunkCoord);

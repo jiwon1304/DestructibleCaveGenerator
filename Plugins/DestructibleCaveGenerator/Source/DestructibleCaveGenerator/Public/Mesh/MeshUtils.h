@@ -93,7 +93,7 @@ void SeparateBorders(const FVoxelMesher* Generator, FChunkMeshSectionBorders& Re
 	FVoxelMesher::FVoxelAlignedBox3d Interior =
 		FVoxelMesher::FVoxelAlignedBox3d(
 			FTransvoxelRegular::FVoxelVector(Step),
-			FTransvoxelRegular::FVoxelVector(CHUNK_SIZE - Step));
+			FTransvoxelRegular::FVoxelVector(DCG_CHUNK_SIZE - Step));
 
 	for (int i = 0; i < std::size(Regular.Borders); i++)
 	{
@@ -104,27 +104,27 @@ void SeparateBorders(const FVoxelMesher* Generator, FChunkMeshSectionBorders& Re
 		{
 		case 0: // XMinus (x == 0 ~ Step)
 			TransitionMin = FTransvoxelRegular::FVoxelVector(0, 0, 0);
-			TransitionMax = FTransvoxelRegular::FVoxelVector(Step, CHUNK_SIZE, CHUNK_SIZE);
+			TransitionMax = FTransvoxelRegular::FVoxelVector(Step, DCG_CHUNK_SIZE, DCG_CHUNK_SIZE);
 			break;
 		case 1: // YMinus (y == 0 ~ Step)
 			TransitionMin = FTransvoxelRegular::FVoxelVector(0, 0, 0);
-			TransitionMax = FTransvoxelRegular::FVoxelVector(CHUNK_SIZE, Step, CHUNK_SIZE);
+			TransitionMax = FTransvoxelRegular::FVoxelVector(DCG_CHUNK_SIZE, Step, DCG_CHUNK_SIZE);
 			break;
 		case 2: // ZMinus (z == 0 ~ Step)
 			TransitionMin = FTransvoxelRegular::FVoxelVector(0, 0, 0);
-			TransitionMax = FTransvoxelRegular::FVoxelVector(CHUNK_SIZE, CHUNK_SIZE, Step);
+			TransitionMax = FTransvoxelRegular::FVoxelVector(DCG_CHUNK_SIZE, DCG_CHUNK_SIZE, Step);
 			break;
 		case 3: // XPlus (x == CHUNK_SIZE - Step ~ CHUNK_SIZE)
-			TransitionMin = FTransvoxelRegular::FVoxelVector(CHUNK_SIZE - Step, 0, 0);
-			TransitionMax = FTransvoxelRegular::FVoxelVector(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
+			TransitionMin = FTransvoxelRegular::FVoxelVector(DCG_CHUNK_SIZE - Step, 0, 0);
+			TransitionMax = FTransvoxelRegular::FVoxelVector(DCG_CHUNK_SIZE, DCG_CHUNK_SIZE, DCG_CHUNK_SIZE);
 			break;
 		case 4: // YPlus (y == CHUNK_SIZE - Step ~ CHUNK_SIZE)
-			TransitionMin = FTransvoxelRegular::FVoxelVector(0, CHUNK_SIZE - Step, 0);
-			TransitionMax = FTransvoxelRegular::FVoxelVector(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
+			TransitionMin = FTransvoxelRegular::FVoxelVector(0, DCG_CHUNK_SIZE - Step, 0);
+			TransitionMax = FTransvoxelRegular::FVoxelVector(DCG_CHUNK_SIZE, DCG_CHUNK_SIZE, DCG_CHUNK_SIZE);
 			break;
 		case 5: // ZPlus (z == CHUNK_SIZE - Step ~ CHUNK_SIZE)
-			TransitionMin = FTransvoxelRegular::FVoxelVector(0, 0, CHUNK_SIZE - Step);
-			TransitionMax = FTransvoxelRegular::FVoxelVector(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
+			TransitionMin = FTransvoxelRegular::FVoxelVector(0, 0, DCG_CHUNK_SIZE - Step);
+			TransitionMax = FTransvoxelRegular::FVoxelVector(DCG_CHUNK_SIZE, DCG_CHUNK_SIZE, DCG_CHUNK_SIZE);
 			break;
 		}
 		FVoxelMesher::FVoxelAlignedBox3d Bounds = FVoxelMesher::FVoxelAlignedBox3d(TransitionMin, TransitionMax);
@@ -185,7 +185,7 @@ void SeparateInterior(const FVoxelMesher* Generator, FMeshData& Interior)
 	FVoxelMesher::FVoxelAlignedBox3d Bounds =
 		FVoxelMesher::FVoxelAlignedBox3d(
 			FTransvoxelRegular::FVoxelVector(Step),
-			FTransvoxelRegular::FVoxelVector(CHUNK_SIZE - Step));
+			FTransvoxelRegular::FVoxelVector(DCG_CHUNK_SIZE - Step));
 
 	TMap<int32, int32> VertexMap; // 원본 인덱스 → 새 인덱스
 	// 정점 변환
@@ -240,7 +240,7 @@ void SeparateBordersFull(const FVoxelMesher* Generator, FMeshData& Interior)
 	FVoxelMesher::FVoxelAlignedBox3d Bounds =
 		FVoxelMesher::FVoxelAlignedBox3d(
 			FTransvoxelRegular::FVoxelVector(Step),
-			FTransvoxelRegular::FVoxelVector(CHUNK_SIZE - Step));
+			FTransvoxelRegular::FVoxelVector(DCG_CHUNK_SIZE - Step));
 
 	TMap<int32, int32> VertexMap; // 원본 인덱스 → 새 인덱스
 	// 정점 변환

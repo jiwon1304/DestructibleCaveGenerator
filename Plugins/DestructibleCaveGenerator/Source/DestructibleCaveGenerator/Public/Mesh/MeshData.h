@@ -97,7 +97,7 @@ struct FChunkLODLevel
 	GENERATED_BODY()
 
 	UPROPERTY(/*EditAnywhere, BlueprintReadWrite*/)
-	TMap<uint8, FChunkMaterialSection> MaterialSections;
+	TArray<FChunkMaterialSection> MaterialSections;
 };
 
 /**
@@ -117,12 +117,15 @@ struct FChunkStaticMeshData
 	/** does not empty */
 	void Init(int32 NumLOD, uint8 NumMaterials)
 	{
+		LODLevels = {};
+		MaxDensityMesh = {};
 		LODLevels.SetNum(NumLOD);
+
 		for (FChunkLODLevel& LODLevel : LODLevels)
 		{
 			for (uint8 MatType = 0; MatType < NumMaterials; MatType++)
 			{
-				LODLevel.MaterialSections.Add(MatType);
+				LODLevel.MaterialSections.SetNum(NumMaterials);
 			}
 		}
 	}

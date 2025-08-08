@@ -92,8 +92,10 @@ public:
 	/** Mark as dirty for ProcedurlaMeshComponent */
 	void MarkAsDirtyMesh();
 
+#if DCG_MAX_LOD_LEVEL != 0
 	/** Update LOD. */
 	void UpdateLOD(int32 NewLOD, int32 NewFace);
+#endif
 	
 	/** Clear procedural mesh sections */
 	void ClearMesh();
@@ -171,18 +173,54 @@ public:
 
 	void LoadMeshData(FChunkStaticMeshData InMeshData);
 
+	// LODs
 private:
 	/** Current LOD level used for this chunk */
-	UPROPERTY(VisibleAnywhere,Category="Terrain Chunk", meta=(ToolTip="Current LOD level assigned to this chunk."))
-	int32 CurrentLOD = 0;
+	UPROPERTY(EditAnywhere,Category="LOD", meta=(ToolTip="Current LOD level assigned to this chunk."))
+	int32 ChunkLOD = 0;
 
 	/**
 	 * Direction to higher LOD chunk for transition cells
 	 * -1 if transition cell is not needed.
 	 */
-	UPROPERTY(VisibleAnywhere,Category="Terrain Chunk", meta=(ToolTip="Current LOD level assigned to this chunk."))
-	int32 CurrentLODFace = -1;
+	UPROPERTY(EditAnywhere,Category="LOD", meta=(ToolTip="Current LOD level assigned to this chunk."))
+	int32 ChunkLODFace = -1;
 
 	/** UploadMesh but only for borders. */
-	void UploadMeshFace();
+	// void UploadMeshFace();
+
+#if DCG_MAX_LOD_LEVEL != 0
+public:
+	// (Interior + RegularBorder + TransitionBorder) * {LOD levels rather than LOD0} + {LOD 0}
+	static constexpr int32 NumSectionsPerMaterial = (1 + 1 + 6) * MAX_LOD_LEVEL + 1;
+
+	void OnLODChanged()
+	{
+		if (ChunkLOD >= 0 && ChunkLOD <= MAX_LOD_LEVEL && ChunkLODFace >= -1 && ChunkLODFace <= 6)
+		{
+			UpdateLOD(ChunkLOD, ChunkLODFace);
+		}
+	}
+
+#if WITH_EDITOR
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override
+	{
+		Super::PostEditChangeProperty(PropertyChangedEvent);
+
+		FProperty* Property = PropertyChangedEvent.Property;
+		if (Property)
+		{
+			const FName PropertyName = Property->GetFName();
+
+			// CurrentLOD가 변경되었을 때 함수 실행
+			if (PropertyName == GET_MEMBER_NAME_CHECKED(ATerrainChunk, ChunkLOD)
+				|| PropertyName == GET_MEMBER_NAME_CHECKED(ATerrainChunk, ChunkLODFace))
+			{
+
+				OnLODChanged();
+			}
+		}
+	}
+#endif
+#endif
 };

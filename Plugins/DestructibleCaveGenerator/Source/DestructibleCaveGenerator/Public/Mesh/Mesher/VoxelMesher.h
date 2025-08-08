@@ -62,7 +62,7 @@ public:
 	/**
 	 * Multiplier for UV Sampling.
 	 */
-	int UVMultiplier = CHUNK_SIZE;
+	int UVMultiplier = DCG_CHUNK_SIZE;
 
 	/**
 	 *  Use multi-threading? Generally a good idea unless problem is very small or
@@ -790,7 +790,7 @@ protected:
 	    }*/
 	// --- 3. Box Mapping UV 계산 및 정점/삼각형 최종 추가 ---
 		
-    const double CS = UVMultiplier > 0 ? UVMultiplier : CHUNK_SIZE;
+    const double CS = UVMultiplier > 0 ? UVMultiplier : DCG_CHUNK_SIZE;
 
     // 삼각형을 순회하며 Box-Mapping UV를 적용합니다.
     for (const TArray<FVoxelIndex3i>& TriangleList : TriangleSectionLists)

@@ -376,6 +376,7 @@ FText UPCGGetTerrainMeshDataSettings::GetDefaultNodeTitle() const
 {
 	return LOCTEXT("NodeTitle", "Get Terrain Mesh Data");
 }
+#endif // WITH_EDITOR
 
 TArray<FPCGPinProperties> UPCGGetTerrainMeshDataSettings::OutputPinProperties() const
 { 
@@ -384,7 +385,6 @@ TArray<FPCGPinProperties> UPCGGetTerrainMeshDataSettings::OutputPinProperties() 
 
 	return PinProperties;
 }
-#endif // WITH_EDITOR
 
 FPCGElementPtr UPCGGetTerrainMeshDataSettings::CreateElement() const
 {

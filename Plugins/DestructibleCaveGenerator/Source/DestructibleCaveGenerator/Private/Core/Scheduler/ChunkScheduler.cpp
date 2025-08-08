@@ -473,7 +473,7 @@ bool UChunkScheduler::IsInViewFrustum(ATerrainChunk* Chunk) const
 	// 1. 박스의 반경(Extent) 계산
 	// ChunkManager->VoxelSize: 복셀 하나의 크기
 	// CHUNK_SIZE: 한 청크에 들어가는 복셀 개수 (예: 32)
-	const float HalfSize = CHUNK_SIZE * ChunkManager->VoxelSize * 0.5f;
+	const float HalfSize = DCG_CHUNK_SIZE * ChunkManager->VoxelSize * 0.5f;
 	const FVector BoxExtent(HalfSize);
 
 	// 2. 박스의 중심(Center) 좌표 계산

@@ -4,8 +4,6 @@
 
 #include "Core/DCGMacros.h"
 
-DCG_DISABLE_OPTIMIZATION
-
 void FTransvoxelRegular::initialize_cell(FRegularCell& Cell, const FVoxelVector3i& Idx)
 {
 	Cell.i[0] = FVoxelVector3i(Idx.X + 0   , Idx.Y + 0   , Idx.Z + 0   );

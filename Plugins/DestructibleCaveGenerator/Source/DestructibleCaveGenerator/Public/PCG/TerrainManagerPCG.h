@@ -126,7 +126,7 @@ protected:
 	void FlushPCG() const;
 
 private:
-	FChunkVector LastReferenceCoord = INVALID_CHUNKVECTOR;
+	FChunkVector LastReferenceCoord = DCG_INVALID_CHUNKVECTOR;
 
 	bool IsReferenceCoordChanged(FChunkVector NewReferenceCoord);
 };

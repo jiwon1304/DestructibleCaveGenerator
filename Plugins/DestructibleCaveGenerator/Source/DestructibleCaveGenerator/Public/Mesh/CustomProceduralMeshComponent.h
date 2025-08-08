@@ -133,6 +133,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Components|ProceduralMesh")
 	int32 GetNumSections() const;
 
+	/** Set number of sections, to avoid array size change in multithreaded environment */
+	UFUNCTION(BlueprintCallable, Category = "Components|ProceduralMesh")
+	void SetNumSections(int NumSections);
+	
 	/** Add simple collision convex to this component */
 	UFUNCTION(BlueprintCallable, Category = "Components|ProceduralMesh")
 	void AddCollisionConvexMesh(TArray<FVector> ConvexVerts);
