@@ -23,6 +23,7 @@
  * 2^MAX_LOD_LEVEL should be less than CHUNK_SIZE / 2
  * therefore, CHUNK_SIZE = 16 -> MAX_LOD_LEVEL should be <= 2
  * if LOD_LEVEL is 0, LOD calculation will be disabled
+ * Currently LOD feature is unstable.
  */
 #define DCG_MAX_LOD_LEVEL 0
 

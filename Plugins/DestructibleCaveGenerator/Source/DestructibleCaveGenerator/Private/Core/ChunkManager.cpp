@@ -47,6 +47,7 @@ void UChunkManager::ProcessResize() const
 
 TSharedPtr<FChunkData> UChunkManager::GetChunkData(const FIntVector& ChunkCoord)
 {
+	FScopeLock Lock(&ChunkDataMapLock);
 	if (TSharedPtr<FChunkData>* Found = ChunkDataMap.Find(ChunkCoord))
 	{
 		return *Found; // 포인터 반환
@@ -648,7 +649,11 @@ void UChunkManager::DrawDebugBounds(UWorld* World, FColor Color)
 				World,
 				Origin + BoxExtent, // 중심 위치
 				BoxExtent, // 반지름
-				Color
+				Color,
+				false,
+				-1,
+				0,
+				16
 			);
 		}
 	}
@@ -667,7 +672,11 @@ void UChunkManager::DrawDebugPoints(UWorld* World, int Stride, mat_type MatType,
 		if (ATerrainChunk* Chunk = Pair.Value)
 		{
 			const FVector Origin = FVector(ChunkCoord) * DCG_CHUNK_SIZE * VoxelSize;
-			TSharedPtr<FChunkData> Data = ChunkDataMap[ChunkCoord];
+			TSharedPtr<FChunkData> Data = nullptr;
+			{
+				FScopeLock Lock(&ChunkDataMapLock);
+				Data = ChunkDataMap[ChunkCoord];
+			}
 			if (Data == nullptr)
 			{
 				continue;
@@ -726,7 +735,11 @@ void UChunkManager::DrawDebugGradients(UWorld* World, int Stride)
 		if (ATerrainChunk* Chunk = Pair.Value)
 		{
 			const FVector Origin = FVector(ChunkCoord) * DCG_CHUNK_SIZE * VoxelSize;
-			TSharedPtr<FChunkData> Data = ChunkDataMap[ChunkCoord];
+			TSharedPtr<FChunkData> Data = nullptr;
+			{
+				FScopeLock Lock(&ChunkDataMapLock);
+				Data = ChunkDataMap[ChunkCoord];
+			}
 			if (Data == nullptr)
 			{
 				continue;

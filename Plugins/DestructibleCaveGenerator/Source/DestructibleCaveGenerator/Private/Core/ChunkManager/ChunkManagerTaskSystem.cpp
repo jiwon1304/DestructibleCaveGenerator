@@ -182,6 +182,7 @@ void UChunkManagerTaskSystem::LoadAndUnloadChunks()
 			NewChunk->ResetAndActivate(Coord, WorldLocation, FVector(VoxelSize));
 			NewChunk->SetActive(true);
 			ActiveChunks.Add(Coord, NewChunk);
+			FScopeLock Lock(&ChunkDataMapLock);
 			if (!ChunkDataMap.Contains(Coord))
 			{
 				ChunksToFill.Add(Coord);

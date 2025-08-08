@@ -192,7 +192,11 @@ void UChunkManagerScheduler::LoadAndUnloadChunks(const UNoiseGenerator* Generato
 			const bool bInFillRange = d <= FillDistance;
 
 			const bool bActive = ActiveChunks.Contains(Coord);
-			const bool bHasData = ChunkDataMap.Contains(Coord);
+			bool bHasData = false;
+			{
+				FScopeLock Lock(&ChunkDataMapLock);
+				bHasData = ChunkDataMap.Contains(Coord);
+			}
 
 			if (bInLoadRange)
 			{
@@ -273,9 +277,12 @@ using FChunkTask = UE::Tasks::TTask<FChunkFillResult>;
 	// 1. 비동기 Task 생성
 	for (const FIntVector& Coord : ChunksToFill)
 	{
-		if (FillingChunks.Contains(Coord) || ChunkDataMap.Contains(Coord))
 		{
-			continue;
+			FScopeLock Lock(&ChunkDataMapLock);
+			if (FillingChunks.Contains(Coord) || ChunkDataMap.Contains(Coord))
+			{
+				continue;
+			}
 		}
 		//ChunkActor->SetChunkState(ETerrainChunkState::Filling);
 		FChunkTask Task = UE::Tasks::Launch(UE_SOURCE_LOCATION, [Generator,Coord]()-> FChunkFillResult

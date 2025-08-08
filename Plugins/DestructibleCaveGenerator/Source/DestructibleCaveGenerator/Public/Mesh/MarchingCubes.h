@@ -11,8 +11,11 @@
 UENUM(BlueprintType)
 enum class EMarchingCubesType : uint8
 {
+	/** Using Unreal Engine's FMarchingCubes struct. */ 
 	Legacy			UMETA(DisplayName="FMarchingCubes"),
+	/** Slightly modified FMarchingCubes for voxel data. */
 	VoxelMesher		UMETA(DisplayName="VoxelMesher"),
+	/** Using Eric Lengyel’s Transvoxel Algorithm. */
 	TransVoxel		UMETA(DisplayName="TransVoxel"),
 #if DCG_MAX_LOD_LEVEL != 0
 	Regular			UMETA(DisplayName="Regular"),
