@@ -11,7 +11,7 @@
 // Large value -> Fewer actors thus less overhead in chunk managing.
 // Small value -> Fewer voxels per chunk thus less overhead in modification.
 // Set large value when there is few chunk modifications.
-#define DCG_CHUNK_SIZE 32
+#define DCG_CHUNK_SIZE 16
 
 // for calculating vertex normal.
 // either using gradient or triangle normal
